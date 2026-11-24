@@ -7,6 +7,7 @@ import {
   LineAllocationRecord,
   MonthlyBudgetRecord,
   MonthlyPairedPoint,
+  PeriodScope,
   ProductLineSummary,
   SemesterSummary,
 } from "@/types/budget";
@@ -21,17 +22,25 @@ import {
   getSemesterMonths,
   safeDivide,
 } from "@/lib/budget/calculations";
+import { buildDashboardForecasting, defaultForecastProvider } from "@/lib/budget/forecasting";
 import { getMonthShort, getSemesterLabel } from "@/lib/formatters";
-import { buildDashboardForecasting } from "@/lib/budget/forecasting";
 
 interface BuildDashboardParams {
   entities: EntityRecord[];
   budgets: MonthlyBudgetRecord[];
   allocations: LineAllocationRecord[];
   targetYear: number;
-  targetSemester: 1 | 2;
+  targetSemester: PeriodScope;
   entityFilter?: string;
   costBasis?: CostBasis;
+}
+
+function getPeriodLabels(year: number, scope: PeriodScope): { label: string; shortLabel: string } {
+  if (scope === 0) {
+    return { label: `Ano ${year}`, shortLabel: String(year) };
+  }
+  const semLabel = getSemesterLabel(year, scope);
+  return { label: semLabel, shortLabel: semLabel };
 }
 
 function buildBudgetLookup(budgets: MonthlyBudgetRecord[]): Map<string, MonthlyBudgetRecord> {
@@ -56,25 +65,113 @@ function resolveEntityVolumeForMonth(
   return source?.volume_kg ?? own?.volume_kg ?? 0;
 }
 
-function computeEntitySemester(
+function augmentWithProjectedFutureSemesters(
+  entities: EntityRecord[],
+  budgets: MonthlyBudgetRecord[],
+  allocations: LineAllocationRecord[],
+  yearsToEnsure: number[]
+): {
+  effectiveBudgets: MonthlyBudgetRecord[];
+  effectiveAllocations: LineAllocationRecord[];
+  projectedSemesterKeys: Set<string>;
+} {
+  const effectiveBudgets = [...budgets];
+  const effectiveAllocations = [...allocations];
+  const projectedSemesterKeys = new Set<string>();
+
+  // Ordena para projetar fábricas próprias antes de entidades de apoio com volume herdado
+  const orderedEntities = [...entities].sort((a, b) => {
+    const aHasSrc = a.volume_source_entity_id ? 1 : 0;
+    const bHasSrc = b.volume_source_entity_id ? 1 : 0;
+    return aHasSrc - bHasSrc;
+  });
+
+  const sortedYears = [...new Set(yearsToEnsure)].filter((y) => y >= 2027).sort((a, b) => a - b);
+
+  for (const yr of sortedYears) {
+    for (const sem of [1, 2] as const) {
+      const semMonths = getSemesterMonths(sem);
+      for (const entity of orderedEntities) {
+        const hasSavedMonthly = effectiveBudgets.some(
+          (b) =>
+            b.entity_id === entity.id &&
+            b.year === yr &&
+            semMonths.includes(b.month) &&
+            (b.total_expense > 0 || b.volume_kg > 0 || b.units_produced > 0)
+        );
+        const hasSavedAlloc = effectiveAllocations.some(
+          (a) =>
+            a.entity_id === entity.id &&
+            a.year === yr &&
+            a.semester === sem &&
+            (a.total_expense > 0 || a.volume_kg > 0)
+        );
+
+        if (!hasSavedMonthly && !hasSavedAlloc) {
+          const suggestion = defaultForecastProvider.generateSemesterSuggestion({
+            entity,
+            targetYear: yr,
+            targetSemester: sem,
+            allBudgets: effectiveBudgets,
+            allAllocations: effectiveAllocations,
+          });
+
+          if (suggestion.suggestionMeta.historicalMonthsUsed > 0) {
+            for (const sRow of suggestion.suggestedRows) {
+              const existingIdx = effectiveBudgets.findIndex(
+                (b) => b.entity_id === entity.id && b.year === yr && b.month === sRow.month
+              );
+              if (existingIdx >= 0) {
+                effectiveBudgets[existingIdx] = sRow;
+              } else {
+                effectiveBudgets.push(sRow);
+              }
+            }
+            for (const sAlloc of suggestion.suggestedAllocations) {
+              effectiveAllocations.push(sAlloc);
+            }
+            projectedSemesterKeys.add(`${entity.id}:${yr}:${sem}`);
+          }
+        }
+      }
+    }
+  }
+
+  return { effectiveBudgets, effectiveAllocations, projectedSemesterKeys };
+}
+
+function computeEntitySingleSemester(
   entity: EntityRecord,
   year: number,
   semester: 1 | 2,
   lookup: Map<string, MonthlyBudgetRecord>,
-  allocations: LineAllocationRecord[]
+  allocations: LineAllocationRecord[],
+  projectedSemesterKeys: Set<string>
 ): SemesterSummary {
   const months = getSemesterMonths(semester);
   const computed = [];
+  const isProjected = projectedSemesterKeys.has(`${entity.id}:${year}:${semester}`);
 
   for (const month of months) {
     const row = lookup.get(`${entity.id}:${year}:${month}`);
     if (!row) continue;
+    if (row.total_expense === 0 && row.volume_kg === 0 && row.units_produced === 0 && !entity.volume_source_entity_id) {
+      continue;
+    }
     const resolvedVolume = resolveEntityVolumeForMonth(entity, year, month, lookup);
+    if (row.total_expense === 0 && resolvedVolume === 0 && row.units_produced === 0) {
+      continue;
+    }
     computed.push(computeMonthMetrics(row, resolvedVolume, entity.pis_cofins_rate));
   }
 
   if (computed.length > 0) {
-    return aggregateSemesterMetrics(year, semester, computed);
+    const agg = aggregateSemesterMetrics(year, semester, computed);
+    return {
+      ...agg,
+      expectedMonths: 6,
+      isProjected,
+    };
   }
 
   // Fallback para períodos com fechamento semestral consolidado sem abertura mensal (ex.: 1º Sem 2025)
@@ -82,7 +179,7 @@ function computeEntitySemester(
     (a) => a.entity_id === entity.id && a.year === year && a.semester === semester
   );
   if (matchingAllocs.length === 0) {
-    return createEmptySemesterSummary(year, semester);
+    return { ...createEmptySemesterSummary(year, semester), expectedMonths: 6 };
   }
 
   const volumeKg = matchingAllocs.reduce((s, a) => s + a.volume_kg, 0);
@@ -95,7 +192,9 @@ function computeEntitySemester(
     semester,
     entryKind,
     monthsCount: 6,
+    expectedMonths: 6,
     isConsolidatedOnly: true,
+    isProjected,
     volumeKg,
     totalExpense,
     depreciationExpense: 0,
@@ -117,17 +216,113 @@ function computeEntitySemester(
   };
 }
 
+function combineSemestersToAnnual(
+  year: number,
+  s1: SemesterSummary,
+  s2: SemesterSummary
+): SemesterSummary {
+  const monthsCount = s1.monthsCount + s2.monthsCount;
+  const volumeKg = s1.volumeKg + s2.volumeKg;
+  const totalExpense = s1.totalExpense + s2.totalExpense;
+  const depreciationExpense = s1.depreciationExpense + s2.depreciationExpense;
+  const rentExpense = s1.rentExpense + s2.rentExpense;
+  const investmentExpense = s1.investmentExpense + s2.investmentExpense;
+  const improvementExpense = s1.improvementExpense + s2.improvementExpense;
+  const expenseExclDep = totalExpense - depreciationExpense;
+  const expenseExclRent = totalExpense - rentExpense;
+  const expenseExclDepAndRent = totalExpense - depreciationExpense - rentExpense;
+  const unitsProduced = s1.unitsProduced + s2.unitsProduced;
+  const industrializationCost = s1.industrializationCost + s2.industrializationCost;
+  const pisCofinsDiscount = s1.pisCofinsDiscount + s2.pisCofinsDiscount;
+  const netIndustrialization = industrializationCost - pisCofinsDiscount;
+
+  const entryKind =
+    s1.entryKind === "budgeted" || s2.entryKind === "budgeted" ? "budgeted" : "realized";
+  const isProjected = Boolean(s1.isProjected || s2.isProjected);
+  const isConsolidatedOnly = Boolean(
+    monthsCount > 0 &&
+      (s1.monthsCount === 0 || s1.isConsolidatedOnly) &&
+      (s2.monthsCount === 0 || s2.isConsolidatedOnly)
+  );
+
+  return {
+    year,
+    semester: 0,
+    entryKind,
+    monthsCount,
+    expectedMonths: 12,
+    isConsolidatedOnly,
+    isProjected,
+    volumeKg,
+    totalExpense,
+    depreciationExpense,
+    rentExpense,
+    investmentExpense,
+    improvementExpense,
+    expenseExclDep,
+    expenseExclRent,
+    expenseExclDepAndRent,
+    unitsProduced,
+    industrializationCost,
+    pisCofinsDiscount,
+    netIndustrialization,
+    costPerKg: safeDivide(totalExpense, volumeKg),
+    costPerKgExclDep: safeDivide(expenseExclDep, volumeKg),
+    costPerKgExclDepAndRent: safeDivide(expenseExclDepAndRent, volumeKg),
+    costPerUnit: safeDivide(totalExpense, unitsProduced),
+    industrializationPerUnit: safeDivide(industrializationCost, unitsProduced),
+  };
+}
+
+function computeEntityPeriod(
+  entity: EntityRecord,
+  year: number,
+  scope: PeriodScope,
+  lookup: Map<string, MonthlyBudgetRecord>,
+  allocations: LineAllocationRecord[],
+  projectedSemesterKeys: Set<string>
+): SemesterSummary {
+  if (scope === 0) {
+    const s1 = computeEntitySingleSemester(entity, year, 1, lookup, allocations, projectedSemesterKeys);
+    const s2 = computeEntitySingleSemester(entity, year, 2, lookup, allocations, projectedSemesterKeys);
+    return combineSemestersToAnnual(year, s1, s2);
+  }
+  return computeEntitySingleSemester(entity, year, scope, lookup, allocations, projectedSemesterKeys);
+}
+
 function buildComparisonRow(
   entity: EntityRecord,
-  target: { year: number; semester: 1 | 2 },
-  equivalent: { year: number; semester: 1 | 2 },
-  previous: { year: number; semester: 1 | 2 },
+  target: { year: number; semester: PeriodScope },
+  equivalent: { year: number; semester: PeriodScope },
+  previous: { year: number; semester: PeriodScope },
   lookup: Map<string, MonthlyBudgetRecord>,
-  allocations: LineAllocationRecord[]
+  allocations: LineAllocationRecord[],
+  projectedSemesterKeys: Set<string>
 ): EntityComparisonRow {
-  const curr = computeEntitySemester(entity, target.year, target.semester, lookup, allocations);
-  const eq = computeEntitySemester(entity, equivalent.year, equivalent.semester, lookup, allocations);
-  const prev = computeEntitySemester(entity, previous.year, previous.semester, lookup, allocations);
+  const curr = computeEntityPeriod(
+    entity,
+    target.year,
+    target.semester,
+    lookup,
+    allocations,
+    projectedSemesterKeys
+  );
+  const eq = computeEntityPeriod(
+    entity,
+    equivalent.year,
+    equivalent.semester,
+    lookup,
+    allocations,
+    projectedSemesterKeys
+  );
+  const prev = computeEntityPeriod(
+    entity,
+    previous.year,
+    previous.semester,
+    lookup,
+    allocations,
+    projectedSemesterKeys
+  );
 
   return {
     entityId: entity.id,
@@ -160,52 +355,112 @@ function buildComparisonRow(
   };
 }
 
-function buildLogisticsConsolidation(
-  logisticsRows: EntityComparisonRow[],
-  factoryRow: EntityComparisonRow | undefined,
-  target: { year: number; semester: 1 | 2 },
-  equivalent: { year: number; semester: 1 | 2 },
-  previous: { year: number; semester: 1 | 2 }
-): EntityComparisonRow {
+function buildGroupConsolidationRow(params: {
+  id: string;
+  slug: string;
+  name: string;
+  entityType: EntityRecord["entity_type"];
+  productLine: EntityRecord["product_line"];
+  rows: EntityComparisonRow[];
+  scopedEntities: EntityRecord[];
+  sharedFactoryRow?: EntityComparisonRow;
+  target: { year: number; semester: PeriodScope };
+  equivalent: { year: number; semester: PeriodScope };
+  previous: { year: number; semester: PeriodScope };
+}): EntityComparisonRow {
+  const {
+    id,
+    slug,
+    name,
+    entityType,
+    productLine,
+    rows,
+    scopedEntities,
+    sharedFactoryRow,
+    target,
+    equivalent,
+    previous,
+  } = params;
+
+  const expectedMonths = target.semester === 0 ? 12 : 6;
+  const uniqueVolumeSources = new Set(
+    scopedEntities.map((e) => e.volume_source_entity_id || e.id)
+  );
+  const allShareSingleSource = uniqueVolumeSources.size === 1 && rows.length > 1;
+  const anyTracksUnits = rows.some((r) => r.tracksUnits);
+
   const sumPeriod = (
     pick: (r: EntityComparisonRow) => SemesterSummary,
     year: number,
-    semester: 1 | 2
+    semester: PeriodScope
   ): SemesterSummary => {
-    if (logisticsRows.length === 0) return createEmptySemesterSummary(year, semester);
-    const factoryVol = factoryRow ? pick(factoryRow).volumeKg : 0;
-    const totalExpense = logisticsRows.reduce((s, r) => s + pick(r).totalExpense, 0);
-    const dep = logisticsRows.reduce((s, r) => s + pick(r).depreciationExpense, 0);
-    const rent = logisticsRows.reduce((s, r) => s + pick(r).rentExpense, 0);
+    if (rows.length === 0) {
+      return {
+        ...createEmptySemesterSummary(year, semester === 0 ? 2 : semester),
+        semester,
+        expectedMonths,
+      };
+    }
+
+    const totalExpense = rows.reduce((s, r) => s + pick(r).totalExpense, 0);
+    const dep = rows.reduce((s, r) => s + pick(r).depreciationExpense, 0);
+    const rent = rows.reduce((s, r) => s + pick(r).rentExpense, 0);
+    const inv = rows.reduce((s, r) => s + pick(r).investmentExpense, 0);
+    const imp = rows.reduce((s, r) => s + pick(r).improvementExpense, 0);
+    const units = rows.reduce((s, r) => s + pick(r).unitsProduced, 0);
+    const ind = rows.reduce((s, r) => s + pick(r).industrializationCost, 0);
+    const pis = rows.reduce((s, r) => s + pick(r).pisCofinsDiscount, 0);
+
     const exDep = totalExpense - dep;
     const exRent = totalExpense - rent;
     const exDepRent = totalExpense - dep - rent;
-    const volumeKg = factoryVol > 0 ? factoryVol : logisticsRows[0] ? pick(logisticsRows[0]).volumeKg : 0;
-    const monthsCount = Math.max(...logisticsRows.map((r) => pick(r).monthsCount), 0);
+
+    // Soma volume apenas de entidades com volume próprio (não duplica centros de apoio que herdam volume)
+    let volumeKg = 0;
+    if (sharedFactoryRow) {
+      volumeKg = pick(sharedFactoryRow).volumeKg;
+    } else if (allShareSingleSource) {
+      volumeKg = pick(rows[0]).volumeKg;
+    } else {
+      for (const r of rows) {
+        const ent = scopedEntities.find((e) => e.id === r.entityId);
+        if (!ent?.volume_source_entity_id) {
+          volumeKg += pick(r).volumeKg;
+        }
+      }
+      if (volumeKg === 0 && rows[0]) {
+        volumeKg = pick(rows[0]).volumeKg;
+      }
+    }
+
+    const monthsCount = Math.max(...rows.map((r) => pick(r).monthsCount), 0);
+    const isProjected = rows.some((r) => Boolean(pick(r).isProjected));
 
     return {
       year,
       semester,
-      entryKind: logisticsRows.some((r) => pick(r).entryKind === "budgeted") ? "budgeted" : "realized",
+      entryKind: rows.some((r) => pick(r).entryKind === "budgeted") ? "budgeted" : "realized",
       monthsCount,
+      expectedMonths,
+      isProjected,
       volumeKg,
       totalExpense,
       depreciationExpense: dep,
       rentExpense: rent,
-      investmentExpense: 0,
-      improvementExpense: 0,
+      investmentExpense: inv,
+      improvementExpense: imp,
       expenseExclDep: exDep,
       expenseExclRent: exRent,
       expenseExclDepAndRent: exDepRent,
-      unitsProduced: 0,
-      industrializationCost: 0,
-      pisCofinsDiscount: 0,
-      netIndustrialization: 0,
+      unitsProduced: units,
+      industrializationCost: ind,
+      pisCofinsDiscount: pis,
+      netIndustrialization: ind - pis,
       costPerKg: safeDivide(totalExpense, volumeKg),
       costPerKgExclDep: safeDivide(exDep, volumeKg),
       costPerKgExclDepAndRent: safeDivide(exDepRent, volumeKg),
-      costPerUnit: null,
-      industrializationPerUnit: null,
+      costPerUnit: anyTracksUnits ? safeDivide(totalExpense, units) : null,
+      industrializationPerUnit: anyTracksUnits ? safeDivide(ind, units) : null,
     };
   };
 
@@ -214,15 +469,15 @@ function buildLogisticsConsolidation(
   const prev = sumPeriod((r) => r.previous, previous.year, previous.semester);
 
   return {
-    entityId: "virtual:geral-logistica",
-    slug: "geral-logistica",
-    name: "Geral Logística (Consolidado)",
-    entityType: "support",
-    productLine: "logistica",
-    tracksUnits: false,
-    tracksIndustrialization: false,
+    entityId: id,
+    slug,
+    name,
+    entityType,
+    productLine,
+    tracksUnits: anyTracksUnits,
+    tracksIndustrialization: rows.some((r) => r.tracksIndustrialization),
     industrializationLabel: "Industrialização",
-    tracksRent: true,
+    tracksRent: rows.some((r) => r.tracksRent),
     isVirtualConsolidation: true,
     current: curr,
     equivalent: eq,
@@ -233,25 +488,26 @@ function buildLogisticsConsolidation(
       expenseExclDep: classifyDelta(curr.expenseExclDep, eq.expenseExclDep, false),
       costPerKg: classifyDelta(curr.costPerKg, eq.costPerKg, false),
       costPerKgExclDep: classifyDelta(curr.costPerKgExclDep, eq.costPerKgExclDep, false),
-      unitsProduced: { delta: null, sentiment: "neutral" },
-      costPerUnit: { delta: null, sentiment: "neutral" },
+      unitsProduced: classifyDelta(curr.unitsProduced, eq.unitsProduced, true),
+      costPerUnit: classifyDelta(curr.costPerUnit, eq.costPerUnit, false),
     },
     deltasVsPrevious: {
       volumeKg: classifyDelta(curr.volumeKg, prev.volumeKg, true),
       totalExpense: classifyDelta(curr.totalExpense, prev.totalExpense, false),
       costPerKg: classifyDelta(curr.costPerKg, prev.costPerKg, false),
-      costPerUnit: { delta: null, sentiment: "neutral" },
+      costPerUnit: classifyDelta(curr.costPerUnit, prev.costPerUnit, false),
     },
   };
 }
 
-function sumProductLinePeriod(
+function sumSingleSemesterProductLine(
   line: "bb_fertilizante" | "bb_especial",
   year: number,
   semester: 1 | 2,
   entities: EntityRecord[],
   allocations: LineAllocationRecord[],
-  entityRows: EntityComparisonRow[]
+  lookup: Map<string, MonthlyBudgetRecord>,
+  projectedSemesterKeys: Set<string>
 ) {
   const allocatedByEntity = new Map<string, LineAllocationRecord>();
   for (const alloc of allocations) {
@@ -267,7 +523,6 @@ function sumProductLinePeriod(
   for (const entity of entities) {
     if (entity.entity_type !== "big_bag") continue;
 
-    // Rateio explícito tem prioridade (cobre Esplanada misto e histórico 1S/2025)
     const alloc = allocatedByEntity.get(entity.id);
     if (alloc) {
       volumeKg += alloc.volume_kg;
@@ -277,15 +532,14 @@ function sumProductLinePeriod(
     }
 
     if (entity.product_line === line) {
-      const row = entityRows.find((r) => r.entityId === entity.id);
-      if (!row) continue;
-      const summary =
-        row.current.year === year && row.current.semester === semester
-          ? row.current
-          : row.equivalent.year === year && row.equivalent.semester === semester
-            ? row.equivalent
-            : row.previous;
-
+      const summary = computeEntitySingleSemester(
+        entity,
+        year,
+        semester,
+        lookup,
+        allocations,
+        projectedSemesterKeys
+      );
       if (summary.monthsCount > 0) {
         volumeKg += summary.volumeKg;
         totalExpense += summary.totalExpense;
@@ -303,22 +557,97 @@ function sumProductLinePeriod(
   };
 }
 
+function sumProductLinePeriod(
+  line: "bb_fertilizante" | "bb_especial",
+  year: number,
+  scope: PeriodScope,
+  entities: EntityRecord[],
+  allocations: LineAllocationRecord[],
+  lookup: Map<string, MonthlyBudgetRecord>,
+  projectedSemesterKeys: Set<string>
+) {
+  if (scope === 0) {
+    const s1 = sumSingleSemesterProductLine(
+      line,
+      year,
+      1,
+      entities,
+      allocations,
+      lookup,
+      projectedSemesterKeys
+    );
+    const s2 = sumSingleSemesterProductLine(
+      line,
+      year,
+      2,
+      entities,
+      allocations,
+      lookup,
+      projectedSemesterKeys
+    );
+    const volumeKg = s1.volumeKg + s2.volumeKg;
+    const totalExpense = s1.totalExpense + s2.totalExpense;
+    const unitsProduced = s1.unitsProduced + s2.unitsProduced;
+    return {
+      volumeKg,
+      totalExpense,
+      unitsProduced,
+      costPerKg: safeDivide(totalExpense, volumeKg),
+      costPerUnit: safeDivide(totalExpense, unitsProduced),
+    };
+  }
+  return sumSingleSemesterProductLine(
+    line,
+    year,
+    scope,
+    entities,
+    allocations,
+    lookup,
+    projectedSemesterKeys
+  );
+}
+
 function buildProductLineSummaries(
   entities: EntityRecord[],
   allocations: LineAllocationRecord[],
-  entityRows: EntityComparisonRow[],
-  target: { year: number; semester: 1 | 2 },
-  equivalent: { year: number; semester: 1 | 2 },
-  previous: { year: number; semester: 1 | 2 }
+  lookup: Map<string, MonthlyBudgetRecord>,
+  projectedSemesterKeys: Set<string>,
+  target: { year: number; semester: PeriodScope },
+  equivalent: { year: number; semester: PeriodScope },
+  previous: { year: number; semester: PeriodScope }
 ): ProductLineSummary[] {
   const buildOne = (
     key: "bb_fertilizante" | "bb_especial",
     title: string,
     subtitle: string
   ): ProductLineSummary => {
-    const curr = sumProductLinePeriod(key, target.year, target.semester, entities, allocations, entityRows);
-    const eq = sumProductLinePeriod(key, equivalent.year, equivalent.semester, entities, allocations, entityRows);
-    const prev = sumProductLinePeriod(key, previous.year, previous.semester, entities, allocations, entityRows);
+    const curr = sumProductLinePeriod(
+      key,
+      target.year,
+      target.semester,
+      entities,
+      allocations,
+      lookup,
+      projectedSemesterKeys
+    );
+    const eq = sumProductLinePeriod(
+      key,
+      equivalent.year,
+      equivalent.semester,
+      entities,
+      allocations,
+      lookup,
+      projectedSemesterKeys
+    );
+    const prev = sumProductLinePeriod(
+      key,
+      previous.year,
+      previous.semester,
+      entities,
+      allocations,
+      lookup,
+      projectedSemesterKeys
+    );
 
     return {
       key,
@@ -377,7 +706,6 @@ function buildProductLineSummaries(
 
 function selectScopeEntities(entities: EntityRecord[], entityFilter: string): EntityRecord[] {
   if (!entityFilter || entityFilter === "all") {
-    // Na visão geral, o KPI global segue o agregado produtivo (Fábrica 02 ou todas fábricas+big_bag sem duplicar apoio)
     return entities.filter((e) => e.entity_type === "factory" || e.entity_type === "big_bag");
   }
   if (entityFilter === "group:factory") return entities.filter((e) => e.entity_type === "factory");
@@ -396,12 +724,15 @@ function selectScopeEntities(entities: EntityRecord[], entityFilter: string): En
 
 function buildMonthlySeries(
   scopedEntities: EntityRecord[],
-  target: { year: number; semester: 1 | 2 },
-  equivalent: { year: number; semester: 1 | 2 },
+  target: { year: number; semester: PeriodScope },
+  equivalent: { year: number; semester: PeriodScope },
   lookup: Map<string, MonthlyBudgetRecord>,
   costBasis: CostBasis
 ): MonthlyPairedPoint[] {
-  const months = getSemesterMonths(target.semester);
+  const months =
+    target.semester === 0
+      ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      : getSemesterMonths(target.semester);
 
   return months.map((month, index) => {
     let currExp = 0;
@@ -435,7 +766,6 @@ function buildMonthlySeries(
       }
     }
 
-    // Se todas as entidades no escopo compartilham a mesma fonte de volume, não somar volume repetido
     const uniqueVolumeSources = new Set(scopedEntities.map((e) => e.volume_source_entity_id || e.id));
     if (uniqueVolumeSources.size === 1 && scopedEntities.length > 1) {
       const refEntity = scopedEntities[0];
@@ -520,22 +850,67 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
     costBasis = "total",
   } = params;
 
-  const target = { year: targetYear, semester: targetSemester, label: getSemesterLabel(targetYear, targetSemester) };
-  const eqBase = getEquivalentBaseline(targetYear, targetSemester);
-  const prevBase = getPreviousBaseline(targetYear, targetSemester);
-  const equivalent = { ...eqBase, label: getSemesterLabel(eqBase.year, eqBase.semester) };
-  const previous = { ...prevBase, label: getSemesterLabel(prevBase.year, prevBase.semester) };
+  const targetLabels = getPeriodLabels(targetYear, targetSemester);
+  const target = { year: targetYear, semester: targetSemester, ...targetLabels };
 
-  const lookup = buildBudgetLookup(budgets);
+  const eqBase =
+    targetSemester === 0
+      ? { year: targetYear - 1, semester: 0 as PeriodScope }
+      : getEquivalentBaseline(targetYear, targetSemester);
+  const prevBase =
+    targetSemester === 0
+      ? { year: targetYear - 1, semester: 0 as PeriodScope }
+      : getPreviousBaseline(targetYear, targetSemester);
+
+  const equivalent = { ...eqBase, ...getPeriodLabels(eqBase.year, eqBase.semester) };
+  const previous = { ...prevBase, ...getPeriodLabels(prevBase.year, prevBase.semester) };
+
+  const { effectiveBudgets, effectiveAllocations, projectedSemesterKeys } =
+    augmentWithProjectedFutureSemesters(entities, budgets, allocations, [
+      eqBase.year,
+      targetYear,
+    ]);
+
+  const lookup = buildBudgetLookup(effectiveBudgets);
   const entityRows = entities.map((entity) =>
-    buildComparisonRow(entity, target, equivalent, previous, lookup, allocations)
+    buildComparisonRow(
+      entity,
+      target,
+      equivalent,
+      previous,
+      lookup,
+      effectiveAllocations,
+      projectedSemesterKeys
+    )
   );
 
   const factoryRow = entityRows.find((r) => r.slug === "fabrica-02" || r.entityType === "factory");
+  const logisticsEntities = entities.filter((e) => e.product_line === "logistica");
   const logisticsRows = entityRows.filter((r) => r.productLine === "logistica");
-  const logisticsConsolidated = buildLogisticsConsolidation(logisticsRows, factoryRow, target, equivalent, previous);
 
-  const productLines = buildProductLineSummaries(entities, allocations, entityRows, target, equivalent, previous);
+  const logisticsConsolidated = buildGroupConsolidationRow({
+    id: "virtual:geral-logistica",
+    slug: "geral-logistica",
+    name: "Geral Logística (Consolidado)",
+    entityType: "support",
+    productLine: "logistica",
+    rows: logisticsRows,
+    scopedEntities: logisticsEntities,
+    sharedFactoryRow: factoryRow,
+    target,
+    equivalent,
+    previous,
+  });
+
+  const productLines = buildProductLineSummaries(
+    entities,
+    effectiveAllocations,
+    lookup,
+    projectedSemesterKeys,
+    target,
+    equivalent,
+    previous
+  );
 
   const isSingleOrSupportFilter = entityFilter !== "all";
   const scopedEntities = isSingleOrSupportFilter
@@ -544,7 +919,6 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
 
   const monthlySeries = buildMonthlySeries(scopedEntities, target, equivalent, lookup, costBasis);
 
-  // Cálculo dos 4 KPIs de destaque conforme filtro ativo
   const kpiRows =
     entityFilter === "all"
       ? entityRows.filter((r) => r.entityType === "factory" || r.entityType === "big_bag")
@@ -552,22 +926,44 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
         ? [logisticsConsolidated]
         : entityRows.filter((r) => scopedEntities.some((se) => se.id === r.entityId));
 
-  const pickExpense = (s: SemesterSummary) => (costBasis === "excl_depreciation" ? s.expenseExclDep : s.totalExpense);
+  const filterLabelMap: Record<string, string> = {
+    all: "Visão Geral Consolidada (Todas as Unidades Produtivas)",
+    "group:factory": "Consolidado Fábricas Próprias",
+    "group:bb_fertilizante": "Consolidado Big Bag Fertilizante",
+    "group:bb_especial": "Consolidado Big Bag Especiais",
+    "group:logistica": "Geral Logística (Consolidado)",
+    "group:support": "Consolidado Centros de Apoio e Logística",
+  };
 
-  const currExpTotal = kpiRows.reduce((s, r) => s + pickExpense(r.current), 0);
-  const eqExpTotal = kpiRows.reduce((s, r) => s + pickExpense(r.equivalent), 0);
-  const currExclDepTotal = kpiRows.reduce((s, r) => s + r.current.expenseExclDep, 0);
-  const eqExclDepTotal = kpiRows.reduce((s, r) => s + r.equivalent.expenseExclDep, 0);
+  const selectedEntityLabel =
+    filterLabelMap[entityFilter] ??
+    (scopedEntities.length === 1 ? scopedEntities[0].name : "Grupo Selecionado");
 
-  const uniqueSources = new Set(scopedEntities.map((e) => e.volume_source_entity_id || e.id));
-  const currVolTotal =
-    uniqueSources.size === 1 && kpiRows.length > 1
-      ? kpiRows[0]?.current.volumeKg ?? 0
-      : kpiRows.reduce((s, r) => s + r.current.volumeKg, 0);
-  const eqVolTotal =
-    uniqueSources.size === 1 && kpiRows.length > 1
-      ? kpiRows[0]?.equivalent.volumeKg ?? 0
-      : kpiRows.reduce((s, r) => s + r.equivalent.volumeKg, 0);
+  const consolidatedOverviewRow =
+    entityFilter === "group:logistica"
+      ? logisticsConsolidated
+      : buildGroupConsolidationRow({
+          id: "virtual:consolidado-escopo",
+          slug: "consolidado-escopo",
+          name: selectedEntityLabel,
+          entityType: "factory",
+          productLine: "geral",
+          rows: kpiRows,
+          scopedEntities,
+          target,
+          equivalent,
+          previous,
+        });
+
+  const pickExpense = (s: SemesterSummary) =>
+    costBasis === "excl_depreciation" ? s.expenseExclDep : s.totalExpense;
+
+  const currExpTotal = pickExpense(consolidatedOverviewRow.current);
+  const eqExpTotal = pickExpense(consolidatedOverviewRow.equivalent);
+  const currExclDepTotal = consolidatedOverviewRow.current.expenseExclDep;
+  const eqExclDepTotal = consolidatedOverviewRow.equivalent.expenseExclDep;
+  const currVolTotal = consolidatedOverviewRow.current.volumeKg;
+  const eqVolTotal = consolidatedOverviewRow.equivalent.volumeKg;
 
   const avgCostCurr = safeDivide(currExpTotal, currVolTotal);
   const avgCostEq = safeDivide(eqExpTotal, eqVolTotal);
@@ -591,25 +987,13 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
           selectedUnitRows.reduce((s, r) => s + r.equivalent.unitsProduced, 0)
         );
 
-  const filterLabelMap: Record<string, string> = {
-    all: "Consolidado Geral (Fábrica 02 + Big Bags)",
-    "group:factory": "Fábricas Próprias",
-    "group:bb_fertilizante": "Big Bag Fertilizante",
-    "group:bb_especial": "Big Bag Especiais",
-    "group:logistica": "Geral Logística (Consolidado)",
-    "group:support": "Centros de Apoio e Logística",
-  };
-
-  const selectedEntityLabel =
-    filterLabelMap[entityFilter] ??
-    (scopedEntities.length === 1 ? scopedEntities[0].name : "Grupo Selecionado");
-
   const forecasting = buildDashboardForecasting({
     entities,
     scopedEntities,
     entityRows,
-    budgets,
-    allocations,
+    budgets: effectiveBudgets,
+    allocations: effectiveAllocations,
+    rawBudgets: budgets,
     targetYear,
     targetSemester,
     costBasis,
@@ -622,6 +1006,7 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
     availablePeriods: collectAvailablePeriods(budgets, allocations),
     availableYears: collectAvailableYears(budgets, allocations),
     activeFilter: entityFilter,
+    consolidatedOverviewRow,
     entities: entityRows,
     logisticsConsolidated,
     productLines,

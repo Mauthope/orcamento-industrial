@@ -12,6 +12,8 @@ export type ProductLine =
 
 export type EntryKind = "realized" | "budgeted";
 
+export type PeriodScope = 0 | 1 | 2; // 0 = Ano Completo (12m), 1 = 1º Semestre, 2 = 2º Semestre
+
 export type CostBasis = "total" | "excl_depreciation";
 
 export interface SessionUser {
@@ -105,10 +107,12 @@ export interface ComputedMonthMetrics {
 
 export interface SemesterSummary {
   year: number;
-  semester: 1 | 2;
+  semester: PeriodScope;
   entryKind: EntryKind;
   monthsCount: number;
+  expectedMonths?: number;
   isConsolidatedOnly?: boolean;
+  isProjected?: boolean;
   volumeKg: number;
   totalExpense: number;
   depreciationExpense: number;
@@ -361,12 +365,13 @@ export interface ScenarioSimulationResult {
 }
 
 export interface DashboardResponse {
-  target: { year: number; semester: 1 | 2; label: string };
-  equivalent: { year: number; semester: 1 | 2; label: string };
-  previous: { year: number; semester: 1 | 2; label: string };
+  target: { year: number; semester: PeriodScope; label: string; shortLabel: string };
+  equivalent: { year: number; semester: PeriodScope; label: string; shortLabel: string };
+  previous: { year: number; semester: PeriodScope; label: string; shortLabel: string };
   availablePeriods: DashboardPeriodOption[];
   availableYears: number[];
   activeFilter: string;
+  consolidatedOverviewRow: EntityComparisonRow;
   entities: EntityComparisonRow[];
   logisticsConsolidated: EntityComparisonRow;
   productLines: ProductLineSummary[];

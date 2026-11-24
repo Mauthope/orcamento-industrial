@@ -307,4 +307,43 @@ describe("Motor Estatístico Puro TypeScript (Pré-preenchimento, P10-P90, Fecha
     expect(energyShock.projectedTotalExpense).toBeGreaterThan(energyShock.baseTotalExpense);
     expect(energyShock.projectedCostPerKg!).toBeGreaterThan(energyShock.baseCostPerKg!);
   });
+
+  it("consolida visão anual (12 meses) de 2027 vs 2026 com projeção automática por entidade", () => {
+    const budgets = makeSyntheticHistory();
+    // Completa 2º Sem 2026 orçado para fechar 12 meses de 2026
+    for (const m of [7, 8, 9, 10, 11, 12]) {
+      budgets.push({
+        entity_id: syntheticFactory.id,
+        year: 2026,
+        month: m,
+        entry_kind: "budgeted",
+        volume_kg: 1_050_000,
+        total_expense: 2_100_000,
+        depreciation_expense: 150_000,
+        rent_expense: 0,
+        investment_expense: 20_000,
+        improvement_expense: 5_000,
+        units_produced: 0,
+        industrialization_cost: 0,
+        notes: null,
+      });
+    }
+
+    const annual2027 = buildDashboardPayload({
+      entities: [syntheticFactory],
+      budgets,
+      allocations: [],
+      targetYear: 2027,
+      targetSemester: 0,
+      entityFilter: "all",
+      costBasis: "total",
+    });
+
+    expect(annual2027.target.shortLabel).toBe("2027");
+    expect(annual2027.equivalent.shortLabel).toBe("2026");
+    expect(annual2027.consolidatedOverviewRow.current.monthsCount).toBe(12);
+    expect(annual2027.consolidatedOverviewRow.current.isProjected).toBe(true);
+    expect(annual2027.consolidatedOverviewRow.equivalent.monthsCount).toBe(12);
+    expect(annual2027.monthlySeries).toHaveLength(12);
+  });
 });

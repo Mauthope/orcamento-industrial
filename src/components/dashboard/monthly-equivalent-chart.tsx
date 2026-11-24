@@ -79,54 +79,61 @@ export function MonthlyEquivalentChart({
         </div>
       )}
 
-      <div className="h-48 pt-6 flex items-end justify-between gap-2 sm:gap-4">
-        {series.map((point) => {
-          const eqVal = point.equivalentCostPerKg ?? 0;
-          const currVal = point.currentCostPerKg ?? 0;
-          const eqH = eqVal > 0 ? Math.max(Math.round((eqVal / maxCost) * 100), 6) : 0;
-          const currH = currVal > 0 ? Math.max(Math.round((currVal / maxCost) * 100), 6) : 0;
-          const isSelected = activePoint?.slotIndex === point.slotIndex;
+      <div className="w-full overflow-x-auto custom-scrollbar pb-1">
+        <div
+          className={cn(
+            "h-48 pt-6 flex items-end justify-between gap-2 sm:gap-3",
+            series.length > 6 && "min-w-[680px]"
+          )}
+        >
+          {series.map((point) => {
+            const eqVal = point.equivalentCostPerKg ?? 0;
+            const currVal = point.currentCostPerKg ?? 0;
+            const eqH = eqVal > 0 ? Math.max(Math.round((eqVal / maxCost) * 100), 6) : 0;
+            const currH = currVal > 0 ? Math.max(Math.round((currVal / maxCost) * 100), 6) : 0;
+            const isSelected = activePoint?.slotIndex === point.slotIndex;
 
-          const deltaBadge =
-            point.costPerKgDeltaPct === null
-              ? "bg-slate-100 text-slate-700 border-slate-200"
-              : point.costPerKgDeltaPct <= 0
-                ? "bg-emerald-50 text-emerald-950 border-emerald-300"
-                : "bg-rose-50 text-rose-950 border-rose-300";
+            const deltaBadge =
+              point.costPerKgDeltaPct === null
+                ? "bg-slate-100 text-slate-700 border-slate-200"
+                : point.costPerKgDeltaPct <= 0
+                  ? "bg-emerald-50 text-emerald-950 border-emerald-300"
+                  : "bg-rose-50 text-rose-950 border-rose-300";
 
-          return (
-            <button
-              key={point.slotIndex}
-              type="button"
-              onClick={() => setSelectedSlot(point.slotIndex)}
-              className={cn(
-                "flex-1 h-full flex flex-col justify-end items-center gap-1.5 rounded-xl px-1 py-1 transition-all cursor-pointer focus:outline-none min-w-0",
-                isSelected ? "bg-sky-50/90 ring-2 ring-sky-500" : "hover:bg-slate-50"
-              )}
-            >
-              <span className={cn("px-1.5 py-0.5 rounded-full text-[10px] font-black border", deltaBadge)}>
-                {formatDeltaPct(point.costPerKgDeltaPct)}
-              </span>
+            return (
+              <button
+                key={point.slotIndex}
+                type="button"
+                onClick={() => setSelectedSlot(point.slotIndex)}
+                className={cn(
+                  "flex-1 h-full flex flex-col justify-end items-center gap-1.5 rounded-xl px-1 py-1 transition-all cursor-pointer focus:outline-none min-w-0",
+                  isSelected ? "bg-sky-50/90 ring-2 ring-sky-500" : "hover:bg-slate-50"
+                )}
+              >
+                <span className={cn("px-1.5 py-0.5 rounded-full text-[10px] font-black border", deltaBadge)}>
+                  {formatDeltaPct(point.costPerKgDeltaPct)}
+                </span>
 
-              <div className="w-full flex-1 flex items-end justify-center gap-1 sm:gap-1.5 pt-1">
-                <div
-                  style={{ height: `${eqH}%` }}
-                  className="w-3 sm:w-5 rounded-t-md bg-gradient-to-t from-slate-500 to-slate-300 transition-all duration-300"
-                  title={`${point.labelEquivalent}: ${formatUnitCurrency(point.equivalentCostPerKg, "kg")}`}
-                />
-                <div
-                  style={{ height: `${currH}%` }}
-                  className="w-3 sm:w-5 rounded-t-md bg-gradient-to-t from-sky-700 to-sky-400 transition-all duration-300"
-                  title={`${point.labelCurrent}: ${formatUnitCurrency(point.currentCostPerKg, "kg")}`}
-                />
-              </div>
+                <div className="w-full flex-1 flex items-end justify-center gap-1 sm:gap-1.5 pt-1">
+                  <div
+                    style={{ height: `${eqH}%` }}
+                    className="w-3 sm:w-5 rounded-t-md bg-gradient-to-t from-slate-500 to-slate-300 transition-all duration-300"
+                    title={`${point.labelEquivalent}: ${formatUnitCurrency(point.equivalentCostPerKg, "kg")}`}
+                  />
+                  <div
+                    style={{ height: `${currH}%` }}
+                    className="w-3 sm:w-5 rounded-t-md bg-gradient-to-t from-sky-700 to-sky-400 transition-all duration-300"
+                    title={`${point.labelCurrent}: ${formatUnitCurrency(point.currentCostPerKg, "kg")}`}
+                  />
+                </div>
 
-              <span className="text-[10px] sm:text-xs font-extrabold text-slate-800 truncate max-w-full">
-                {point.labelCurrent}
-              </span>
-            </button>
-          );
-        })}
+                <span className="text-[10px] sm:text-xs font-extrabold text-slate-800 truncate max-w-full">
+                  {point.labelCurrent}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {activePoint && (

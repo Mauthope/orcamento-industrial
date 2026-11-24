@@ -12,6 +12,7 @@ import {
   DeviationAlert,
   EntityForecastProfile,
   ForecastOverview,
+  PeriodScope,
 } from "@/types/budget";
 import { computeScopedClosingSummary } from "@/lib/budget/forecasting";
 import {
@@ -26,7 +27,7 @@ interface ClosingAndAlertsSectionProps {
   forecasting: ForecastOverview;
   scopedProfiles: EntityForecastProfile[];
   targetYear: number;
-  targetSemester: 1 | 2;
+  targetSemester: PeriodScope;
   scopeLabel: string;
   costBasisLabel: string;
 }
@@ -79,12 +80,19 @@ export function ClosingAndAlertsSection({
 }: ClosingAndAlertsSectionProps) {
   const [simulatedCutoff, setSimulatedCutoff] = useState<number | null>(null);
 
+  const totalMonths = targetSemester === 0 ? 12 : 6;
+  const cutOptions = targetSemester === 0 ? [3, 6, 9] : [2, 3, 4];
+  const effectiveCutoff =
+    simulatedCutoff !== null && simulatedCutoff < totalMonths ? simulatedCutoff : null;
+
   const closing = useMemo(() => {
-    if (simulatedCutoff === null) {
-      return computeScopedClosingSummary(scopedProfiles, targetYear, targetSemester, null);
-    }
-    return computeScopedClosingSummary(scopedProfiles, targetYear, targetSemester, simulatedCutoff);
-  }, [scopedProfiles, simulatedCutoff, targetSemester, targetYear]);
+    return computeScopedClosingSummary(
+      scopedProfiles,
+      targetYear,
+      targetSemester,
+      effectiveCutoff
+    );
+  }, [effectiveCutoff, scopedProfiles, targetSemester, targetYear]);
 
   const autoRealizedCount = useMemo(() => {
     const auto = computeScopedClosingSummary(scopedProfiles, targetYear, targetSemester, null);
@@ -137,22 +145,22 @@ export function ClosingAndAlertsSection({
               onClick={() => setSimulatedCutoff(null)}
               className={cn(
                 "glossy-pill px-2.5 py-2 text-[11px] min-h-[44px]",
-                simulatedCutoff === null ? "glossy-pill-navy" : "glossy-pill-white"
+                effectiveCutoff === null ? "glossy-pill-navy" : "glossy-pill-white"
               )}
             >
-              Real Banco ({autoRealizedCount}/6m)
+              Real Banco ({autoRealizedCount}/{totalMonths}m)
             </button>
-            {[2, 3, 4].map((cut) => (
+            {cutOptions.map((cut) => (
               <button
                 key={cut}
                 type="button"
                 onClick={() => setSimulatedCutoff(cut)}
                 className={cn(
                   "glossy-pill px-2.5 py-2 text-[11px] min-h-[44px]",
-                  simulatedCutoff === cut ? "glossy-pill-violet" : "glossy-pill-white"
+                  effectiveCutoff === cut ? "glossy-pill-violet" : "glossy-pill-white"
                 )}
               >
-                Simular {cut}m Real. + {6 - cut}m Proj.
+                Simular {cut}m Real. + {totalMonths - cut}m Proj.
               </button>
             ))}
           </div>
@@ -162,7 +170,7 @@ export function ClosingAndAlertsSection({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1 min-w-0">
             <span className="text-[10px] uppercase font-extrabold text-slate-600 block">
-              Realizado Acumulado ({closing.realizedMonthsCount}/6m)
+              Realizado Acumulado ({closing.realizedMonthsCount}/{totalMonths}m)
             </span>
             <span className="font-heading font-black text-lg text-slate-950 block truncate">
               {formatCompactCurrency(closing.realizedExpenseSoFar)}
@@ -175,7 +183,7 @@ export function ClosingAndAlertsSection({
           <div className="projection-surface p-3 space-y-1 min-w-0">
             <div className="flex items-center justify-between gap-1">
               <span className="text-[10px] uppercase font-extrabold text-violet-900 truncate">
-                Restante ({closing.remainingMonthsCount}/6m)
+                Restante ({closing.remainingMonthsCount}/{totalMonths}m)
               </span>
               <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-violet-600 text-white shrink-0">
                 PROJEÇÃO

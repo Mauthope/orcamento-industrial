@@ -8,6 +8,7 @@ import {
   LineAllocationRecord,
   MonthlyBudgetRecord,
   MonthForecastPoint,
+  PeriodScope,
   QuantileBand,
   ScenarioSimulationInput,
   ScenarioSimulationResult,
@@ -368,8 +369,9 @@ export function buildDashboardForecasting(params: {
   entityRows: EntityComparisonRow[];
   budgets: MonthlyBudgetRecord[];
   allocations: LineAllocationRecord[];
+  rawBudgets?: MonthlyBudgetRecord[];
   targetYear: number;
-  targetSemester: 1 | 2;
+  targetSemester: PeriodScope;
   costBasis: CostBasis;
 }): ForecastOverview {
   const {
@@ -378,23 +380,30 @@ export function buildDashboardForecasting(params: {
     entityRows,
     budgets,
     allocations,
+    rawBudgets,
     targetYear,
     targetSemester,
     costBasis,
   } = params;
 
-  const months = getSemesterMonths(targetSemester);
+  const observedBudgets = rawBudgets ?? budgets;
+  const months =
+    targetSemester === 0
+      ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      : getSemesterMonths(targetSemester);
   const targetStartYm = ymIndex(targetYear, months[0]);
+  const periodLabel =
+    targetSemester === 0 ? `Ano ${targetYear}` : getSemesterLabel(targetYear, targetSemester);
 
-  const lookup = new Map<string, MonthlyBudgetRecord>();
-  for (const b of budgets) {
-    lookup.set(`${b.entity_id}:${b.year}:${b.month}`, b);
+  const rawLookup = new Map<string, MonthlyBudgetRecord>();
+  for (const b of observedBudgets) {
+    rawLookup.set(`${b.entity_id}:${b.year}:${b.month}`, b);
   }
 
-  const resolveVol = (ent: EntityRecord, y: number, m: number): number => {
-    const own = lookup.get(`${ent.id}:${y}:${m}`);
+  const resolveRawVol = (ent: EntityRecord, y: number, m: number): number => {
+    const own = rawLookup.get(`${ent.id}:${y}:${m}`);
     if (!ent.volume_source_entity_id) return own?.volume_kg ?? 0;
-    const src = lookup.get(`${ent.volume_source_entity_id}:${y}:${m}`);
+    const src = rawLookup.get(`${ent.volume_source_entity_id}:${y}:${m}`);
     return src?.volume_kg ?? own?.volume_kg ?? 0;
   };
 
@@ -403,6 +412,44 @@ export function buildDashboardForecasting(params: {
       ? Math.max(0, row.total_expense - row.depreciation_expense)
       : row.total_expense;
 
+  const generatePeriodSuggestedRows = (ent: EntityRecord): {
+    rows: MonthlyBudgetRecord[];
+    trendPct: number;
+  } => {
+    if (targetSemester === 0) {
+      const s1 = defaultForecastProvider.generateSemesterSuggestion({
+        entity: ent,
+        targetYear,
+        targetSemester: 1,
+        allBudgets: observedBudgets,
+        allAllocations: allocations,
+      });
+      const s2 = defaultForecastProvider.generateSemesterSuggestion({
+        entity: ent,
+        targetYear,
+        targetSemester: 2,
+        allBudgets: [...observedBudgets, ...s1.suggestedRows],
+        allAllocations: allocations,
+      });
+      return {
+        rows: [...s1.suggestedRows, ...s2.suggestedRows],
+        trendPct: s2.suggestionMeta.trendPct,
+      };
+    }
+
+    const single = defaultForecastProvider.generateSemesterSuggestion({
+      entity: ent,
+      targetYear,
+      targetSemester,
+      allBudgets: observedBudgets,
+      allAllocations: allocations,
+    });
+    return {
+      rows: single.suggestedRows,
+      trendPct: single.suggestionMeta.trendPct,
+    };
+  };
+
   const entityProfiles: EntityForecastProfile[] = [];
   const deviationAlerts: DeviationAlert[] = [];
 
@@ -410,16 +457,10 @@ export function buildDashboardForecasting(params: {
     const compRow = entityRows.find((r) => r.entityId === entity.id);
     if (!compRow) continue;
 
-    const suggestion = defaultForecastProvider.generateSemesterSuggestion({
-      entity,
-      targetYear,
-      targetSemester,
-      allBudgets: budgets,
-      allAllocations: allocations,
-    });
+    const generated = generatePeriodSuggestedRows(entity);
 
     // Histórico anterior estrito para cálculo de dispersão P10-P90
-    const priorRows = budgets.filter(
+    const priorRows = observedBudgets.filter(
       (b) =>
         b.entity_id === entity.id &&
         ymIndex(b.year, b.month) < targetStartYm &&
@@ -428,10 +469,10 @@ export function buildDashboardForecasting(params: {
 
     const priorExpenses = priorRows.map((r) => pickRowExpense(r)).filter((v) => v > 0);
     const priorVolumes = priorRows
-      .map((r) => resolveVol(entity, r.year, r.month))
+      .map((r) => resolveRawVol(entity, r.year, r.month))
       .filter((v) => v > 0);
     const priorCostsPerKg = priorRows
-      .map((r) => safeDivide(pickRowExpense(r), resolveVol(entity, r.year, r.month)))
+      .map((r) => safeDivide(pickRowExpense(r), resolveRawVol(entity, r.year, r.month)))
       .filter((v): v is number => v !== null && v > 0);
 
     // Volume projetado para entidades com volume herdado (ex.: Logística <- Fábrica 02)
@@ -439,18 +480,12 @@ export function buildDashboardForecasting(params: {
     if (entity.volume_source_entity_id) {
       const srcEntity = entities.find((e) => e.id === entity.volume_source_entity_id);
       if (srcEntity) {
-        sourceSuggestionRows = defaultForecastProvider.generateSemesterSuggestion({
-          entity: srcEntity,
-          targetYear,
-          targetSemester,
-          allBudgets: budgets,
-          allAllocations: allocations,
-        }).suggestedRows;
+        sourceSuggestionRows = generatePeriodSuggestedRows(srcEntity).rows;
       }
     }
 
     const expectedMonthly = months.map((m, idx) => {
-      const sRow = suggestion.suggestedRows[idx];
+      const sRow = generated.rows[idx];
       const exp = sRow ? pickRowExpense(sRow) : 0;
       const vol = sourceSuggestionRows
         ? sourceSuggestionRows[idx]?.volume_kg ?? 0
@@ -462,7 +497,6 @@ export function buildDashboardForecasting(params: {
     let expectedTotalExp = expectedMonthly.reduce((s, r) => s + r.exp, 0);
     let expectedTotalVol = expectedMonthly.reduce((s, r) => s + r.vol, 0);
 
-    // Fallback se apenas equivalente consolidado existir (ex.: comparando 1º Sem 2026 contra 1º Sem 2025)
     if (expectedTotalExp <= 0 && compRow.equivalent.monthsCount > 0) {
       expectedTotalExp =
         costBasis === "excl_depreciation"
@@ -487,15 +521,16 @@ export function buildDashboardForecasting(params: {
       totalExpense: buildBand(expectedTotalExp, expCv, sampleN),
     };
 
-    // Contagem de meses realizados vs orçados no semestre alvo e cálculo de fechamento projetado
     let realizedMonthsCount = 0;
     let budgetedMonthsCount = 0;
     let realizedExpSum = 0;
     let expectedExpForRealizedMonths = 0;
 
     const rawMonthEntries = months.map((m, idx) => {
-      const dbRow = lookup.get(`${entity.id}:${targetYear}:${m}`);
-      const hasValue = Boolean(dbRow && (dbRow.total_expense > 0 || resolveVol(entity, targetYear, m) > 0));
+      const dbRow = rawLookup.get(`${entity.id}:${targetYear}:${m}`);
+      const hasValue = Boolean(
+        dbRow && (dbRow.total_expense > 0 || resolveRawVol(entity, targetYear, m) > 0)
+      );
       const isRealized = Boolean(dbRow && dbRow.entry_kind === "realized" && hasValue);
       const isBudgeted = Boolean(dbRow && dbRow.entry_kind === "budgeted" && hasValue);
       if (isRealized) {
@@ -510,14 +545,22 @@ export function buildDashboardForecasting(params: {
 
     const runRateRatio =
       realizedMonthsCount > 0 && expectedExpForRealizedMonths > 0
-        ? clamp(1 + ((realizedExpSum / expectedExpForRealizedMonths) - 1) * 0.65, 0.75, 1.35)
+        ? clamp(1 + (realizedExpSum / expectedExpForRealizedMonths - 1) * 0.65, 0.75, 1.35)
         : 1;
 
     const monthlyForecast: MonthForecastPoint[] = rawMonthEntries.map((item) => {
-      const actualExp = item.dbRow ? pickRowExpense(item.dbRow) : 0;
-      const actualVol = item.hasValue ? resolveVol(entity, targetYear, item.month) : 0;
-      const projExp = item.isRealized ? actualExp : round2(item.expected.exp * runRateRatio);
-      const projVol = item.isRealized ? actualVol : round2(item.expected.vol);
+      const projExp = item.isRealized
+        ? item.dbRow
+          ? pickRowExpense(item.dbRow)
+          : 0
+        : round2(item.expected.exp * runRateRatio);
+      const projVol = item.isRealized
+        ? resolveRawVol(entity, targetYear, item.month)
+        : round2(item.expected.vol);
+
+      // Se o período ainda não foi lançado no banco, usa a referência esperada
+      const actualExp = item.dbRow ? pickRowExpense(item.dbRow) : projExp;
+      const actualVol = item.hasValue ? resolveRawVol(entity, targetYear, item.month) : projVol;
 
       return {
         month: item.month,
@@ -567,7 +610,7 @@ export function buildDashboardForecasting(params: {
       realizedMonthsCount,
       budgetedMonthsCount,
       historicalMonthsUsed: sampleN,
-      trendPct: suggestion.suggestionMeta.trendPct,
+      trendPct: generated.trendPct,
       bands,
       currentReference: {
         volumeKg: compRow.current.volumeKg > 0 ? compRow.current.volumeKg : expectedTotalVol,
@@ -596,9 +639,14 @@ export function buildDashboardForecasting(params: {
 
     entityProfiles.push(profile);
 
-    // Geração de alertas P10–P90 quando há histórico anterior e dados lançados no semestre alvo
+    // Geração de alertas P10–P90 apenas para lançamentos reais/orçados salvos (não auto-projeção)
     const isScoped = scopedEntities.some((se) => se.id === entity.id);
-    if (hasHistoryBaseline && compRow.current.monthsCount > 0 && isScoped) {
+    if (
+      hasHistoryBaseline &&
+      compRow.current.monthsCount > 0 &&
+      !compRow.current.isProjected &&
+      isScoped
+    ) {
       const currCostKg =
         costBasis === "excl_depreciation"
           ? compRow.current.costPerKgExclDep
@@ -718,7 +766,7 @@ export function buildDashboardForecasting(params: {
   return {
     providerName: defaultForecastProvider.name,
     disclaimer: FORECAST_DISCLAIMER,
-    targetLabel: getSemesterLabel(targetYear, targetSemester),
+    targetLabel: periodLabel,
     closingProjection,
     entityProfiles,
     deviationAlerts,
@@ -726,18 +774,18 @@ export function buildDashboardForecasting(params: {
 }
 
 /**
- * Consolida a projeção de fechamento do semestre para o escopo selecionado.
- * Se `simulatedRealizedCutoff` (ex.: 2, 3 ou 4 meses) for informado na UI,
- * trata os primeiros `k` meses como realizados e projeta os `6 - k` meses restantes
- * pelo ritmo observado frente à curva sazonal esperada.
+ * Consolida a projeção de fechamento do período (semestral 6m ou anual 12m) para o escopo selecionado.
  */
 export function computeScopedClosingSummary(
   scopedProfiles: EntityForecastProfile[],
   targetYear: number,
-  targetSemester: 1 | 2,
+  targetSemester: PeriodScope,
   simulatedRealizedCutoff: number | null
 ): SemesterClosingSummary {
-  const months = getSemesterMonths(targetSemester);
+  const months =
+    targetSemester === 0
+      ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      : getSemesterMonths(targetSemester);
   const sharedSingleVolumeSource =
     scopedProfiles.length > 1 &&
     new Set(scopedProfiles.map((p) => p.volumeSourceEntityId || p.entityId)).size === 1;
@@ -813,7 +861,7 @@ export function computeScopedClosingSummary(
   });
 
   const realizedMonthsCount = monthlyBreakdown.filter((m) => m.status === "realized").length;
-  const remainingMonthsCount = 6 - realizedMonthsCount;
+  const remainingMonthsCount = months.length - realizedMonthsCount;
 
   const realizedExpenseSoFar = monthlyBreakdown
     .filter((m) => m.status === "realized")

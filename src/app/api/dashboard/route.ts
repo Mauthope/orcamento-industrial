@@ -20,7 +20,7 @@ const entityFilterSchema = z.union([
 
 const querySchema = z.object({
   year: z.coerce.number().int().min(2020).max(2100).default(2026),
-  semester: z.coerce.number().int().min(1).max(2).default(2),
+  semester: z.coerce.number().int().min(0).max(2).default(2),
   entityId: entityFilterSchema.default("all"),
   costBasis: z.enum(["total", "excl_depreciation"]).default("total"),
 });
@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
       budgets,
       allocations,
       targetYear: parsed.data.year,
-      targetSemester: parsed.data.semester === 1 ? 1 : 2,
+      targetSemester: parsed.data.semester === 0 ? 0 : parsed.data.semester === 1 ? 1 : 2,
       entityFilter: parsed.data.entityId,
       costBasis: parsed.data.costBasis,
     });

@@ -11,9 +11,10 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-import { CostBasis, DashboardResponse, SessionUser } from "@/types/budget";
+import { CostBasis, DashboardResponse, PeriodScope, SessionUser } from "@/types/budget";
 import { AppHeader } from "@/components/navigation/app-header";
 import { AppFooter } from "@/components/ui/footer";
+import { EntityMatrixOverview } from "@/components/dashboard/entity-matrix-overview";
 import { ExecutiveKpiStrip } from "@/components/dashboard/executive-kpi-strip";
 import { ClosingAndAlertsSection } from "@/components/dashboard/closing-and-alerts-section";
 import { CovariateSimulator } from "@/components/dashboard/covariate-simulator";
@@ -31,7 +32,7 @@ interface DashboardClientProps {
 export function DashboardClient({ user, initialData }: DashboardClientProps) {
   const [data, setData] = useState<DashboardResponse>(initialData);
   const [year, setYear] = useState<number>(initialData.target.year);
-  const [semester, setSemester] = useState<1 | 2>(initialData.target.semester);
+  const [semester, setSemester] = useState<PeriodScope>(initialData.target.semester);
   const [entityFilter, setEntityFilter] = useState<string>(initialData.activeFilter || "all");
   const [costBasis, setCostBasis] = useState<CostBasis>("total");
   const [loading, setLoading] = useState<boolean>(false);
@@ -39,7 +40,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
   const reloadDashboard = useCallback(
     async (
       nextYear: number,
-      nextSemester: 1 | 2,
+      nextSemester: PeriodScope,
       nextFilter: string,
       nextBasis: CostBasis
     ) => {
@@ -63,7 +64,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
     []
   );
 
-  const handleSemesterChange = (nextSem: 1 | 2) => {
+  const handleSemesterChange = (nextSem: PeriodScope) => {
     setSemester(nextSem);
     reloadDashboard(year, nextSem, entityFilter, costBasis);
   };
@@ -198,12 +199,16 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
 
   const costBasisLabel = costBasis === "excl_depreciation" ? "S/ Depreciação" : "Gasto Total";
   const hasSecondaryFilter = entityFilter !== "all" || costBasis !== "total";
+  const periodModeTitle =
+    semester === 0
+      ? `Comparativo Anual (${data.target.year} vs ${data.equivalent.year})`
+      : `Comparativo ${semester}º Semestre (${data.target.year} vs ${data.equivalent.year})`;
 
   return (
     <div className="min-h-screen flex flex-col justify-between">
       <AppHeader user={user} />
 
-      <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5 flex-1">
+      <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-6 flex-1">
         {/* Barra Executiva de Filtros Diretos */}
         <section className="chrome-card p-4 sm:p-5 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -211,8 +216,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-sky-50 text-sky-950 border border-sky-300">
                   <CalendarCheck2 className="w-3.5 h-3.5 text-sky-700" />
-                  Comparativo {semester}º Semestre ({data.equivalent.year} vs {data.target.year}) •{" "}
-                  {data.selectedEntityLabel}
+                  {periodModeTitle} • {data.selectedEntityLabel}
                 </span>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-violet-100 text-violet-950 border border-violet-300">
                   <Sparkles className="w-3.5 h-3.5 text-violet-700" />
@@ -226,7 +230,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                 )}
               </div>
               <p className="text-xs text-slate-600 font-semibold mt-1.5">
-                Escolha o semestre comparativo, o ano de referência e filtre a fábrica, linha ou entidade. Dados reais em azul-noite, orçados em azul e projeções em violeta.
+                Escolha o período comparativo (Ano Completo, 1º ou 2º Semestre), o ano de referência e a entidade desejada.
               </p>
             </div>
 
@@ -253,31 +257,41 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-slate-200 items-end">
-            {/* 1. Comparativo 1º Semestre vs Comparativo 2º Semestre */}
+            {/* 1. Ano Completo vs 1º Semestre vs 2º Semestre */}
             <div className="md:col-span-5">
               <span className="block text-[11px] uppercase tracking-wider font-extrabold text-slate-600 mb-1">
-                Comparativo Semestral
+                Período Comparativo
               </span>
-              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Comparativo Semestral">
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Período Comparativo">
+                <button
+                  type="button"
+                  onClick={() => handleSemesterChange(0)}
+                  className={cn(
+                    "glossy-pill px-2.5 py-2 text-xs min-h-[44px]",
+                    semester === 0 ? "glossy-pill-blue" : "glossy-pill-white"
+                  )}
+                >
+                  Ano Completo
+                </button>
                 <button
                   type="button"
                   onClick={() => handleSemesterChange(1)}
                   className={cn(
-                    "glossy-pill px-3 py-2 text-xs min-h-[44px]",
+                    "glossy-pill px-2.5 py-2 text-xs min-h-[44px]",
                     semester === 1 ? "glossy-pill-blue" : "glossy-pill-white"
                   )}
                 >
-                  Comparativo 1º Semestre
+                  1º Semestre
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSemesterChange(2)}
                   className={cn(
-                    "glossy-pill px-3 py-2 text-xs min-h-[44px]",
+                    "glossy-pill px-2.5 py-2 text-xs min-h-[44px]",
                     semester === 2 ? "glossy-pill-blue" : "glossy-pill-white"
                   )}
                 >
-                  Comparativo 2º Semestre
+                  2º Semestre
                 </button>
               </div>
             </div>
@@ -288,7 +302,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                 htmlFor="dash-year"
                 className="block text-[11px] uppercase tracking-wider font-extrabold text-slate-600 mb-1"
               >
-                Ano ({year - 1} vs {year})
+                Ano ({year} vs {year - 1})
               </label>
               <select
                 id="dash-year"
@@ -298,13 +312,13 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
               >
                 {selectableYears.map((y) => (
                   <option key={y} value={y}>
-                    {y} ({y - 1} vs {y})
+                    {y} vs {y - 1}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* 3. Escopo / Entidade (mostra somente o que escolheu) */}
+            {/* 3. Escopo / Entidade */}
             <div className="md:col-span-3">
               <label
                 htmlFor="dash-entity"
@@ -367,10 +381,29 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           </div>
         </section>
 
-        {/* 1. KPIs Executivos */}
+        {/* VISÃO PRINCIPAL: Quadro Geral Consolidado + Uma Tabela Individual para Cada Entidade */}
+        <EntityMatrixOverview
+          consolidatedRow={data.consolidatedOverviewRow}
+          factoryRows={filteredFactoryRows}
+          supportRows={filteredSupportRows}
+          targetShortLabel={data.target.shortLabel}
+          equivalentShortLabel={data.equivalent.shortLabel}
+          periodScope={data.target.semester}
+          costBasis={costBasis}
+          scopeLabel={data.selectedEntityLabel}
+        />
+
+        {/* KPIs Executivos Sintéticos */}
         <ExecutiveKpiStrip data={data} costBasisLabel={costBasisLabel} />
 
-        {/* 2. Projeção de Fechamento do Semestre + Alertas de Desvio P10–P90 (Destaque Violeta) */}
+        {/* Consolidado por Linha de Big Bag */}
+        <ProductLineSummarySection
+          lines={filteredProductLines}
+          targetLabel={data.target.label}
+          equivalentLabel={data.equivalent.label}
+        />
+
+        {/* Projeção de Fechamento + Alertas de Desvio P10–P90 (Destaque Violeta) */}
         <ClosingAndAlertsSection
           forecasting={data.forecasting}
           scopedProfiles={scopedForecastProfiles}
@@ -380,7 +413,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           costBasisLabel={costBasisLabel}
         />
 
-        {/* 3. Simulador de Cenários com Covariáveis Externas (Destaque Violeta) */}
+        {/* Simulador de Cenários com Covariáveis Externas (Destaque Violeta) */}
         <CovariateSimulator
           scopedProfiles={scopedForecastProfiles}
           scopeLabel={data.selectedEntityLabel}
@@ -388,7 +421,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           costBasisLabel={costBasisLabel}
         />
 
-        {/* 4. Gráfico Comparativo por Entidade (somente entidades do filtro ativo) */}
+        {/* Gráfico Comparativo por Entidade */}
         <SemesterComparisonChart
           rows={chartRows}
           targetLabel={data.target.label}
@@ -396,7 +429,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           costBasis={costBasis}
         />
 
-        {/* 5. Evolução Mês a Mês Equivalente */}
+        {/* Evolução Mês a Mês Equivalente */}
         <MonthlyEquivalentChart
           series={data.monthlySeries}
           targetLabel={data.target.label}
@@ -404,16 +437,9 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           scopeLabel={data.selectedEntityLabel}
         />
 
-        {/* 6. Consolidado Big Bag (somente quando aplicável ao filtro ativo) */}
-        <ProductLineSummarySection
-          lines={filteredProductLines}
-          targetLabel={data.target.label}
-          equivalentLabel={data.equivalent.label}
-        />
-
-        {/* 7. Matriz Executiva: Fábricas e Big Bags */}
+        {/* Tabela Consolidada Horizontal: Fábricas e Big Bags */}
         <EntityExecutiveTable
-          title="Desempenho por Fábrica e Terceiro Big Bag"
+          title="Resumo Horizontal — Fábricas e Terceiros Big Bag"
           subtitle={`Comparativo de ${data.target.label} frente a ${data.equivalent.label}`}
           iconKind="factory"
           rows={filteredFactoryRows}
@@ -423,9 +449,9 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           costBasis={costBasis}
         />
 
-        {/* 8. Matriz Executiva: Apoio e Logística */}
+        {/* Tabela Consolidada Horizontal: Apoio e Logística */}
         <EntityExecutiveTable
-          title="Centros de Apoio e Logística (Fábrica 02)"
+          title="Resumo Horizontal — Centros de Apoio e Logística"
           subtitle={`Comparativo de ${data.target.label} frente a ${data.equivalent.label}`}
           iconKind="support"
           rows={filteredSupportRows}

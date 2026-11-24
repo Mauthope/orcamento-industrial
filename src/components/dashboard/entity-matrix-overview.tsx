@@ -1,0 +1,499 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  Building2,
+  Factory,
+  Layers,
+  Scale,
+  Sparkles,
+  Truck,
+} from "lucide-react";
+import {
+  CostBasis,
+  DeltaMetric,
+  EntityComparisonRow,
+  PeriodScope,
+} from "@/types/budget";
+import {
+  formatCurrency,
+  formatTons,
+  formatWeightKg,
+} from "@/lib/formatters";
+import { cn } from "@/lib/utils";
+
+interface EntityMatrixOverviewProps {
+  consolidatedRow: EntityComparisonRow;
+  factoryRows: EntityComparisonRow[];
+  supportRows: EntityComparisonRow[];
+  targetShortLabel: string;
+  equivalentShortLabel: string;
+  periodScope: PeriodScope;
+  costBasis: CostBasis;
+  scopeLabel: string;
+}
+
+function formatMatrixPct(delta: number | null | undefined, decimals = 1): string {
+  if (delta === null || delta === undefined || !Number.isFinite(delta)) return "-";
+  const pct = delta * 100;
+  const sign = pct > 0 ? "+" : "";
+  return `${sign}${pct.toFixed(decimals).replace(".", ",")}%`;
+}
+
+function formatSignedCurrency(diff: number): string {
+  if (!Number.isFinite(diff) || Math.abs(diff) < 0.005) return "R$ 0,00";
+  const sign = diff > 0 ? "+" : "-";
+  return `${sign}${formatCurrency(Math.abs(diff), 2)}`;
+}
+
+function formatSignedKg(diff: number, showTons: boolean): string {
+  if (!Number.isFinite(diff) || Math.abs(diff) < 0.5) return "0";
+  const sign = diff > 0 ? "+" : "-";
+  if (showTons) {
+    return `${sign}${formatTons(Math.abs(diff))}`;
+  }
+  return `${sign}${formatWeightKg(Math.abs(diff))}`;
+}
+
+function formatCostRate(val: number | null | undefined): string {
+  if (val === null || val === undefined || !Number.isFinite(val)) return "-";
+  const digits = Math.abs(val) > 0 && Math.abs(val) < 1 ? 4 : 2;
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(val);
+}
+
+function formatSignedCostRate(curr: number | null, eq: number | null): string {
+  if (curr === null || eq === null || !Number.isFinite(curr) || !Number.isFinite(eq)) {
+    return "-";
+  }
+  const diff = curr - eq;
+  if (Math.abs(diff) < 0.0001) return "0,00";
+  const digits = Math.abs(curr) < 1 || Math.abs(eq) < 1 ? 4 : 2;
+  const formatted = new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(Math.abs(diff));
+  return `${diff > 0 ? "+" : "-"}${formatted}`;
+}
+
+function PctBadge({
+  metric,
+  decimals = 1,
+}: {
+  metric: DeltaMetric;
+  decimals?: number;
+}) {
+  const tone =
+    metric.sentiment === "positive"
+      ? "bg-emerald-50 text-emerald-950 border-emerald-300"
+      : metric.sentiment === "negative"
+        ? "bg-rose-50 text-rose-950 border-rose-300"
+        : "bg-slate-100 text-slate-700 border-slate-300";
+
+  return (
+    <span
+      className={cn(
+        "inline-block px-2 py-0.5 rounded-full text-[11px] font-black border whitespace-nowrap",
+        tone
+      )}
+    >
+      {formatMatrixPct(metric.delta, decimals)}
+    </span>
+  );
+}
+
+function EntitySummaryCard({
+  row,
+  targetShortLabel,
+  equivalentShortLabel,
+  periodScope,
+  costBasis,
+  showTons,
+  isHero = false,
+}: {
+  row: EntityComparisonRow;
+  targetShortLabel: string;
+  equivalentShortLabel: string;
+  periodScope: PeriodScope;
+  costBasis: CostBasis;
+  showTons: boolean;
+  isHero?: boolean;
+}) {
+  const expectedMonths = periodScope === 0 ? 12 : 6;
+  const isTargetProjected = Boolean(row.current.isProjected);
+  const isEqProjected = Boolean(row.equivalent.isProjected);
+  const hasNoData = row.current.monthsCount === 0 && row.equivalent.monthsCount === 0;
+
+  const currExp =
+    costBasis === "excl_depreciation" ? row.current.expenseExclDep : row.current.totalExpense;
+  const eqExp =
+    costBasis === "excl_depreciation"
+      ? row.equivalent.expenseExclDep
+      : row.equivalent.totalExpense;
+
+  const currVol = row.current.volumeKg;
+  const eqVol = row.equivalent.volumeKg;
+
+  const currCostKg =
+    costBasis === "excl_depreciation" ? row.current.costPerKgExclDep : row.current.costPerKg;
+  const eqCostKg =
+    costBasis === "excl_depreciation"
+      ? row.equivalent.costPerKgExclDep
+      : row.equivalent.costPerKg;
+
+  const deltaExp =
+    costBasis === "excl_depreciation"
+      ? row.deltasVsEquivalent.expenseExclDep
+      : row.deltasVsEquivalent.totalExpense;
+  const deltaVol = row.deltasVsEquivalent.volumeKg;
+  const deltaCostKg =
+    costBasis === "excl_depreciation"
+      ? row.deltasVsEquivalent.costPerKgExclDep
+      : row.deltasVsEquivalent.costPerKg;
+
+  const periodWord = periodScope === 0 ? "ANO" : "PERÍODO";
+  const budgetRowLabel =
+    costBasis === "excl_depreciation" ? "ORÇAMENTO (S/ DEP.)" : "ORÇAMENTO";
+  const volumeRowLabel = showTons ? "TONELADA (t)" : "TONELADA (kg)";
+
+  return (
+    <div
+      className={cn(
+        "chrome-card overflow-hidden min-w-0 flex flex-col",
+        isHero && "ring-2 ring-sky-500/45 border-sky-300",
+        isTargetProjected && "ring-2 ring-violet-500/55 border-violet-300"
+      )}
+    >
+      {/* Cabeçalho com o nome da Entidade (espelhando o topo mesclado do modelo) */}
+      <div
+        className={cn(
+          "px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2",
+          isTargetProjected
+            ? "bg-gradient-to-r from-violet-100 via-violet-50 to-white border-violet-200"
+            : isHero
+              ? "bg-gradient-to-r from-slate-900 via-slate-800 to-sky-950 border-slate-800 text-white"
+              : "bg-gradient-to-r from-slate-100 via-slate-50 to-white border-slate-200"
+        )}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          {isHero ? (
+            <Layers className="w-4 h-4 text-sky-300 shrink-0" />
+          ) : (
+            <Building2
+              className={cn(
+                "w-4 h-4 shrink-0",
+                isTargetProjected ? "text-violet-700" : "text-sky-700"
+              )}
+            />
+          )}
+          <h3
+            className={cn(
+              "font-heading font-black truncate",
+              isHero ? "text-base sm:text-lg" : "text-sm sm:text-base",
+              isHero && !isTargetProjected ? "text-white" : "text-slate-950"
+            )}
+          >
+            {row.name}
+          </h3>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {hasNoData ? (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-700">
+              Sem lançamentos
+            </span>
+          ) : isTargetProjected ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-violet-600 text-white shadow-xs">
+              <Sparkles className="w-3 h-3" />
+              {targetShortLabel}: PROJEÇÃO ({row.current.monthsCount}/{expectedMonths}m)
+            </span>
+          ) : (
+            <span
+              className={cn(
+                "px-2.5 py-0.5 rounded-full text-[10px] font-black border",
+                row.current.entryKind === "budgeted"
+                  ? "bg-sky-100 text-sky-950 border-sky-300"
+                  : "bg-slate-200 text-slate-900 border-slate-300"
+              )}
+            >
+              {targetShortLabel}: {row.current.entryKind === "budgeted" ? "Orçado" : "Realizado"} (
+              {row.current.monthsCount}/{expectedMonths}m)
+            </span>
+          )}
+
+          {row.equivalent.monthsCount > 0 && row.equivalent.monthsCount < expectedMonths && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-950 border border-amber-300">
+              {equivalentShortLabel}: {row.equivalent.monthsCount}/{expectedMonths}m
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Tabela 5 colunas idêntica ao modelo: ANO | Alvo | Anterior | DIFERENÇA | % */}
+      <div className="w-full overflow-x-auto custom-scrollbar">
+        <table className="w-full text-xs border-collapse min-w-[460px]">
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-black uppercase tracking-wider text-slate-700">
+              <th className="py-2.5 px-3 text-left w-[24%]">{periodWord}</th>
+              <th
+                className={cn(
+                  "py-2.5 px-3 text-right w-[22%]",
+                  isTargetProjected
+                    ? "bg-violet-100/85 text-violet-950"
+                    : "bg-sky-50/80 text-sky-950"
+                )}
+              >
+                {targetShortLabel}
+                {isTargetProjected && (
+                  <span className="block text-[9px] font-extrabold text-violet-700 normal-case tracking-normal">
+                    Projetado
+                  </span>
+                )}
+              </th>
+              <th
+                className={cn(
+                  "py-2.5 px-3 text-right w-[22%]",
+                  isEqProjected && "bg-violet-50 text-violet-900"
+                )}
+              >
+                {equivalentShortLabel}
+              </th>
+              <th className="py-2.5 px-3 text-right w-[20%]">DIFERENÇA</th>
+              <th className="py-2.5 px-2.5 text-center w-[12%]">%</th>
+            </tr>
+          </thead>
+
+          <tbody className="divide-y divide-slate-200">
+            {/* Linha 1: ORÇAMENTO */}
+            <tr className="hover:bg-slate-50/70">
+              <td className="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">
+                {budgetRowLabel}
+              </td>
+              <td
+                className={cn(
+                  "py-2.5 px-3 text-right font-black whitespace-nowrap",
+                  isTargetProjected
+                    ? "bg-violet-50/75 text-violet-950"
+                    : "bg-sky-50/35 text-slate-950"
+                )}
+              >
+                {row.current.monthsCount > 0 ? formatCurrency(currExp, 2) : "-"}
+              </td>
+              <td className="py-2.5 px-3 text-right font-semibold text-slate-700 whitespace-nowrap">
+                {row.equivalent.monthsCount > 0 ? formatCurrency(eqExp, 2) : "-"}
+              </td>
+              <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
+                {row.current.monthsCount > 0 && row.equivalent.monthsCount > 0
+                  ? formatSignedCurrency(currExp - eqExp)
+                  : "-"}
+              </td>
+              <td className="py-2.5 px-2.5 text-center">
+                <PctBadge metric={deltaExp} decimals={1} />
+              </td>
+            </tr>
+
+            {/* Linha 2: TONELADA / VOLUME */}
+            <tr className="hover:bg-slate-50/70">
+              <td className="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">
+                {volumeRowLabel}
+              </td>
+              <td
+                className={cn(
+                  "py-2.5 px-3 text-right font-black whitespace-nowrap",
+                  isTargetProjected
+                    ? "bg-violet-50/75 text-violet-950"
+                    : "bg-sky-50/35 text-slate-950"
+                )}
+              >
+                {row.current.monthsCount > 0
+                  ? showTons
+                    ? formatTons(currVol)
+                    : formatWeightKg(currVol)
+                  : "-"}
+              </td>
+              <td className="py-2.5 px-3 text-right font-semibold text-slate-700 whitespace-nowrap">
+                {row.equivalent.monthsCount > 0
+                  ? showTons
+                    ? formatTons(eqVol)
+                    : formatWeightKg(eqVol)
+                  : "-"}
+              </td>
+              <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
+                {row.current.monthsCount > 0 && row.equivalent.monthsCount > 0
+                  ? formatSignedKg(currVol - eqVol, showTons)
+                  : "-"}
+              </td>
+              <td className="py-2.5 px-2.5 text-center">
+                <PctBadge metric={deltaVol} decimals={1} />
+              </td>
+            </tr>
+
+            {/* Linha 3: R$ / KG */}
+            <tr className="bg-slate-50/60 hover:bg-slate-100/60">
+              <td className="py-2.5 px-3 font-black text-slate-950 whitespace-nowrap">
+                R$ / KG
+              </td>
+              <td
+                className={cn(
+                  "py-2.5 px-3 text-right font-heading font-black text-sm whitespace-nowrap",
+                  isTargetProjected
+                    ? "bg-violet-100/85 text-violet-950"
+                    : "bg-sky-100/55 text-slate-950"
+                )}
+              >
+                {formatCostRate(currCostKg)}
+              </td>
+              <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
+                {formatCostRate(eqCostKg)}
+              </td>
+              <td className="py-2.5 px-3 text-right font-bold text-slate-700 whitespace-nowrap">
+                {formatSignedCostRate(currCostKg, eqCostKg)}
+              </td>
+              <td className="py-2.5 px-2.5 text-center">
+                <PctBadge metric={deltaCostKg} decimals={2} />
+              </td>
+            </tr>
+
+            {/* Linha 4 opcional: R$ / UN para unidades Big Bag que controlam peças */}
+            {row.tracksUnits && !isHero && (
+              <tr className="hover:bg-slate-50/70">
+                <td className="py-2 px-3 font-bold text-slate-700 whitespace-nowrap">
+                  R$ / UN
+                </td>
+                <td
+                  className={cn(
+                    "py-2 px-3 text-right font-extrabold whitespace-nowrap",
+                    isTargetProjected
+                      ? "bg-violet-50/75 text-violet-950"
+                      : "bg-sky-50/35 text-slate-900"
+                  )}
+                >
+                  {formatCostRate(row.current.costPerUnit)}
+                </td>
+                <td className="py-2 px-3 text-right font-semibold text-slate-700 whitespace-nowrap">
+                  {formatCostRate(row.equivalent.costPerUnit)}
+                </td>
+                <td className="py-2 px-3 text-right font-semibold text-slate-600 whitespace-nowrap">
+                  {formatSignedCostRate(row.current.costPerUnit, row.equivalent.costPerUnit)}
+                </td>
+                <td className="py-2 px-2.5 text-center">
+                  <PctBadge metric={row.deltasVsEquivalent.costPerUnit} decimals={2} />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function EntityMatrixOverview({
+  consolidatedRow,
+  factoryRows,
+  supportRows,
+  targetShortLabel,
+  equivalentShortLabel,
+  periodScope,
+  costBasis,
+  scopeLabel,
+}: EntityMatrixOverviewProps) {
+  // Padrão em kg (ex.: 12.498.744) idêntico à planilha onde ORÇAMENTO / VOLUME = R$/KG, com botão 1-clique p/ toneladas
+  const [showTons, setShowTons] = useState<boolean>(false);
+
+  const showConsolidatedCard = factoryRows.length + supportRows.length > 1;
+
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 className="font-heading font-black text-lg sm:text-xl text-slate-950">
+            Quadro Geral e Tabelas Individuais por Entidade
+          </h2>
+          <p className="text-xs font-semibold text-slate-600">
+            Visão principal com Orçamento, Volume, R$/kg, Diferença absoluta e variação percentual de{" "}
+            <strong className="text-slate-900">{targetShortLabel}</strong> frente a{" "}
+            <strong className="text-slate-900">{equivalentShortLabel}</strong> ({scopeLabel}).
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowTons((prev) => !prev)}
+          className="glossy-pill glossy-pill-white px-3.5 py-2 text-xs gap-1.5 min-h-[44px] self-start sm:self-auto"
+          title="Alternar exibição da linha TONELADA entre quilos exatos (kg) e toneladas (t)"
+        >
+          <Scale className="w-3.5 h-3.5 text-sky-700" />
+          <span>{showTons ? "Volume em Toneladas (t)" : "Volume em Quilos (kg)"}</span>
+        </button>
+      </div>
+
+      {/* 1. Tabela Consolidada Geral do Escopo */}
+      {showConsolidatedCard && (
+        <EntitySummaryCard
+          row={consolidatedRow}
+          targetShortLabel={targetShortLabel}
+          equivalentShortLabel={equivalentShortLabel}
+          periodScope={periodScope}
+          costBasis={costBasis}
+          showTons={showTons}
+          isHero
+        />
+      )}
+
+      {/* 2. Tabelas Individuais: Fábricas Próprias e Terceiros Big Bag */}
+      {factoryRows.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-heading font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
+              <Factory className="w-4 h-4 text-sky-700 shrink-0" />
+              <span>Fábricas Próprias e Unidades Big Bag ({factoryRows.length})</span>
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {factoryRows.map((row) => (
+              <EntitySummaryCard
+                key={row.entityId}
+                row={row}
+                targetShortLabel={targetShortLabel}
+                equivalentShortLabel={equivalentShortLabel}
+                periodScope={periodScope}
+                costBasis={costBasis}
+                showTons={showTons}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 3. Tabelas Individuais: Centros de Apoio e Logística */}
+      {supportRows.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-heading font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
+              <Truck className="w-4 h-4 text-sky-700 shrink-0" />
+              <span>Logística e Centros de Apoio ({supportRows.length})</span>
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {supportRows.map((row) => (
+              <EntitySummaryCard
+                key={row.entityId}
+                row={row}
+                targetShortLabel={targetShortLabel}
+                equivalentShortLabel={equivalentShortLabel}
+                periodScope={periodScope}
+                costBasis={costBasis}
+                showTons={showTons}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
