@@ -68,7 +68,7 @@ export function LoginForm() {
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="diretor ou orcamento"
+              placeholder="Digite seu usuário"
               className="w-full text-base md:text-sm pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500 min-h-[44px]"
             />
           </div>

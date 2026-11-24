@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentSession } from "@/lib/auth/session";
-import { dbUpsertEntity } from "@/lib/supabase/server";
+import {
+  dbCheckRateLimit,
+  dbListEntities,
+  dbUpsertEntity,
+  dbWriteAuditLog,
+} from "@/lib/supabase/server";
+import { assertSameOrigin, getClientIpHash, safeErrorLog } from "@/lib/security/http";
 
 const updateEntitySchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -18,7 +24,7 @@ const updateEntitySchema = z.object({
   tracks_units: z.boolean(),
   tracks_industrialization: z.boolean(),
   industrialization_label: z.string().trim().max(80).default("Industrialização de Big Bag"),
-  pis_cofins_rate: z.coerce.number().min(0).max(1).default(0.0925),
+  pis_cofins_rate: z.coerce.number().finite().min(0).max(1).default(0.0925),
   tracks_rent: z.boolean(),
   tracks_investment: z.boolean(),
   is_active: z.boolean().optional(),
@@ -28,9 +34,8 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const session = await getCurrentSession();
-  if (!session) {
-    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Origem da requisição não autorizada." }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -53,7 +58,52 @@ export async function PATCH(
     );
   }
 
+  if (parsed.data.volume_source_entity_id === id) {
+    return NextResponse.json(
+      { error: "Uma entidade não pode usar a si mesma como fonte de volume." },
+      { status: 400 }
+    );
+  }
+
   try {
+    const session = await getCurrentSession();
+    if (!session) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    if (parsed.data.is_active !== undefined && session.role !== "director") {
+      return NextResponse.json(
+        { error: "Somente o Diretor Industrial pode alterar o status ativo de uma entidade." },
+        { status: 403 }
+      );
+    }
+
+    const limit = await dbCheckRateLimit({
+      bucketKey: `entities:write:${session.userId}`,
+      maxHits: 60,
+      windowSeconds: 300,
+    });
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Muitas operações em sequência. Aguarde alguns instantes." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+      );
+    }
+
+    const existing = await dbListEntities(true);
+    if (!existing.some((e) => e.id === id)) {
+      return NextResponse.json({ error: "Entidade não encontrada." }, { status: 404 });
+    }
+    if (
+      parsed.data.volume_source_entity_id &&
+      !existing.some((e) => e.id === parsed.data.volume_source_entity_id)
+    ) {
+      return NextResponse.json(
+        { error: "Entidade de origem de volume não encontrada." },
+        { status: 400 }
+      );
+    }
+
     const updated = await dbUpsertEntity({
       id,
       name: parsed.data.name,
@@ -69,9 +119,17 @@ export async function PATCH(
       is_active: parsed.data.is_active,
     });
 
+    await dbWriteAuditLog({
+      actorUserId: session.userId,
+      action: "entity.updated",
+      targetType: "entity",
+      targetId: id,
+      ipHash: getClientIpHash(request),
+    });
+
     return NextResponse.json({ entity: updated });
   } catch (err) {
-    console.error("Erro ao atualizar entidade:", err);
+    safeErrorLog("entity_update", err);
     return NextResponse.json({ error: "Falha ao atualizar entidade." }, { status: 500 });
   }
 }

@@ -28,6 +28,7 @@ export interface AppUserRecord {
   role: UserRole;
   password_hash: string;
   is_active: boolean;
+  session_version: number;
 }
 
 export interface EntityRecord {

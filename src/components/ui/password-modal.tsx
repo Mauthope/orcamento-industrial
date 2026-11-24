@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { KeyRound, X, CheckCircle2, AlertTriangle } from "lucide-react";
+import { validateStrongPassword } from "@/lib/security/validation";
 
 interface PasswordModalProps {
   isOpen: boolean;
@@ -21,8 +22,9 @@ export function PasswordModal({ isOpen, onClose }: PasswordModalProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (newPassword.length < 6) {
-      setError("A nova senha deve ter no mínimo 6 caracteres.");
+    const strengthError = validateStrongPassword(newPassword);
+    if (strengthError) {
+      setError(strengthError);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -110,7 +112,7 @@ export function PasswordModal({ isOpen, onClose }: PasswordModalProps) {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="w-full text-base md:text-sm px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500 min-h-[44px]"
-              placeholder="Mínimo 6 caracteres"
+              placeholder="Mínimo 10 caracteres (Aa1@)"
             />
           </div>
 

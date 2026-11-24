@@ -1,86 +1,59 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SessionUser, UserRole } from "@/types/budget";
 import { getServerEnv } from "@/lib/env";
+import { dbValidateSession } from "@/lib/supabase/server";
+import {
+  buildClearSessionCookieConfig,
+  buildSessionCookieConfig,
+  createSessionToken,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+  verifySessionToken,
+} from "@/lib/auth/token";
 
-export const SESSION_COOKIE_NAME = "orcamento_session";
-const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 horas
+export {
+  buildClearSessionCookieConfig,
+  buildSessionCookieConfig,
+  createSessionToken,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+  verifySessionToken,
+};
 
-interface SessionPayload extends SessionUser {
-  exp: number;
+export interface SessionMeta {
+  user: SessionUser;
+  jti: string;
+  sessionVersion: number;
 }
 
-function toBase64Url(input: string): string {
-  return Buffer.from(input, "utf8").toString("base64url");
-}
-
-function fromBase64Url(input: string): string {
-  return Buffer.from(input, "base64url").toString("utf8");
-}
-
-function signSegment(segment: string, secret: string): string {
-  return createHmac("sha256", secret).update(segment).digest("base64url");
-}
-
-export function createSessionToken(user: SessionUser, secret: string, nowMs = Date.now()): string {
-  const payload: SessionPayload = {
-    ...user,
-    exp: Math.floor(nowMs / 1000) + SESSION_TTL_SECONDS,
-  };
-  const encoded = toBase64Url(JSON.stringify(payload));
-  const signature = signSegment(encoded, secret);
-  return `${encoded}.${signature}`;
-}
-
-export function verifySessionToken(token: string | undefined | null, secret: string, nowMs = Date.now()): SessionUser | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-
-  const [encoded, signature] = parts;
-  if (!encoded || !signature) return null;
-
-  const expectedSig = signSegment(encoded, secret);
-  const sigBuf = Buffer.from(signature, "utf8");
-  const expBuf = Buffer.from(expectedSig, "utf8");
-  if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(fromBase64Url(encoded)) as Partial<SessionPayload>;
-    if (
-      !parsed.userId ||
-      !parsed.username ||
-      !parsed.displayName ||
-      (parsed.role !== "director" && parsed.role !== "operator") ||
-      typeof parsed.exp !== "number"
-    ) {
-      return null;
-    }
-
-    if (parsed.exp <= Math.floor(nowMs / 1000)) {
-      return null;
-    }
-
-    return {
-      userId: parsed.userId,
-      username: parsed.username,
-      displayName: parsed.displayName,
-      role: parsed.role,
-    };
-  } catch {
-    return null;
-  }
-}
-
-export async function getCurrentSession(): Promise<SessionUser | null> {
+export async function getCurrentSessionMeta(): Promise<SessionMeta | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
+
   const { SESSION_SECRET } = getServerEnv();
-  return verifySessionToken(token, SESSION_SECRET);
+  const verified = verifySessionToken(token, SESSION_SECRET);
+  if (!verified) return null;
+
+  const liveUser = await dbValidateSession({
+    jti: verified.jti,
+    userId: verified.userId,
+    sessionVersion: verified.sv,
+  });
+  if (!liveUser) return null;
+
+  return {
+    user: liveUser,
+    jti: verified.jti,
+    sessionVersion: verified.sv,
+  };
+}
+
+export async function getCurrentSession(): Promise<SessionUser | null> {
+  const meta = await getCurrentSessionMeta();
+  return meta?.user ?? null;
 }
 
 export async function requireSession(): Promise<SessionUser> {
@@ -95,16 +68,4 @@ export async function requireRoleSession(allowed: UserRole[]): Promise<SessionUs
     redirect(session.role === "director" ? "/" : "/orcamento");
   }
   return session;
-}
-
-export function buildSessionCookieConfig(token: string) {
-  return {
-    name: SESSION_COOKIE_NAME,
-    value: token,
-    httpOnly: true,
-    sameSite: "lax" as const,
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: SESSION_TTL_SECONDS,
-  };
 }

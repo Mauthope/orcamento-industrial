@@ -4,6 +4,8 @@ import { getCurrentSession } from "@/lib/auth/session";
 import { LoginForm } from "@/components/auth/login-form";
 import { AppFooter } from "@/components/ui/footer";
 
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage() {
   const session = await getCurrentSession();
   if (session) {

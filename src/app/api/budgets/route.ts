@@ -2,14 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentSession } from "@/lib/auth/session";
 import {
+  dbCheckRateLimit,
   dbListBudgets,
   dbListEntities,
   dbListLineAllocations,
   dbUpsertLineAllocations,
   dbUpsertMonthlyBudgets,
+  dbWriteAuditLog,
 } from "@/lib/supabase/server";
 import { getEquivalentBaseline, getSemesterMonths } from "@/lib/budget/calculations";
+import { assertSameOrigin, getClientIpHash, safeErrorLog } from "@/lib/security/http";
 import { LineAllocationRecord, MonthlyBudgetRecord } from "@/types/budget";
+
+const nonNegativeAmount = z.coerce.number().finite().min(0).max(999_999_999_999);
 
 const getSchema = z.object({
   entityId: z.string().uuid(),
@@ -20,22 +25,22 @@ const getSchema = z.object({
 const monthRowSchema = z.object({
   month: z.coerce.number().int().min(1).max(12),
   entry_kind: z.enum(["realized", "budgeted"]),
-  volume_kg: z.coerce.number().min(0),
-  total_expense: z.coerce.number().min(0),
-  depreciation_expense: z.coerce.number().min(0).default(0),
-  rent_expense: z.coerce.number().min(0).default(0),
-  investment_expense: z.coerce.number().min(0).default(0),
-  improvement_expense: z.coerce.number().min(0).default(0),
-  units_produced: z.coerce.number().min(0).default(0),
-  industrialization_cost: z.coerce.number().min(0).default(0),
+  volume_kg: nonNegativeAmount,
+  total_expense: nonNegativeAmount,
+  depreciation_expense: nonNegativeAmount.default(0),
+  rent_expense: nonNegativeAmount.default(0),
+  investment_expense: nonNegativeAmount.default(0),
+  improvement_expense: nonNegativeAmount.default(0),
+  units_produced: nonNegativeAmount.default(0),
+  industrialization_cost: nonNegativeAmount.default(0),
   notes: z.string().max(400).nullable().optional(),
 });
 
 const allocationSchema = z.object({
   product_line: z.enum(["bb_especial", "bb_fertilizante"]),
-  volume_kg: z.coerce.number().min(0),
-  total_expense: z.coerce.number().min(0),
-  units_produced: z.coerce.number().min(0),
+  volume_kg: nonNegativeAmount,
+  total_expense: nonNegativeAmount,
+  units_produced: nonNegativeAmount,
 });
 
 const putSchema = z.object({
@@ -43,7 +48,7 @@ const putSchema = z.object({
   year: z.coerce.number().int().min(2020).max(2100),
   semester: z.coerce.number().int().min(1).max(2),
   rows: z.array(monthRowSchema).length(6),
-  allocations: z.array(allocationSchema).optional(),
+  allocations: z.array(allocationSchema).max(2).optional(),
 });
 
 function createDefaultMonth(
@@ -70,28 +75,28 @@ function createDefaultMonth(
 }
 
 export async function GET(request: NextRequest) {
-  const session = await getCurrentSession();
-  if (!session) {
-    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
-  }
-
-  const sp = request.nextUrl.searchParams;
-  const parsed = getSchema.safeParse({
-    entityId: sp.get("entityId"),
-    year: sp.get("year") ?? undefined,
-    semester: sp.get("semester") ?? undefined,
-  });
-
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Parâmetros de consulta inválidos." }, { status: 400 });
-  }
-
-  const { entityId, year, semester } = parsed.data;
-  const sem = semester === 1 ? 1 : 2;
-  const eq = getEquivalentBaseline(year, sem);
-  const months = getSemesterMonths(sem);
-
   try {
+    const session = await getCurrentSession();
+    if (!session) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const sp = request.nextUrl.searchParams;
+    const parsed = getSchema.safeParse({
+      entityId: sp.get("entityId"),
+      year: sp.get("year") ?? undefined,
+      semester: sp.get("semester") ?? undefined,
+    });
+
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Parâmetros de consulta inválidos." }, { status: 400 });
+    }
+
+    const { entityId, year, semester } = parsed.data;
+    const sem = semester === 1 ? 1 : 2;
+    const eq = getEquivalentBaseline(year, sem);
+    const months = getSemesterMonths(sem);
+
     const [entities, budgets, allocations] = await Promise.all([
       dbListEntities(false),
       dbListBudgets([year, eq.year]),
@@ -156,15 +161,14 @@ export async function GET(request: NextRequest) {
       allocations: entityAllocations,
     });
   } catch (err) {
-    console.error("Erro ao consultar orçamento mensal:", err);
+    safeErrorLog("budgets_get", err);
     return NextResponse.json({ error: "Falha ao carregar orçamento mensal." }, { status: 500 });
   }
 }
 
 export async function PUT(request: NextRequest) {
-  const session = await getCurrentSession();
-  if (!session) {
-    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Origem da requisição não autorizada." }, { status: 403 });
   }
 
   let body: unknown;
@@ -193,7 +197,39 @@ export async function PUT(request: NextRequest) {
     );
   }
 
+  if (allocations && new Set(allocations.map((a) => a.product_line)).size !== allocations.length) {
+    return NextResponse.json(
+      { error: "Linhas de produto duplicadas no rateio." },
+      { status: 400 }
+    );
+  }
+
   try {
+    const session = await getCurrentSession();
+    if (!session) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const limit = await dbCheckRateLimit({
+      bucketKey: `budgets:write:${session.userId}`,
+      maxHits: 60,
+      windowSeconds: 300,
+    });
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Muitas gravações em sequência. Aguarde alguns instantes." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+      );
+    }
+
+    const activeEntities = await dbListEntities(false);
+    if (!activeEntities.some((e) => e.id === entityId)) {
+      return NextResponse.json(
+        { error: "Entidade não encontrada ou inativa." },
+        { status: 404 }
+      );
+    }
+
     const payloadRows: MonthlyBudgetRecord[] = rows.map((r) => ({
       entity_id: entityId,
       year,
@@ -229,13 +265,22 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    await dbWriteAuditLog({
+      actorUserId: session.userId,
+      action: "budget.saved",
+      targetType: "entity",
+      targetId: entityId,
+      ipHash: getClientIpHash(request),
+      metadata: { year, semester: sem },
+    });
+
     return NextResponse.json({
       ok: true,
       savedRows,
       savedAllocations,
     });
   } catch (err) {
-    console.error("Erro ao salvar orçamento:", err);
+    safeErrorLog("budgets_put", err);
     return NextResponse.json({ error: "Falha ao gravar orçamento no banco." }, { status: 500 });
   }
 }

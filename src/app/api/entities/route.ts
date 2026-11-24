@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentSession } from "@/lib/auth/session";
-import { dbListEntities, dbUpsertEntity } from "@/lib/supabase/server";
+import {
+  dbCheckRateLimit,
+  dbListEntities,
+  dbUpsertEntity,
+  dbWriteAuditLog,
+} from "@/lib/supabase/server";
+import { assertSameOrigin, getClientIpHash, safeErrorLog } from "@/lib/security/http";
 import { slugify } from "@/lib/utils";
 
 const createEntitySchema = z.object({
@@ -19,31 +25,30 @@ const createEntitySchema = z.object({
   tracks_units: z.boolean().default(false),
   tracks_industrialization: z.boolean().default(false),
   industrialization_label: z.string().trim().max(80).default("Industrialização de Big Bag"),
-  pis_cofins_rate: z.coerce.number().min(0).max(1).default(0.0925),
+  pis_cofins_rate: z.coerce.number().finite().min(0).max(1).default(0.0925),
   tracks_rent: z.boolean().default(false),
   tracks_investment: z.boolean().default(false),
   sort_order: z.coerce.number().int().min(1).max(9999).optional(),
 });
 
 export async function GET() {
-  const session = await getCurrentSession();
-  if (!session) {
-    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
-  }
-
   try {
+    const session = await getCurrentSession();
+    if (!session) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
     const entities = await dbListEntities(false);
     return NextResponse.json({ entities });
   } catch (err) {
-    console.error("Erro ao listar entidades:", err);
+    safeErrorLog("entities_list", err);
     return NextResponse.json({ error: "Falha ao carregar entidades." }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  const session = await getCurrentSession();
-  if (!session) {
-    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Origem da requisição não autorizada." }, { status: 403 });
   }
 
   let body: unknown;
@@ -62,7 +67,34 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const session = await getCurrentSession();
+    if (!session) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const limit = await dbCheckRateLimit({
+      bucketKey: `entities:write:${session.userId}`,
+      maxHits: 60,
+      windowSeconds: 300,
+    });
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Muitas operações em sequência. Aguarde alguns instantes." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+      );
+    }
+
     const existing = await dbListEntities(true);
+    if (
+      parsed.data.volume_source_entity_id &&
+      !existing.some((e) => e.id === parsed.data.volume_source_entity_id)
+    ) {
+      return NextResponse.json(
+        { error: "Entidade de origem de volume não encontrada." },
+        { status: 400 }
+      );
+    }
+
     const baseSlug = slugify(parsed.data.name) || "entidade";
     let uniqueSlug = baseSlug;
     let suffix = 2;
@@ -88,9 +120,18 @@ export async function POST(request: NextRequest) {
       is_active: true,
     });
 
+    await dbWriteAuditLog({
+      actorUserId: session.userId,
+      action: "entity.created",
+      targetType: "entity",
+      targetId: created.id,
+      ipHash: getClientIpHash(request),
+      metadata: { entity_type: created.entity_type, product_line: created.product_line },
+    });
+
     return NextResponse.json({ entity: created }, { status: 201 });
   } catch (err) {
-    console.error("Erro ao criar entidade:", err);
+    safeErrorLog("entity_create", err);
     return NextResponse.json({ error: "Não foi possível cadastrar a entidade." }, { status: 500 });
   }
 }

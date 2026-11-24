@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const SESSION_COOKIE_NAME = "orcamento_session";
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface ProxyTokenPayload {
+  jti?: string;
+  sv?: number;
   userId?: string;
   role?: "director" | "operator";
   exp?: number;
@@ -54,7 +57,18 @@ async function verifySessionInProxy(token: string | undefined): Promise<ProxyTok
     if (!valid) return null;
 
     const payload = decodePayload(encoded);
-    if (!payload?.userId || !payload.role || typeof payload.exp !== "number") return null;
+    if (
+      !payload?.jti ||
+      !UUID_PATTERN.test(payload.jti) ||
+      typeof payload.sv !== "number" ||
+      !Number.isInteger(payload.sv) ||
+      payload.sv < 1 ||
+      !payload.userId ||
+      (payload.role !== "director" && payload.role !== "operator") ||
+      typeof payload.exp !== "number"
+    ) {
+      return null;
+    }
     if (payload.exp <= Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch {
@@ -94,7 +108,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/orcamento", request.url));
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  response.headers.set("Pragma", "no-cache");
+  return response;
 }
 
 export const config = {

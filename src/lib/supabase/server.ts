@@ -1,11 +1,13 @@
 import "server-only";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { getServerEnv } from "@/lib/env";
+import { safeErrorLog } from "@/lib/security/http";
 import {
   AppUserRecord,
   EntityRecord,
   LineAllocationRecord,
   MonthlyBudgetRecord,
+  SessionUser,
   UserRole,
 } from "@/types/budget";
 
@@ -14,7 +16,8 @@ let cachedClient: SupabaseClient | null = null;
 function getSupabaseServerClient(): { client: SupabaseClient; secret: string } {
   const env = getServerEnv();
   if (!cachedClient) {
-    cachedClient = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+    const apiKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_PUBLISHABLE_KEY;
+    cachedClient = createClient(env.SUPABASE_URL, apiKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
   }
@@ -49,7 +52,7 @@ function normalizeBudget(raw: Record<string, unknown>): MonthlyBudgetRecord {
     year: Number(raw.year),
     month: Number(raw.month),
     semester: raw.semester !== undefined ? Number(raw.semester) : undefined,
-    entry_kind: (raw.entry_kind === "budgeted" ? "budgeted" : "realized"),
+    entry_kind: raw.entry_kind === "budgeted" ? "budgeted" : "realized",
     volume_kg: Number(raw.volume_kg ?? 0),
     total_expense: Number(raw.total_expense ?? 0),
     depreciation_expense: Number(raw.depreciation_expense ?? 0),
@@ -78,13 +81,13 @@ function normalizeAllocation(raw: Record<string, unknown>): LineAllocationRecord
 
 export async function dbGetUserByUsername(username: string): Promise<AppUserRecord | null> {
   const { client, secret } = getSupabaseServerClient();
-  const { data, error } = await client.rpc("rpc_get_user_by_username", {
+  const { data, error } = await client.rpc("rpc_get_user_for_login", {
     p_secret: secret,
     p_username: username,
   });
 
   if (error) throw new Error(`Erro ao consultar usuário: ${error.message}`);
-  const row = Array.isArray(data) ? data[0] : null;
+  const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : null;
   if (!row) return null;
 
   return {
@@ -94,19 +97,139 @@ export async function dbGetUserByUsername(username: string): Promise<AppUserReco
     role: row.role as UserRole,
     password_hash: String(row.password_hash),
     is_active: Boolean(row.is_active),
+    session_version: Number(row.session_version ?? 1),
   };
 }
 
-export async function dbUpdateUserPassword(userId: string, passwordHash: string): Promise<boolean> {
+export async function dbUpdateUserPassword(
+  userId: string,
+  passwordHash: string
+): Promise<number | null> {
   const { client, secret } = getSupabaseServerClient();
-  const { data, error } = await client.rpc("rpc_update_user_password", {
+  const { data, error } = await client.rpc("rpc_rotate_user_password", {
     p_secret: secret,
     p_user_id: userId,
     p_password_hash: passwordHash,
   });
 
   if (error) throw new Error(`Erro ao atualizar senha: ${error.message}`);
-  return Boolean(data);
+  return typeof data === "number" ? data : null;
+}
+
+export async function dbCreateSession(params: {
+  jti: string;
+  userId: string;
+  sessionVersion: number;
+  expiresAt: string;
+}): Promise<void> {
+  const { client, secret } = getSupabaseServerClient();
+  const { error } = await client.rpc("rpc_create_session", {
+    p_secret: secret,
+    p_jti: params.jti,
+    p_user_id: params.userId,
+    p_session_version: params.sessionVersion,
+    p_expires_at: params.expiresAt,
+  });
+
+  if (error) throw new Error(`Erro ao registrar sessão: ${error.message}`);
+}
+
+export async function dbValidateSession(params: {
+  jti: string;
+  userId: string;
+  sessionVersion: number;
+}): Promise<SessionUser | null> {
+  const { client, secret } = getSupabaseServerClient();
+  const { data, error } = await client.rpc("rpc_validate_session", {
+    p_secret: secret,
+    p_jti: params.jti,
+    p_user_id: params.userId,
+    p_session_version: params.sessionVersion,
+  });
+
+  if (error) throw new Error(`Erro ao validar sessão: ${error.message}`);
+  const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : null;
+  if (!row) return null;
+
+  return {
+    userId: String(row.id),
+    username: String(row.username),
+    displayName: String(row.display_name),
+    role: row.role as UserRole,
+  };
+}
+
+export async function dbRevokeSession(jti: string): Promise<void> {
+  const { client, secret } = getSupabaseServerClient();
+  const { error } = await client.rpc("rpc_revoke_session", {
+    p_secret: secret,
+    p_jti: jti,
+  });
+
+  if (error) throw new Error(`Erro ao revogar sessão: ${error.message}`);
+}
+
+export async function dbCheckRateLimit(params: {
+  bucketKey: string;
+  maxHits: number;
+  windowSeconds: number;
+}): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
+  const { client, secret } = getSupabaseServerClient();
+  const { data, error } = await client.rpc("rpc_check_rate_limit", {
+    p_secret: secret,
+    p_bucket_key: params.bucketKey,
+    p_max_hits: params.maxHits,
+    p_window_seconds: params.windowSeconds,
+  });
+
+  if (error) throw new Error(`Erro ao verificar limite de taxa: ${error.message}`);
+  const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : null;
+  if (!row) {
+    return { allowed: false, remaining: 0, retryAfterSeconds: params.windowSeconds };
+  }
+
+  return {
+    allowed: Boolean(row.allowed),
+    remaining: Number(row.remaining ?? 0),
+    retryAfterSeconds: Math.max(1, Number(row.retry_after_seconds ?? params.windowSeconds)),
+  };
+}
+
+export async function dbClearRateLimit(bucketKey: string): Promise<void> {
+  const { client, secret } = getSupabaseServerClient();
+  const { error } = await client.rpc("rpc_clear_rate_limit", {
+    p_secret: secret,
+    p_bucket_key: bucketKey,
+  });
+
+  if (error) {
+    safeErrorLog("clear_rate_limit", error);
+  }
+}
+
+export async function dbWriteAuditLog(params: {
+  actorUserId?: string | null;
+  action: string;
+  targetType?: string | null;
+  targetId?: string | null;
+  ipHash?: string | null;
+  metadata?: Record<string, unknown>;
+}): Promise<void> {
+  try {
+    const { client, secret } = getSupabaseServerClient();
+    const { error } = await client.rpc("rpc_write_audit_log", {
+      p_secret: secret,
+      p_actor_user_id: params.actorUserId ?? null,
+      p_action: params.action,
+      p_target_type: params.targetType ?? null,
+      p_target_id: params.targetId ?? null,
+      p_ip_hash: params.ipHash ?? null,
+      p_metadata: params.metadata ?? {},
+    });
+    if (error) safeErrorLog("audit_log", error);
+  } catch (err) {
+    safeErrorLog("audit_log", err);
+  }
 }
 
 export async function dbListEntities(includeInactive = false): Promise<EntityRecord[]> {
@@ -161,13 +284,13 @@ export async function dbListBudgets(years?: number[]): Promise<MonthlyBudgetReco
 
 export async function dbUpsertMonthlyBudgets(
   rows: MonthlyBudgetRecord[],
-  userId?: string | null
+  userId: string
 ): Promise<MonthlyBudgetRecord[]> {
   const { client, secret } = getSupabaseServerClient();
   const { data, error } = await client.rpc("rpc_upsert_monthly_budgets", {
     p_secret: secret,
     p_rows: rows,
-    p_user_id: userId ?? null,
+    p_user_id: userId,
   });
 
   if (error) throw new Error(`Erro ao salvar lançamentos mensais: ${error.message}`);
