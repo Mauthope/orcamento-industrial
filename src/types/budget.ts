@@ -1,0 +1,244 @@
+export type UserRole = "director" | "operator";
+
+export type EntityType = "factory" | "big_bag" | "support";
+
+export type ProductLine =
+  | "geral"
+  | "bb_especial"
+  | "bb_fertilizante"
+  | "bb_misto"
+  | "logistica"
+  | "clicheria";
+
+export type EntryKind = "realized" | "budgeted";
+
+export type CostBasis = "total" | "excl_depreciation";
+
+export interface SessionUser {
+  userId: string;
+  username: string;
+  displayName: string;
+  role: UserRole;
+}
+
+export interface AppUserRecord {
+  id: string;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  password_hash: string;
+  is_active: boolean;
+}
+
+export interface EntityRecord {
+  id: string;
+  slug: string;
+  name: string;
+  entity_type: EntityType;
+  product_line: ProductLine;
+  volume_source_entity_id: string | null;
+  tracks_units: boolean;
+  tracks_industrialization: boolean;
+  industrialization_label: string;
+  pis_cofins_rate: number;
+  tracks_rent: boolean;
+  tracks_investment: boolean;
+  sort_order: number;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MonthlyBudgetRecord {
+  id?: string;
+  entity_id: string;
+  year: number;
+  month: number;
+  semester?: number;
+  entry_kind: EntryKind;
+  volume_kg: number;
+  total_expense: number;
+  depreciation_expense: number;
+  rent_expense: number;
+  investment_expense: number;
+  improvement_expense: number;
+  units_produced: number;
+  industrialization_cost: number;
+  notes?: string | null;
+}
+
+export interface LineAllocationRecord {
+  id?: string;
+  entity_id: string;
+  year: number;
+  semester: 1 | 2;
+  product_line: "bb_especial" | "bb_fertilizante";
+  entry_kind: EntryKind;
+  volume_kg: number;
+  total_expense: number;
+  units_produced: number;
+}
+
+export interface ComputedMonthMetrics {
+  month: number;
+  entryKind: EntryKind;
+  volumeKg: number;
+  totalExpense: number;
+  depreciationExpense: number;
+  rentExpense: number;
+  investmentExpense: number;
+  improvementExpense: number;
+  unitsProduced: number;
+  industrializationCost: number;
+  expenseExclDep: number;
+  expenseExclRent: number;
+  expenseExclDepAndRent: number;
+  costPerKg: number | null;
+  costPerKgExclDep: number | null;
+  costPerKgExclDepAndRent: number | null;
+  costPerUnit: number | null;
+  industrializationPerUnit: number | null;
+  pisCofinsDiscount: number;
+  netIndustrialization: number;
+}
+
+export interface SemesterSummary {
+  year: number;
+  semester: 1 | 2;
+  entryKind: EntryKind;
+  monthsCount: number;
+  volumeKg: number;
+  totalExpense: number;
+  depreciationExpense: number;
+  rentExpense: number;
+  investmentExpense: number;
+  improvementExpense: number;
+  expenseExclDep: number;
+  expenseExclRent: number;
+  expenseExclDepAndRent: number;
+  unitsProduced: number;
+  industrializationCost: number;
+  pisCofinsDiscount: number;
+  netIndustrialization: number;
+  costPerKg: number | null;
+  costPerKgExclDep: number | null;
+  costPerKgExclDepAndRent: number | null;
+  costPerUnit: number | null;
+  industrializationPerUnit: number | null;
+}
+
+export interface DeltaMetric {
+  delta: number | null;
+  sentiment: "positive" | "negative" | "neutral";
+}
+
+export interface EntityComparisonRow {
+  entityId: string;
+  slug: string;
+  name: string;
+  entityType: EntityType;
+  productLine: ProductLine;
+  tracksUnits: boolean;
+  tracksIndustrialization: boolean;
+  industrializationLabel: string;
+  tracksRent: boolean;
+  isVirtualConsolidation?: boolean;
+  current: SemesterSummary;
+  equivalent: SemesterSummary;
+  previous: SemesterSummary;
+  deltasVsEquivalent: {
+    volumeKg: DeltaMetric;
+    totalExpense: DeltaMetric;
+    expenseExclDep: DeltaMetric;
+    costPerKg: DeltaMetric;
+    costPerKgExclDep: DeltaMetric;
+    unitsProduced: DeltaMetric;
+    costPerUnit: DeltaMetric;
+  };
+  deltasVsPrevious: {
+    volumeKg: DeltaMetric;
+    totalExpense: DeltaMetric;
+    costPerKg: DeltaMetric;
+    costPerUnit: DeltaMetric;
+  };
+}
+
+export interface MonthlyPairedPoint {
+  slotIndex: number;
+  currentMonth: number;
+  equivalentMonth: number;
+  labelCurrent: string;
+  labelEquivalent: string;
+  currentCostPerKg: number | null;
+  equivalentCostPerKg: number | null;
+  currentExpense: number;
+  equivalentExpense: number;
+  currentVolumeKg: number;
+  equivalentVolumeKg: number;
+  currentUnits: number;
+  equivalentUnits: number;
+  costPerKgDeltaPct: number | null;
+}
+
+export interface ProductLineSummary {
+  key: "bb_fertilizante" | "bb_especial" | "bb_total";
+  title: string;
+  subtitle: string;
+  current: {
+    volumeKg: number;
+    totalExpense: number;
+    unitsProduced: number;
+    costPerKg: number | null;
+    costPerUnit: number | null;
+  };
+  equivalent: {
+    volumeKg: number;
+    totalExpense: number;
+    unitsProduced: number;
+    costPerKg: number | null;
+    costPerUnit: number | null;
+  };
+  previous: {
+    volumeKg: number;
+    totalExpense: number;
+    unitsProduced: number;
+    costPerKg: number | null;
+    costPerUnit: number | null;
+  };
+  deltaCostPerKgVsEquivalent: DeltaMetric;
+  deltaCostPerUnitVsEquivalent: DeltaMetric;
+  deltaExpenseVsEquivalent: DeltaMetric;
+  deltaCostPerKgVsPrevious: DeltaMetric;
+  deltaCostPerUnitVsPrevious: DeltaMetric;
+}
+
+export interface DashboardPeriodOption {
+  year: number;
+  semester: 1 | 2;
+  label: string;
+  hasData: boolean;
+}
+
+export interface DashboardResponse {
+  target: { year: number; semester: 1 | 2; label: string };
+  equivalent: { year: number; semester: 1 | 2; label: string };
+  previous: { year: number; semester: 1 | 2; label: string };
+  availablePeriods: DashboardPeriodOption[];
+  entities: EntityComparisonRow[];
+  logisticsConsolidated: EntityComparisonRow;
+  productLines: ProductLineSummary[];
+  monthlySeries: MonthlyPairedPoint[];
+  selectedEntityLabel: string;
+  kpis: {
+    avgCostPerKg: { current: number | null; equivalent: number | null; delta: DeltaMetric };
+    totalExpense: { current: number; equivalent: number; delta: DeltaMetric };
+    totalVolumeKg: { current: number; equivalent: number; delta: DeltaMetric };
+    avgBigBagUnitCost: { current: number | null; equivalent: number | null; delta: DeltaMetric };
+  };
+}
+
+export type AsyncState<TData, TError = string> =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "success"; data: TData }
+  | { status: "error"; error: TError };

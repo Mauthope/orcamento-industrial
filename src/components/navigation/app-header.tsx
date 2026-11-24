@@ -1,0 +1,233 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Activity,
+  BarChart3,
+  FileSpreadsheet,
+  KeyRound,
+  LogOut,
+  Menu,
+  Plus,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { SessionUser } from "@/types/budget";
+import { cn } from "@/lib/utils";
+import { PasswordModal } from "@/components/ui/password-modal";
+
+interface AppHeaderProps {
+  user: SessionUser;
+  onOpenNewEntity?: () => void;
+}
+
+export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const isDirector = user.role === "director";
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  return (
+    <>
+      <header className="glass-panel sticky top-0 z-40 border-b border-slate-200/90 shadow-sm backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+          {/* Logo e Identidade Visual Studio Lighting */}
+          <Link
+            href={isDirector ? "/" : "/orcamento"}
+            className="flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0"
+          >
+            <div className="w-10 h-10 rounded-2xl glossy-pill-blue flex items-center justify-center text-white shadow-md shadow-sky-500/25 shrink-0">
+              <Activity className="w-5 h-5 stroke-[2.5]" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="font-heading font-black text-sm sm:text-lg tracking-tight text-slate-950 truncate">
+                  Orçamento <span className="text-sky-600">Industrial</span>
+                </h1>
+                <span
+                  className={cn(
+                    "hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border shrink-0",
+                    isDirector
+                      ? "bg-sky-50 text-sky-900 border-sky-300"
+                      : "bg-amber-50 text-amber-900 border-amber-300"
+                  )}
+                >
+                  <ShieldCheck className="w-3 h-3" />
+                  {isDirector ? "Diretor Industrial" : "Orçamento"}
+                </span>
+              </div>
+              <p className="text-[11px] font-bold text-slate-600 hidden md:block truncate">
+                {user.displayName} • Comparativo Semestral e Gestão por Entidade
+              </p>
+            </div>
+          </Link>
+
+          {/* Navegação Desktop (Cápsulas Glossy 3D) */}
+          <nav className="hidden md:flex items-center gap-2 shrink-0" aria-label="Navegação Principal">
+            {isDirector && (
+              <Link
+                href="/"
+                className={cn(
+                  "glossy-pill px-4 py-2 text-xs gap-1.5 min-h-[44px]",
+                  pathname === "/" ? "glossy-pill-navy" : "glossy-pill-white"
+                )}
+              >
+                <BarChart3 className="w-4 h-4 shrink-0" />
+                <span>Dashboard Diretoria</span>
+              </Link>
+            )}
+
+            <Link
+              href="/orcamento"
+              className={cn(
+                "glossy-pill px-4 py-2 text-xs gap-1.5 min-h-[44px]",
+                pathname.startsWith("/orcamento") ? "glossy-pill-blue" : "glossy-pill-white"
+              )}
+            >
+              <FileSpreadsheet className="w-4 h-4 shrink-0" />
+              <span>Orçamento</span>
+            </Link>
+
+            {onOpenNewEntity && (
+              <button
+                type="button"
+                onClick={onOpenNewEntity}
+                className="glossy-pill glossy-pill-amber px-4 py-2 text-xs gap-1.5 min-h-[44px]"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>Nova Entidade</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setPasswordModalOpen(true)}
+              className="glossy-pill glossy-pill-white px-3.5 py-2 text-xs gap-1.5 min-h-[44px]"
+              title="Alterar minha senha"
+            >
+              <KeyRound className="w-4 h-4 text-slate-700" />
+              <span className="hidden lg:inline">Senha</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="glossy-pill glossy-pill-red px-3.5 py-2 text-xs gap-1.5 min-h-[44px]"
+              title="Sair do sistema"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sair</span>
+            </button>
+          </nav>
+
+          {/* Ações Mobile (Botão rápido + Menu Drawer com Touch Target 44px) */}
+          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+            {onOpenNewEntity && (
+              <button
+                type="button"
+                onClick={onOpenNewEntity}
+                className="glossy-pill glossy-pill-amber px-3 py-2 text-xs gap-1 min-h-[44px]"
+                aria-label="Adicionar nova entidade"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                <span>Entidade</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="glossy-pill glossy-pill-white w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center"
+              aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Drawer Mobile em Overlay sem empurrar a página */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-slate-200 bg-white/95 backdrop-blur-xl px-4 py-4 space-y-2.5 shadow-lg">
+            <div className="flex items-center justify-between px-2 pb-2 border-b border-slate-100">
+              <div>
+                <p className="text-xs font-black text-slate-950">{user.displayName}</p>
+                <p className="text-[11px] font-semibold text-slate-600">
+                  {isDirector ? "Perfil: Diretor Industrial" : "Perfil: Orçamento"}
+                </p>
+              </div>
+            </div>
+
+            {isDirector && (
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className={cn(
+                  "glossy-pill w-full py-2.5 px-4 text-xs gap-2 min-h-[44px]",
+                  pathname === "/" ? "glossy-pill-navy" : "glossy-pill-white"
+                )}
+              >
+                <BarChart3 className="w-4 h-4" />
+                <span>Dashboard Diretoria</span>
+              </Link>
+            )}
+
+            <Link
+              href="/orcamento"
+              onClick={() => setMobileMenuOpen(false)}
+              className={cn(
+                "glossy-pill w-full py-2.5 px-4 text-xs gap-2 min-h-[44px]",
+                pathname.startsWith("/orcamento") ? "glossy-pill-blue" : "glossy-pill-white"
+              )}
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Alimentar Orçamento</span>
+            </Link>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setPasswordModalOpen(true);
+                }}
+                className="glossy-pill glossy-pill-white w-full py-2.5 px-3 text-xs gap-1.5 min-h-[44px]"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>Alterar Senha</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="glossy-pill glossy-pill-red w-full py-2.5 px-3 text-xs gap-1.5 min-h-[44px]"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sair</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <PasswordModal isOpen={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} />
+    </>
+  );
+}
