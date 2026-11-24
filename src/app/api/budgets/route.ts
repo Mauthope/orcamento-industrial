@@ -11,6 +11,7 @@ import {
   dbWriteAuditLog,
 } from "@/lib/supabase/server";
 import { getEquivalentBaseline, getSemesterMonths } from "@/lib/budget/calculations";
+import { defaultForecastProvider } from "@/lib/budget/forecasting";
 import { assertSameOrigin, getClientIpHash, safeErrorLog } from "@/lib/security/http";
 import { LineAllocationRecord, MonthlyBudgetRecord } from "@/types/budget";
 
@@ -99,8 +100,8 @@ export async function GET(request: NextRequest) {
 
     const [entities, budgets, allocations] = await Promise.all([
       dbListEntities(false),
-      dbListBudgets([year, eq.year]),
-      dbListLineAllocations([year, eq.year]),
+      dbListBudgets(),
+      dbListLineAllocations(),
     ]);
 
     const entity = entities.find((e) => e.id === entityId);
@@ -120,8 +121,31 @@ export async function GET(request: NextRequest) {
       return found ?? createDefaultMonth(entityId, eq.year, m, "realized");
     });
 
+    const suggestion = defaultForecastProvider.generateSemesterSuggestion({
+      entity,
+      targetYear: year,
+      targetSemester: sem,
+      allBudgets: budgets,
+      allAllocations: allocations,
+    });
+
+    const volumeSourceEntity = entity.volume_source_entity_id
+      ? entities.find((e) => e.id === entity.volume_source_entity_id) ?? null
+      : null;
+
+    const sourceSuggestedRows = volumeSourceEntity
+      ? defaultForecastProvider.generateSemesterSuggestion({
+          entity: volumeSourceEntity,
+          targetYear: year,
+          targetSemester: sem,
+          allBudgets: budgets,
+          allAllocations: allocations,
+        }).suggestedRows
+      : null;
+
     const resolvedVolumeCurrent: Record<number, number> = {};
     const resolvedVolumeEquivalent: Record<number, number> = {};
+    const resolvedVolumeSuggested: Record<number, number> = {};
 
     for (const m of months) {
       if (entity.volume_source_entity_id) {
@@ -131,21 +155,20 @@ export async function GET(request: NextRequest) {
         const srcEq = budgets.find(
           (b) => b.entity_id === entity.volume_source_entity_id && b.year === eq.year && b.month === m
         );
+        const srcSug = sourceSuggestedRows?.find((r) => r.month === m)?.volume_kg ?? 0;
         resolvedVolumeCurrent[m] = srcCurr?.volume_kg ?? 0;
         resolvedVolumeEquivalent[m] = srcEq?.volume_kg ?? 0;
+        resolvedVolumeSuggested[m] = (srcCurr?.volume_kg ?? 0) > 0 ? (srcCurr?.volume_kg ?? 0) : srcSug;
       } else {
         resolvedVolumeCurrent[m] = currentRows.find((r) => r.month === m)?.volume_kg ?? 0;
         resolvedVolumeEquivalent[m] = equivalentRows.find((r) => r.month === m)?.volume_kg ?? 0;
+        resolvedVolumeSuggested[m] = suggestion.suggestedRows.find((r) => r.month === m)?.volume_kg ?? 0;
       }
     }
 
     const entityAllocations = allocations.filter(
       (a) => a.entity_id === entityId && a.year === year && a.semester === sem
     );
-
-    const volumeSourceEntity = entity.volume_source_entity_id
-      ? entities.find((e) => e.id === entity.volume_source_entity_id) ?? null
-      : null;
 
     return NextResponse.json({
       entity,
@@ -158,7 +181,12 @@ export async function GET(request: NextRequest) {
       equivalentRows,
       resolvedVolumeCurrent,
       resolvedVolumeEquivalent,
+      resolvedVolumeSuggested,
       allocations: entityAllocations,
+      isUninitializedSemester: suggestion.isUninitializedSemester,
+      suggestedRows: suggestion.suggestedRows,
+      suggestedAllocations: suggestion.suggestedAllocations,
+      suggestionMeta: suggestion.suggestionMeta,
     });
   } catch (err) {
     safeErrorLog("budgets_get", err);

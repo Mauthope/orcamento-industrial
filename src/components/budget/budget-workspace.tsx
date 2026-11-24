@@ -5,10 +5,13 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  Eraser,
   Loader2,
   Pencil,
   Plus,
   Search,
+  Sparkles,
+  Wand2,
 } from "lucide-react";
 import {
   EntityRecord,
@@ -43,7 +46,17 @@ export interface BudgetApiPayload {
   equivalentRows: MonthlyBudgetRecord[];
   resolvedVolumeCurrent: Record<number, number>;
   resolvedVolumeEquivalent: Record<number, number>;
+  resolvedVolumeSuggested: Record<number, number>;
   allocations: LineAllocationRecord[];
+  isUninitializedSemester: boolean;
+  suggestedRows: MonthlyBudgetRecord[];
+  suggestedAllocations: LineAllocationRecord[];
+  suggestionMeta: {
+    providerName: string;
+    historicalMonthsUsed: number;
+    trendPct: number;
+    basisDescription: string;
+  };
 }
 
 interface BudgetWorkspaceProps {
@@ -68,14 +81,48 @@ function toDrafts(rows: MonthlyBudgetRecord[]): MonthDraft[] {
   }));
 }
 
+function resolveInitialDraftState(payload: BudgetApiPayload | null) {
+  if (!payload) {
+    return {
+      drafts: [] as MonthDraft[],
+      projectedMonths: [] as number[],
+      allocDrafts: toAllocationDrafts([]),
+      resolvedVol: {} as Record<number, number>,
+    };
+  }
+
+  const shouldAutoPrefill =
+    payload.isUninitializedSemester && payload.suggestionMeta.historicalMonthsUsed > 0;
+
+  if (shouldAutoPrefill) {
+    return {
+      drafts: toDrafts(payload.suggestedRows),
+      projectedMonths: payload.suggestedRows.map((r) => r.month),
+      allocDrafts: toAllocationDrafts(
+        payload.suggestedAllocations.length > 0 ? payload.suggestedAllocations : payload.allocations
+      ),
+      resolvedVol: payload.resolvedVolumeSuggested,
+    };
+  }
+
+  return {
+    drafts: toDrafts(payload.currentRows),
+    projectedMonths: [] as number[],
+    allocDrafts: toAllocationDrafts(payload.allocations),
+    resolvedVol: payload.resolvedVolumeCurrent,
+  };
+}
+
 export function BudgetWorkspace({ user, initialEntities, initialBudget }: BudgetWorkspaceProps) {
+  const initialResolved = resolveInitialDraftState(initialBudget);
+
   const [entities, setEntities] = useState<EntityRecord[]>(initialEntities);
   const [selectedEntityId, setSelectedEntityId] = useState<string>(initialEntities[0]?.id ?? "");
   const [searchTerm, setSearchTerm] = useState("");
   const [years, setYears] = useState<number[]>([2025, 2026, 2027]);
   const [year, setYear] = useState<number>(initialBudget?.year ?? 2026);
   const [semester, setSemester] = useState<1 | 2>(initialBudget?.semester ?? 2);
-  const [entryKind, setEntryKind] = useState<EntryKind>(
+  const [bulkEntryKind, setBulkEntryKind] = useState<EntryKind>(
     initialBudget?.currentRows[0]?.entry_kind ?? "budgeted"
   );
 
@@ -87,21 +134,33 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
     initialBudget?.volumeSourceEntity ?? null
   );
   const [equivalentYear, setEquivalentYear] = useState<number>(initialBudget?.equivalentYear ?? 2025);
-  const [drafts, setDrafts] = useState<MonthDraft[]>(
-    initialBudget ? toDrafts(initialBudget.currentRows) : []
+  const [drafts, setDrafts] = useState<MonthDraft[]>(initialResolved.drafts);
+  const [projectedMonths, setProjectedMonths] = useState<number[]>(initialResolved.projectedMonths);
+  const [suggestedRows, setSuggestedRows] = useState<MonthlyBudgetRecord[]>(
+    initialBudget?.suggestedRows ?? []
   );
+  const [suggestedAllocations, setSuggestedAllocations] = useState<LineAllocationRecord[]>(
+    initialBudget?.suggestedAllocations ?? []
+  );
+  const [suggestionMeta, setSuggestionMeta] = useState<BudgetApiPayload["suggestionMeta"] | null>(
+    initialBudget?.suggestionMeta ?? null
+  );
+
   const [equivalentRows, setEquivalentRows] = useState<MonthlyBudgetRecord[]>(
     initialBudget?.equivalentRows ?? []
   );
   const [resolvedVolCurrent, setResolvedVolCurrent] = useState<Record<number, number>>(
-    initialBudget?.resolvedVolumeCurrent ?? {}
+    initialResolved.resolvedVol
+  );
+  const [resolvedVolSuggested, setResolvedVolSuggested] = useState<Record<number, number>>(
+    initialBudget?.resolvedVolumeSuggested ?? {}
   );
   const [resolvedVolEquivalent, setResolvedVolEquivalent] = useState<Record<number, number>>(
     initialBudget?.resolvedVolumeEquivalent ?? {}
   );
   const [allocDrafts, setAllocDrafts] = useState<
     Record<"bb_especial" | "bb_fertilizante", AllocationDraft>
-  >(toAllocationDrafts(initialBudget?.allocations ?? []));
+  >(initialResolved.allocDrafts);
 
   const [entityModalOpen, setEntityModalOpen] = useState(false);
   const [editingEntity, setEditingEntity] = useState<EntityRecord | null>(null);
@@ -125,14 +184,22 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
           setFeedback({ type: "err", message: json.error || "Erro ao carregar orçamento." });
           return;
         }
+
+        const resolved = resolveInitialDraftState(json);
+
         setVolumeSourceEntity(json.volumeSourceEntity);
         setEquivalentYear(json.equivalentYear);
-        setDrafts(toDrafts(json.currentRows));
-        setEntryKind(json.currentRows[0]?.entry_kind ?? "budgeted");
+        setDrafts(resolved.drafts);
+        setProjectedMonths(resolved.projectedMonths);
+        setSuggestedRows(json.suggestedRows);
+        setSuggestedAllocations(json.suggestedAllocations);
+        setSuggestionMeta(json.suggestionMeta);
+        setBulkEntryKind(resolved.drafts[0]?.entry_kind ?? "budgeted");
         setEquivalentRows(json.equivalentRows);
-        setResolvedVolCurrent(json.resolvedVolumeCurrent);
+        setResolvedVolCurrent(resolved.resolvedVol);
+        setResolvedVolSuggested(json.resolvedVolumeSuggested);
         setResolvedVolEquivalent(json.resolvedVolumeEquivalent);
-        setAllocDrafts(toAllocationDrafts(json.allocations));
+        setAllocDrafts(resolved.allocDrafts);
       } catch {
         setFeedback({ type: "err", message: "Falha de conexão ao carregar dados." });
       } finally {
@@ -157,12 +224,71 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
     if (selectedEntityId) loadSemesterBudget(selectedEntityId, year, nextSem);
   };
 
+  const handleJumpToNextProjectedSemester = () => {
+    const nextYear = 2027;
+    const nextSem: 1 | 2 = 1;
+    if (!years.includes(nextYear)) {
+      setYears((prev) => [...prev, nextYear].sort((a, b) => a - b));
+    }
+    setYear(nextYear);
+    setSemester(nextSem);
+    if (selectedEntityId) loadSemesterBudget(selectedEntityId, nextYear, nextSem);
+  };
+
+  const handleApplySuggestion = () => {
+    if (suggestedRows.length === 0) return;
+    setDrafts(toDrafts(suggestedRows));
+    setProjectedMonths(suggestedRows.map((r) => r.month));
+    setResolvedVolCurrent(resolvedVolSuggested);
+    if (suggestedAllocations.length > 0) {
+      setAllocDrafts(toAllocationDrafts(suggestedAllocations));
+    }
+    setBulkEntryKind("budgeted");
+  };
+
+  const handleClearZeroGrid = () => {
+    setDrafts((prev) =>
+      prev.map((d) => ({
+        ...d,
+        entry_kind: "budgeted",
+        volume_kg: "0",
+        total_expense: "0",
+        depreciation_expense: "0",
+        rent_expense: "0",
+        investment_expense: "0",
+        improvement_expense: "0",
+        units_produced: "0",
+        industrialization_cost: "0",
+      }))
+    );
+    setProjectedMonths([]);
+  };
+
   const handleDraftChange = (
     month: number,
     field: keyof Omit<MonthDraft, "month" | "entry_kind">,
     value: string
   ) => {
     setDrafts((prev) => prev.map((d) => (d.month === month ? { ...d, [field]: value } : d)));
+    setProjectedMonths((prev) => prev.filter((m) => m !== month));
+  };
+
+  const handleToggleMonthKind = (month: number) => {
+    setDrafts((prev) =>
+      prev.map((d) =>
+        d.month === month
+          ? { ...d, entry_kind: d.entry_kind === "realized" ? "budgeted" : "realized" }
+          : d
+      )
+    );
+    setProjectedMonths((prev) => prev.filter((m) => m !== month));
+  };
+
+  const handleToggleBulkKind = () => {
+    const nextKind: EntryKind = bulkEntryKind === "budgeted" ? "realized" : "budgeted";
+    setBulkEntryKind(nextKind);
+    setDrafts((prev) => prev.map((d) => ({ ...d, entry_kind: nextKind })));
+    setProjectedMonths([]);
   };
 
   const handleReplicatePrevious = (targetMonth: number) => {
@@ -171,14 +297,16 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
       if (idx <= 0) return prev;
       const source = prev[idx - 1];
       return prev.map((d) =>
-        d.month === targetMonth ? { ...source, month: targetMonth, entry_kind: entryKind } : d
+        d.month === targetMonth ? { ...source, month: targetMonth } : d
       );
     });
+    setProjectedMonths((prev) => prev.filter((m) => m !== targetMonth));
   };
 
   const handleDistributeExpense = (totalVal: number) => {
     const each = (totalVal / 6).toFixed(2);
     setDrafts((prev) => prev.map((d) => ({ ...d, total_expense: each })));
+    setProjectedMonths([]);
   };
 
   const handleAllocChange = (
@@ -198,7 +326,7 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
     setFeedback(null);
 
     try {
-      const rows = draftsToMonthlyRecords(activeEntity.id, year, entryKind, drafts);
+      const rows = draftsToMonthlyRecords(activeEntity.id, year, drafts);
       const allocations =
         activeEntity.product_line === "bb_misto"
           ? [
@@ -237,7 +365,7 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
       await loadSemesterBudget(activeEntity.id, year, semester);
       setFeedback({
         type: "ok",
-        message: `Orçamento de ${activeEntity.name} (${semester}º Sem ${year}) salvo no Supabase.`,
+        message: `Orçamento de ${activeEntity.name} (${semester}º Sem ${year}) oficializado e salvo no Supabase.`,
       });
     } catch {
       setFeedback({ type: "err", message: "Erro de comunicação ao salvar orçamento." });
@@ -285,11 +413,21 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
                 <span>Alimentação de Orçamento por Entidade</span>
               </h2>
               <p className="text-xs text-slate-600 font-semibold mt-0.5">
-                Selecione uma entidade existente ou cadastre novas fábricas e parceiros para lançar os 6 meses do semestre.
+                Semestres novos são pré-preenchidos automaticamente com projeção estatística destacada em violeta.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleJumpToNextProjectedSemester}
+                className="glossy-pill glossy-pill-violet px-3.5 py-2 text-xs gap-1.5 min-h-[44px]"
+                title="Abrir 1º Semestre 2027 com pré-preenchimento projetado"
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                <span>Pré-preencher 1º Sem 2027</span>
+              </button>
+
               {activeEntity && (
                 <button
                   type="button"
@@ -376,7 +514,7 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
                   type="button"
                   onClick={handleAddNextYear}
                   className="glossy-pill glossy-pill-white px-3 text-xs min-h-[44px]"
-                  title="Adicionar próximo ano"
+                  title="Adicionar próximo ano com pré-preenchimento projetado"
                 >
                   +Ano
                 </button>
@@ -385,7 +523,7 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
 
             <div>
               <span className="block text-[11px] uppercase tracking-wider font-extrabold text-slate-600 mb-1">
-                Semestre & Natureza
+                Semestre & Lote
               </span>
               <div className="grid grid-cols-3 gap-1">
                 <button
@@ -410,20 +548,63 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setEntryKind((prev) => (prev === "budgeted" ? "realized" : "budgeted"))
-                  }
+                  onClick={handleToggleBulkKind}
                   className={cn(
                     "glossy-pill px-2 py-2 text-[11px] min-h-[44px]",
-                    entryKind === "budgeted" ? "glossy-pill-amber" : "glossy-pill-navy"
+                    bulkEntryKind === "budgeted" ? "glossy-pill-amber" : "glossy-pill-navy"
                   )}
-                  title="Alternar entre Orçado e Realizado"
+                  title="Marcar todos os 6 meses como Orçado ou Realizado"
                 >
-                  {entryKind === "budgeted" ? "Orçado" : "Real."}
+                  {bulkEntryKind === "budgeted" ? "6m Orç." : "6m Real."}
                 </button>
               </div>
             </div>
           </div>
+
+          {/* Barra de Projeção Estatística (sempre visível e em destaque Violeta quando há histórico) */}
+          {suggestionMeta && suggestionMeta.historicalMonthsUsed > 0 && (
+            <div className="projection-surface p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-violet-600 text-white shadow-xs">
+                    <Sparkles className="w-3 h-3" />
+                    {projectedMonths.length > 0
+                      ? "PRÉ-PREENCHIMENTO PROJETADO ATIVO"
+                      : "SUGESTÃO ESTATÍSTICA DISPONÍVEL"}
+                  </span>
+                  <span className="text-[11px] font-extrabold text-violet-950">
+                    Motor: {suggestionMeta.providerName}
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-violet-950/90">
+                  {suggestionMeta.basisDescription} Valores em violeta são estimativos e só entram como orçamento oficial após salvar.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleApplySuggestion}
+                  className="glossy-pill glossy-pill-violet px-3.5 py-2 text-xs gap-1.5 min-h-[44px]"
+                >
+                  <Wand2 className="w-3.5 h-3.5" />
+                  <span>
+                    {projectedMonths.length > 0 ? "Restaurar Projeção" : "Aplicar Projeção na Grade"}
+                  </span>
+                </button>
+                {projectedMonths.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearZeroGrid}
+                    className="glossy-pill glossy-pill-white px-3 py-2 text-xs gap-1.5 min-h-[44px]"
+                  >
+                    <Eraser className="w-3.5 h-3.5 text-slate-700" />
+                    <span>Zerar Grade</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {feedback && (
             <div
@@ -459,11 +640,13 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
               semester={semester}
               equivalentYear={equivalentYear}
               drafts={drafts}
+              projectedMonths={projectedMonths}
               equivalentRows={equivalentRows}
               resolvedVolumeCurrent={resolvedVolCurrent}
               resolvedVolumeEquivalent={resolvedVolEquivalent}
               saving={saving}
               onDraftChange={handleDraftChange}
+              onToggleMonthKind={handleToggleMonthKind}
               onReplicatePreviousMonth={handleReplicatePrevious}
               onDistributeExpense={handleDistributeExpense}
               onSave={handleSaveSemester}

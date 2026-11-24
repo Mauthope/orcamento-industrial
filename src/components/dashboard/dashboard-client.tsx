@@ -9,11 +9,14 @@ import {
   Loader2,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import { CostBasis, DashboardResponse, SessionUser } from "@/types/budget";
 import { AppHeader } from "@/components/navigation/app-header";
 import { AppFooter } from "@/components/ui/footer";
 import { ExecutiveKpiStrip } from "@/components/dashboard/executive-kpi-strip";
+import { ClosingAndAlertsSection } from "@/components/dashboard/closing-and-alerts-section";
+import { CovariateSimulator } from "@/components/dashboard/covariate-simulator";
 import { SemesterComparisonChart } from "@/components/dashboard/semester-comparison-chart";
 import { MonthlyEquivalentChart } from "@/components/dashboard/monthly-equivalent-chart";
 import { ProductLineSummarySection } from "@/components/dashboard/product-line-summary";
@@ -86,88 +89,112 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
     reloadDashboard(year, semester, "all", "total");
   };
 
-  const { filteredFactoryRows, filteredSupportRows, chartRows, filteredProductLines } =
-    useMemo(() => {
-      const factoryAll = data.entities.filter(
-        (e) => e.entityType === "factory" || e.entityType === "big_bag"
-      );
-      const supportEntities = data.entities.filter((e) => e.entityType === "support");
-      const supportAll = [data.logisticsConsolidated, ...supportEntities];
+  const {
+    filteredFactoryRows,
+    filteredSupportRows,
+    chartRows,
+    filteredProductLines,
+    scopedForecastProfiles,
+  } = useMemo(() => {
+    const factoryAll = data.entities.filter(
+      (e) => e.entityType === "factory" || e.entityType === "big_bag"
+    );
+    const supportEntities = data.entities.filter((e) => e.entityType === "support");
+    const supportAll = [data.logisticsConsolidated, ...supportEntities];
+    const allProfiles = data.forecasting.entityProfiles;
 
-      if (entityFilter === "all") {
-        return {
-          filteredFactoryRows: factoryAll,
-          filteredSupportRows: supportAll,
-          chartRows: [...factoryAll, data.logisticsConsolidated],
-          filteredProductLines: data.productLines,
-        };
-      }
-
-      if (entityFilter === "group:factory") {
-        const rows = factoryAll.filter((e) => e.entityType === "factory");
-        return {
-          filteredFactoryRows: rows,
-          filteredSupportRows: [],
-          chartRows: rows,
-          filteredProductLines: [],
-        };
-      }
-
-      if (entityFilter === "group:bb_fertilizante") {
-        const rows = factoryAll.filter(
-          (e) => e.productLine === "bb_fertilizante" || e.productLine === "bb_misto"
-        );
-        return {
-          filteredFactoryRows: rows,
-          filteredSupportRows: [],
-          chartRows: rows,
-          filteredProductLines: data.productLines.filter((p) => p.key === "bb_fertilizante"),
-        };
-      }
-
-      if (entityFilter === "group:bb_especial") {
-        const rows = factoryAll.filter(
-          (e) => e.productLine === "bb_especial" || e.productLine === "bb_misto"
-        );
-        return {
-          filteredFactoryRows: rows,
-          filteredSupportRows: [],
-          chartRows: rows,
-          filteredProductLines: data.productLines.filter((p) => p.key === "bb_especial"),
-        };
-      }
-
-      if (entityFilter === "group:logistica") {
-        const rows = [
-          data.logisticsConsolidated,
-          ...supportEntities.filter((e) => e.productLine === "logistica"),
-        ];
-        return {
-          filteredFactoryRows: [],
-          filteredSupportRows: rows,
-          chartRows: rows,
-          filteredProductLines: [],
-        };
-      }
-
-      if (entityFilter === "group:support") {
-        return {
-          filteredFactoryRows: [],
-          filteredSupportRows: supportAll,
-          chartRows: supportAll,
-          filteredProductLines: [],
-        };
-      }
-
-      const matchFactory = factoryAll.filter((e) => e.entityId === entityFilter);
-      const matchSupport = supportEntities.filter((e) => e.entityId === entityFilter);
+    if (entityFilter === "all") {
       return {
-        filteredFactoryRows: matchFactory,
-        filteredSupportRows: matchSupport,
-        chartRows: [...matchFactory, ...matchSupport],
-        filteredProductLines: [],
+        filteredFactoryRows: factoryAll,
+        filteredSupportRows: supportAll,
+        chartRows: [...factoryAll, data.logisticsConsolidated],
+        filteredProductLines: data.productLines,
+        scopedForecastProfiles: allProfiles.filter(
+          (p) => p.entityType === "factory" || p.entityType === "big_bag"
+        ),
       };
-    }, [data, entityFilter]);
+    }
+
+    if (entityFilter === "group:factory") {
+      const rows = factoryAll.filter((e) => e.entityType === "factory");
+      return {
+        filteredFactoryRows: rows,
+        filteredSupportRows: [],
+        chartRows: rows,
+        filteredProductLines: [],
+        scopedForecastProfiles: allProfiles.filter((p) => p.entityType === "factory"),
+      };
+    }
+
+    if (entityFilter === "group:bb_fertilizante") {
+      const rows = factoryAll.filter(
+        (e) => e.productLine === "bb_fertilizante" || e.productLine === "bb_misto"
+      );
+      return {
+        filteredFactoryRows: rows,
+        filteredSupportRows: [],
+        chartRows: rows,
+        filteredProductLines: data.productLines.filter((p) => p.key === "bb_fertilizante"),
+        scopedForecastProfiles: allProfiles.filter(
+          (p) => p.productLine === "bb_fertilizante" || p.productLine === "bb_misto"
+        ),
+      };
+    }
+
+    if (entityFilter === "group:bb_especial") {
+      const rows = factoryAll.filter(
+        (e) => e.productLine === "bb_especial" || e.productLine === "bb_misto"
+      );
+      return {
+        filteredFactoryRows: rows,
+        filteredSupportRows: [],
+        chartRows: rows,
+        filteredProductLines: data.productLines.filter((p) => p.key === "bb_especial"),
+        scopedForecastProfiles: allProfiles.filter(
+          (p) => p.productLine === "bb_especial" || p.productLine === "bb_misto"
+        ),
+      };
+    }
+
+    if (entityFilter === "group:logistica") {
+      const rows = [
+        data.logisticsConsolidated,
+        ...supportEntities.filter((e) => e.productLine === "logistica"),
+      ];
+      return {
+        filteredFactoryRows: [],
+        filteredSupportRows: rows,
+        chartRows: rows,
+        filteredProductLines: [],
+        scopedForecastProfiles: allProfiles.filter((p) => p.productLine === "logistica"),
+      };
+    }
+
+    if (entityFilter === "group:support") {
+      return {
+        filteredFactoryRows: [],
+        filteredSupportRows: supportAll,
+        chartRows: supportAll,
+        filteredProductLines: [],
+        scopedForecastProfiles: allProfiles.filter((p) => p.entityType === "support"),
+      };
+    }
+
+    const matchFactory = factoryAll.filter((e) => e.entityId === entityFilter);
+    const matchSupport = supportEntities.filter((e) => e.entityId === entityFilter);
+    return {
+      filteredFactoryRows: matchFactory,
+      filteredSupportRows: matchSupport,
+      chartRows: [...matchFactory, ...matchSupport],
+      filteredProductLines: [],
+      scopedForecastProfiles: allProfiles.filter((p) => p.entityId === entityFilter),
+    };
+  }, [data, entityFilter]);
+
+  const selectableYears = useMemo(() => {
+    const set = new Set<number>([...data.availableYears, 2027]);
+    return Array.from(set).sort((a, b) => b - a);
+  }, [data.availableYears]);
 
   const costBasisLabel = costBasis === "excl_depreciation" ? "S/ Depreciação" : "Gasto Total";
   const hasSecondaryFilter = entityFilter !== "all" || costBasis !== "total";
@@ -187,6 +214,10 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                   Comparativo {semester}º Semestre ({data.equivalent.year} vs {data.target.year}) •{" "}
                   {data.selectedEntityLabel}
                 </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-violet-100 text-violet-950 border border-violet-300">
+                  <Sparkles className="w-3.5 h-3.5 text-violet-700" />
+                  Cor Violeta = Projeções e Simulações Estatísticas
+                </span>
                 {loading && (
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -195,7 +226,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                 )}
               </div>
               <p className="text-xs text-slate-600 font-semibold mt-1.5">
-                Escolha o semestre comparativo, o ano de referência e filtre exatamente a fábrica, linha ou entidade que deseja analisar.
+                Escolha o semestre comparativo, o ano de referência e filtre a fábrica, linha ou entidade. Dados reais em azul-noite, orçados em azul e projeções em violeta.
               </p>
             </div>
 
@@ -265,7 +296,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                 onChange={(e) => handleYearChange(Number(e.target.value))}
                 className="w-full text-base md:text-xs px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-extrabold focus:outline-none focus:ring-2 focus:ring-sky-500 min-h-[44px]"
               >
-                {data.availableYears.map((y) => (
+                {selectableYears.map((y) => (
                   <option key={y} value={y}>
                     {y} ({y - 1} vs {y})
                   </option>
@@ -339,7 +370,25 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
         {/* 1. KPIs Executivos */}
         <ExecutiveKpiStrip data={data} costBasisLabel={costBasisLabel} />
 
-        {/* 2. Gráfico Comparativo por Entidade (somente entidades do filtro ativo) */}
+        {/* 2. Projeção de Fechamento do Semestre + Alertas de Desvio P10–P90 (Destaque Violeta) */}
+        <ClosingAndAlertsSection
+          forecasting={data.forecasting}
+          scopedProfiles={scopedForecastProfiles}
+          targetYear={data.target.year}
+          targetSemester={data.target.semester}
+          scopeLabel={data.selectedEntityLabel}
+          costBasisLabel={costBasisLabel}
+        />
+
+        {/* 3. Simulador de Cenários com Covariáveis Externas (Destaque Violeta) */}
+        <CovariateSimulator
+          scopedProfiles={scopedForecastProfiles}
+          scopeLabel={data.selectedEntityLabel}
+          targetLabel={data.target.label}
+          costBasisLabel={costBasisLabel}
+        />
+
+        {/* 4. Gráfico Comparativo por Entidade (somente entidades do filtro ativo) */}
         <SemesterComparisonChart
           rows={chartRows}
           targetLabel={data.target.label}
@@ -347,7 +396,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           costBasis={costBasis}
         />
 
-        {/* 3. Evolução Mês a Mês Equivalente */}
+        {/* 5. Evolução Mês a Mês Equivalente */}
         <MonthlyEquivalentChart
           series={data.monthlySeries}
           targetLabel={data.target.label}
@@ -355,30 +404,32 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           scopeLabel={data.selectedEntityLabel}
         />
 
-        {/* 4. Consolidado Big Bag (somente quando aplicável ao filtro ativo) */}
+        {/* 6. Consolidado Big Bag (somente quando aplicável ao filtro ativo) */}
         <ProductLineSummarySection
           lines={filteredProductLines}
           targetLabel={data.target.label}
           equivalentLabel={data.equivalent.label}
         />
 
-        {/* 5. Matriz Executiva: Fábricas e Big Bags (somente quando há itens no filtro) */}
+        {/* 7. Matriz Executiva: Fábricas e Big Bags */}
         <EntityExecutiveTable
           title="Desempenho por Fábrica e Terceiro Big Bag"
           subtitle={`Comparativo de ${data.target.label} frente a ${data.equivalent.label}`}
           iconKind="factory"
           rows={filteredFactoryRows}
+          forecastProfiles={data.forecasting.entityProfiles}
           targetLabel={data.target.label}
           equivalentLabel={data.equivalent.label}
           costBasis={costBasis}
         />
 
-        {/* 6. Matriz Executiva: Apoio e Logística (somente quando há itens no filtro) */}
+        {/* 8. Matriz Executiva: Apoio e Logística */}
         <EntityExecutiveTable
           title="Centros de Apoio e Logística (Fábrica 02)"
           subtitle={`Comparativo de ${data.target.label} frente a ${data.equivalent.label}`}
           iconKind="support"
           rows={filteredSupportRows}
+          forecastProfiles={data.forecasting.entityProfiles}
           targetLabel={data.target.label}
           equivalentLabel={data.equivalent.label}
           costBasis={costBasis}

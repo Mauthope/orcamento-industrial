@@ -23,6 +23,9 @@ export default function TermsPage() {
         <p className="text-sm text-slate-700 leading-relaxed">
           O painel executivo principal possui acesso restrito ao perfil Diretor Industrial. Usuários do perfil Orçamento têm acesso à alimentação dos lançamentos mensais e ao cadastro de novas entidades.
         </p>
+        <p className="text-sm text-violet-950 bg-violet-50 border border-violet-200 rounded-xl p-3.5 leading-relaxed font-medium">
+          Os indicadores apresentados em destaque violeta (pré-preenchimentos de semestres futuros, bandas estatísticas P10–P90, projeções de fechamento e simulações de covariáveis) possuem caráter estritamente estimativo e assistencial, não substituindo o orçamento corporativo formalmente aprovado.
+        </p>
       </article>
     </main>
   );

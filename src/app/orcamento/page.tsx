@@ -2,6 +2,7 @@ import React from "react";
 import { requireSession } from "@/lib/auth/session";
 import { dbListBudgets, dbListEntities, dbListLineAllocations } from "@/lib/supabase/server";
 import { getEquivalentBaseline, getSemesterMonths } from "@/lib/budget/calculations";
+import { defaultForecastProvider } from "@/lib/budget/forecasting";
 import { BudgetWorkspace, BudgetApiPayload } from "@/components/budget/budget-workspace";
 import { MonthlyBudgetRecord } from "@/types/budget";
 
@@ -34,8 +35,8 @@ export default async function OrcamentoPage() {
 
   const [entities, budgets, allocations] = await Promise.all([
     dbListEntities(false),
-    dbListBudgets([targetYear, eq.year]),
-    dbListLineAllocations([targetYear, eq.year]),
+    dbListBudgets(),
+    dbListLineAllocations(),
   ]);
 
   const firstEntity = entities[0] ?? null;
@@ -52,18 +53,43 @@ export default async function OrcamentoPage() {
         budgets.find((b) => b.entity_id === firstEntity.id && b.year === eq.year && b.month === m) ??
         defaultMonth(firstEntity.id, eq.year, m)
     );
+
+    const suggestion = defaultForecastProvider.generateSemesterSuggestion({
+      entity: firstEntity,
+      targetYear,
+      targetSemester,
+      allBudgets: budgets,
+      allAllocations: allocations,
+    });
+
+    const volumeSourceEntity = firstEntity.volume_source_entity_id
+      ? entities.find((e) => e.id === firstEntity.volume_source_entity_id) ?? null
+      : null;
+
+    const sourceSuggestedRows = volumeSourceEntity
+      ? defaultForecastProvider.generateSemesterSuggestion({
+          entity: volumeSourceEntity,
+          targetYear,
+          targetSemester,
+          allBudgets: budgets,
+          allAllocations: allocations,
+        }).suggestedRows
+      : null;
+
     const resolvedVolumeCurrent: Record<number, number> = {};
     const resolvedVolumeEquivalent: Record<number, number> = {};
+    const resolvedVolumeSuggested: Record<number, number> = {};
 
     for (const m of months) {
       if (firstEntity.volume_source_entity_id) {
-        resolvedVolumeCurrent[m] =
+        const srcCurr =
           budgets.find(
             (b) =>
               b.entity_id === firstEntity.volume_source_entity_id &&
               b.year === targetYear &&
               b.month === m
           )?.volume_kg ?? 0;
+        resolvedVolumeCurrent[m] = srcCurr;
         resolvedVolumeEquivalent[m] =
           budgets.find(
             (b) =>
@@ -71,17 +97,19 @@ export default async function OrcamentoPage() {
               b.year === eq.year &&
               b.month === m
           )?.volume_kg ?? 0;
+        const srcSug = sourceSuggestedRows?.find((r) => r.month === m)?.volume_kg ?? 0;
+        resolvedVolumeSuggested[m] = srcCurr > 0 ? srcCurr : srcSug;
       } else {
         resolvedVolumeCurrent[m] = currentRows.find((r) => r.month === m)?.volume_kg ?? 0;
         resolvedVolumeEquivalent[m] = equivalentRows.find((r) => r.month === m)?.volume_kg ?? 0;
+        resolvedVolumeSuggested[m] =
+          suggestion.suggestedRows.find((r) => r.month === m)?.volume_kg ?? 0;
       }
     }
 
     initialBudget = {
       entity: firstEntity,
-      volumeSourceEntity: firstEntity.volume_source_entity_id
-        ? entities.find((e) => e.id === firstEntity.volume_source_entity_id) ?? null
-        : null,
+      volumeSourceEntity,
       year: targetYear,
       semester: targetSemester,
       equivalentYear: eq.year,
@@ -89,9 +117,14 @@ export default async function OrcamentoPage() {
       equivalentRows,
       resolvedVolumeCurrent,
       resolvedVolumeEquivalent,
+      resolvedVolumeSuggested,
       allocations: allocations.filter(
         (a) => a.entity_id === firstEntity.id && a.year === targetYear && a.semester === targetSemester
       ),
+      isUninitializedSemester: suggestion.isUninitializedSemester,
+      suggestedRows: suggestion.suggestedRows,
+      suggestedAllocations: suggestion.suggestedAllocations,
+      suggestionMeta: suggestion.suggestionMeta,
     };
   }
 

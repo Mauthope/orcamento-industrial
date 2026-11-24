@@ -221,6 +221,145 @@ export interface DashboardPeriodOption {
   hasData: boolean;
 }
 
+export interface QuantileBand {
+  p10: number;
+  p50: number;
+  p90: number;
+}
+
+export interface DeviationAlert {
+  id: string;
+  entityId: string;
+  entityName: string;
+  metric: "costPerKg" | "volumeKg" | "totalExpense";
+  metricLabel: string;
+  actual: number;
+  band: QuantileBand;
+  direction: "above_p90" | "below_p10";
+  severity: "high" | "moderate";
+  deltaFromTrendPct: number;
+}
+
+export interface MonthForecastPoint {
+  month: number;
+  label: string;
+  status: "realized" | "projected";
+  hasBudgetedReference: boolean;
+  actualOrBudgetedExpense: number;
+  projectedExpense: number;
+  actualOrBudgetedVolumeKg: number;
+  projectedVolumeKg: number;
+  actualOrBudgetedCostPerKg: number | null;
+  projectedCostPerKg: number | null;
+}
+
+export interface EntityForecastProfile {
+  entityId: string;
+  entityName: string;
+  entityType: EntityType;
+  productLine: ProductLine;
+  tracksUnits: boolean;
+  volumeSourceEntityId: string | null;
+  hasHistoryBaseline: boolean;
+  realizedMonthsCount: number;
+  budgetedMonthsCount: number;
+  historicalMonthsUsed: number;
+  trendPct: number;
+  bands: {
+    costPerKg: QuantileBand;
+    volumeKg: QuantileBand;
+    totalExpense: QuantileBand;
+  };
+  currentReference: {
+    volumeKg: number;
+    expense: number;
+    unitsProduced: number;
+    costPerKg: number | null;
+  };
+  projectedClosing: {
+    volumeKg: number;
+    totalExpense: number;
+    unitsProduced: number;
+    costPerKg: number | null;
+    costPerUnit: number | null;
+    overrunVsBudgetExpense: number;
+    overrunVsBudgetPct: number | null;
+  };
+  covariateWeights: {
+    variableShare: number;
+    energyShare: number;
+    contractShare: number;
+    rawMaterialShare: number;
+  };
+  monthlyForecast: MonthForecastPoint[];
+}
+
+export interface SemesterClosingSummary {
+  realizedMonthsCount: number;
+  remainingMonthsCount: number;
+  realizedExpenseSoFar: number;
+  projectedRemainingExpense: number;
+  projectedTotalExpense: number;
+  budgetedTotalExpense: number;
+  projectedOverrunExpense: number;
+  projectedOverrunPct: number | null;
+  projectedTotalVolumeKg: number;
+  projectedCostPerKg: number | null;
+  budgetedCostPerKg: number | null;
+  monthlyBreakdown: MonthForecastPoint[];
+}
+
+export interface ForecastOverview {
+  providerName: string;
+  disclaimer: string;
+  targetLabel: string;
+  closingProjection: SemesterClosingSummary;
+  entityProfiles: EntityForecastProfile[];
+  deviationAlerts: DeviationAlert[];
+}
+
+export interface ScenarioSimulationInput {
+  volumeChangePct: number;
+  energyChangePct: number;
+  contractChangePct: number;
+  rawMaterialChangePct: number;
+}
+
+export interface ScenarioSimulationEntityRow {
+  entityId: string;
+  entityName: string;
+  tracksUnits: boolean;
+  baseExpense: number;
+  projectedExpense: number;
+  deltaExpense: number;
+  deltaExpensePct: number | null;
+  baseVolumeKg: number;
+  projectedVolumeKg: number;
+  baseUnits: number;
+  projectedUnits: number;
+  baseCostPerKg: number | null;
+  projectedCostPerKg: number | null;
+  deltaCostPerKgPct: number | null;
+  projectedCostPerUnit: number | null;
+}
+
+export interface ScenarioSimulationResult {
+  baseTotalExpense: number;
+  projectedTotalExpense: number;
+  deltaExpense: number;
+  deltaExpensePct: number | null;
+  baseTotalVolumeKg: number;
+  projectedTotalVolumeKg: number;
+  deltaVolumePct: number | null;
+  baseCostPerKg: number | null;
+  projectedCostPerKg: number | null;
+  deltaCostPerKgPct: number | null;
+  baseCostPerUnit: number | null;
+  projectedCostPerUnit: number | null;
+  deltaCostPerUnitPct: number | null;
+  entities: ScenarioSimulationEntityRow[];
+}
+
 export interface DashboardResponse {
   target: { year: number; semester: 1 | 2; label: string };
   equivalent: { year: number; semester: 1 | 2; label: string };
@@ -233,6 +372,7 @@ export interface DashboardResponse {
   productLines: ProductLineSummary[];
   monthlySeries: MonthlyPairedPoint[];
   selectedEntityLabel: string;
+  forecasting: ForecastOverview;
   kpis: {
     avgCostPerKg: { current: number | null; equivalent: number | null; delta: DeltaMetric };
     totalExpense: { current: number; equivalent: number; delta: DeltaMetric };

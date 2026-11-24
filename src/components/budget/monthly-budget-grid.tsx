@@ -41,11 +41,13 @@ interface MonthlyBudgetGridProps {
   semester: 1 | 2;
   equivalentYear: number;
   drafts: MonthDraft[];
+  projectedMonths: number[];
   equivalentRows: MonthlyBudgetRecord[];
   resolvedVolumeCurrent: Record<number, number>;
   resolvedVolumeEquivalent: Record<number, number>;
   saving: boolean;
   onDraftChange: (month: number, field: keyof Omit<MonthDraft, "month" | "entry_kind">, value: string) => void;
+  onToggleMonthKind: (month: number) => void;
   onReplicatePreviousMonth: (targetMonth: number) => void;
   onDistributeExpense: (totalAnnualOrSem: number) => void;
   onSave: () => void;
@@ -54,14 +56,13 @@ interface MonthlyBudgetGridProps {
 export function draftsToMonthlyRecords(
   entityId: string,
   year: number,
-  entryKind: EntryKind,
   drafts: MonthDraft[]
 ): MonthlyBudgetRecord[] {
   return drafts.map((d) => ({
     entity_id: entityId,
     year,
     month: d.month,
-    entry_kind: entryKind,
+    entry_kind: d.entry_kind,
     volume_kg: Math.max(0, parseLocaleNumber(d.volume_kg)),
     total_expense: Math.max(0, parseLocaleNumber(d.total_expense)),
     depreciation_expense: Math.max(0, parseLocaleNumber(d.depreciation_expense)),
@@ -81,11 +82,13 @@ export function MonthlyBudgetGrid({
   semester,
   equivalentYear,
   drafts,
+  projectedMonths,
   equivalentRows,
   resolvedVolumeCurrent,
   resolvedVolumeEquivalent,
   saving,
   onDraftChange,
+  onToggleMonthKind,
   onReplicatePreviousMonth,
   onDistributeExpense,
   onSave,
@@ -93,10 +96,17 @@ export function MonthlyBudgetGrid({
   const [activeMobileMonth, setActiveMobileMonth] = useState<number>(drafts[0]?.month ?? 7);
   const [distributeInput, setDistributeInput] = useState("");
 
+  const projectedSet = useMemo(() => new Set(projectedMonths), [projectedMonths]);
+  const hasAnyProjected = projectedMonths.length > 0;
   const hasLinkedVolume = Boolean(entity.volume_source_entity_id);
 
+  // Mantém o mês mobile sincronizado ao trocar de 1º Sem (1..6) para 2º Sem (7..12)
+  const effectiveMobileMonth = drafts.some((d) => d.month === activeMobileMonth)
+    ? activeMobileMonth
+    : drafts[0]?.month ?? 1;
+
   const { computedMonths, currSummary, eqSummary } = useMemo(() => {
-    const records = draftsToMonthlyRecords(entity.id, year, drafts[0]?.entry_kind ?? "realized", drafts);
+    const records = draftsToMonthlyRecords(entity.id, year, drafts);
     const currComputed = records.map((r) => {
       const vol = hasLinkedVolume ? (resolvedVolumeCurrent[r.month] ?? r.volume_kg) : r.volume_kg;
       return computeMonthMetrics(r, vol, entity.pis_cofins_rate);
@@ -124,8 +134,9 @@ export function MonthlyBudgetGrid({
     year,
   ]);
 
-  const activeDraft = drafts.find((d) => d.month === activeMobileMonth) ?? drafts[0];
-  const activeComputed = computedMonths.find((c) => c.month === activeMobileMonth) ?? computedMonths[0];
+  const activeDraft = drafts.find((d) => d.month === effectiveMobileMonth) ?? drafts[0];
+  const activeComputed = computedMonths.find((c) => c.month === effectiveMobileMonth) ?? computedMonths[0];
+  const isActiveMonthProjected = activeDraft ? projectedSet.has(activeDraft.month) : false;
 
   const deltaVolume = classifyDelta(currSummary.volumeKg, eqSummary.volumeKg, true);
   const deltaExpense = classifyDelta(currSummary.totalExpense, eqSummary.totalExpense, false);
@@ -140,18 +151,51 @@ export function MonthlyBudgetGrid({
     }
   };
 
+  const inputStyle = (month: number, weight: "strong" | "normal" = "strong") => {
+    const isProj = projectedSet.has(month);
+    return cn(
+      "w-full text-right text-xs px-2 py-1.5 rounded-lg border focus:outline-none focus:ring-2 transition-colors",
+      weight === "strong" ? "font-semibold" : "font-medium",
+      isProj
+        ? "border-violet-400 bg-violet-50/90 text-violet-950 ring-1 ring-violet-300/70 focus:ring-violet-600"
+        : "border-slate-300 bg-white text-slate-950 focus:ring-sky-500"
+    );
+  };
+
+  const mobileInputStyle = (month: number) => {
+    const isProj = projectedSet.has(month);
+    return cn(
+      "w-full text-base px-3 py-2.5 rounded-xl border font-semibold min-h-[44px] focus:outline-none focus:ring-2",
+      isProj
+        ? "border-violet-400 bg-violet-50 text-violet-950 ring-1 ring-violet-300/70 focus:ring-violet-600"
+        : "border-slate-300 bg-white text-slate-950 focus:ring-sky-500"
+    );
+  };
+
   return (
-    <section className="chrome-card p-4 sm:p-6 space-y-4 min-w-0">
+    <section
+      className={cn(
+        "chrome-card p-4 sm:p-6 space-y-4 min-w-0",
+        hasAnyProjected && "ring-2 ring-violet-500/45 border-violet-300"
+      )}
+    >
       {/* Barra de Produtividade e Ação Salvar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
-          <h2 className="font-heading font-black text-base sm:text-lg text-slate-950">
-            Grade Mensal — {entity.name} ({semester}º Sem {year})
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-heading font-black text-base sm:text-lg text-slate-950">
+              Grade Mensal — {entity.name} ({semester}º Sem {year})
+            </h2>
+            {hasAnyProjected && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-violet-600 text-white border border-violet-400 shadow-xs">
+                {projectedMonths.length}/6 MESES EM PROJEÇÃO SUGERIDA
+              </span>
+            )}
+          </div>
           <p className="text-xs text-slate-600 font-semibold mt-0.5">
             {hasLinkedVolume && volumeSourceEntity
-              ? `Volume (kg) sincronizado automaticamente com ${volumeSourceEntity.name}.`
-              : "Preencha os 6 meses; R$/kg, R$/un, descontos e variações calculam ao vivo."}
+              ? `Volume (kg) sincronizado com ${volumeSourceEntity.name}. Clique no selo REAL./ORÇ. de cada mês para alternar fechamento parcial.`
+              : "Clique no selo REAL./ORÇ. de cada mês para marcar meses já realizados; células violetas indicam projeção estatística."}
           </p>
         </div>
 
@@ -180,40 +224,98 @@ export function MonthlyBudgetGrid({
             type="button"
             onClick={onSave}
             disabled={saving}
-            className="glossy-pill glossy-pill-blue px-5 py-2.5 text-xs gap-1.5 min-h-[44px]"
+            className={cn(
+              "glossy-pill px-5 py-2.5 text-xs gap-1.5 min-h-[44px]",
+              hasAnyProjected ? "glossy-pill-violet" : "glossy-pill-blue"
+            )}
           >
             <Save className="w-4 h-4" />
-            <span>{saving ? "Salvando..." : "Salvar Semestre"}</span>
+            <span>
+              {saving
+                ? "Salvando..."
+                : hasAnyProjected
+                  ? "Confirmar e Salvar Projeção"
+                  : "Salvar Semestre"}
+            </span>
           </button>
         </div>
       </div>
 
+      {/* Legenda rápida de cores */}
+      <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-600">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-slate-900 inline-block" />
+          Realizado (Fechado)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-sky-600 inline-block" />
+          Orçado (Salvo)
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-violet-900 bg-violet-50 border border-violet-300 px-2 py-0.5 rounded-full">
+          <span className="w-2.5 h-2.5 rounded-full bg-violet-600 inline-block" />
+          Projeção Estatística (Pré-preenchida / Sugerida)
+        </span>
+      </div>
+
       {/* DESKTOP / TABLET (md+): Planilha Interativa 6 Meses + TOTAL + % vs Equivalente */}
       <div className="hidden md:block w-full overflow-x-auto custom-scrollbar">
-        <table className="w-full text-xs border-collapse min-w-[920px]">
+        <table className="w-full text-xs border-collapse min-w-[940px]">
           <thead>
             <tr className="border-b-2 border-slate-200 text-slate-700 uppercase tracking-wider text-[11px] font-extrabold bg-slate-50">
               <th className="py-2.5 px-3 text-left sticky left-0 bg-slate-50 z-10 min-w-[190px]">
                 Indicador / Conta
               </th>
-              {drafts.map((d, idx) => (
-                <th key={d.month} className="py-2.5 px-2 text-right min-w-[110px]">
-                  <div className="flex items-center justify-end gap-1">
-                    <span>{getMonthShort(d.month)}</span>
-                    {idx > 0 && (
+              {drafts.map((d, idx) => {
+                const isProj = projectedSet.has(d.month);
+                return (
+                  <th
+                    key={d.month}
+                    className={cn(
+                      "py-2 px-2 text-right min-w-[118px]",
+                      isProj && "bg-violet-100/75 text-violet-950"
+                    )}
+                  >
+                    <div className="flex flex-col items-end gap-1">
+                      <div className="flex items-center justify-end gap-1">
+                        <span>{getMonthShort(d.month)}</span>
+                        {idx > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onReplicatePreviousMonth(d.month)}
+                            className="p-1 rounded hover:bg-sky-100 text-sky-700 cursor-pointer"
+                            title={`Copiar valores de ${getMonthShort(drafts[idx - 1].month)}`}
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                       <button
                         type="button"
-                        onClick={() => onReplicatePreviousMonth(d.month)}
-                        className="p-1 rounded hover:bg-sky-100 text-sky-700 cursor-pointer"
-                        title={`Copiar valores de ${getMonthShort(drafts[idx - 1].month)}`}
+                        onClick={() => onToggleMonthKind(d.month)}
+                        title="Alternar mês entre Realizado e Orçado"
+                        className={cn(
+                          "px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wide border cursor-pointer transition-colors",
+                          isProj
+                            ? "bg-violet-600 text-white border-violet-500"
+                            : d.entry_kind === "realized"
+                              ? "bg-slate-900 text-white border-slate-800"
+                              : "bg-sky-100 text-sky-950 border-sky-300"
+                        )}
                       >
-                        <Copy className="w-3 h-3" />
+                        {isProj ? "PROJEÇÃO" : d.entry_kind === "realized" ? "REALIZADO" : "ORÇADO"}
                       </button>
-                    )}
-                  </div>
-                </th>
-              ))}
-              <th className="py-2.5 px-3 text-right bg-sky-50/70 text-sky-950 min-w-[125px]">
+                    </div>
+                  </th>
+                );
+              })}
+              <th
+                className={cn(
+                  "py-2.5 px-3 text-right min-w-[125px]",
+                  hasAnyProjected
+                    ? "bg-violet-100/80 text-violet-950"
+                    : "bg-sky-50/70 text-sky-950"
+                )}
+              >
                 TOTAL {semester}º/{String(year).slice(-2)}
               </th>
               <th className="py-2.5 px-3 text-center bg-slate-100 min-w-[100px]">
@@ -229,9 +331,17 @@ export function MonthlyBudgetGrid({
                 {hasLinkedVolume ? "Volume Herdado (kg)" : "Volume Produzido/Proj. (kg)"}
               </td>
               {drafts.map((d, i) => (
-                <td key={d.month} className="py-1.5 px-1.5 text-right">
+                <td
+                  key={d.month}
+                  className={cn("py-1.5 px-1.5 text-right", projectedSet.has(d.month) && "bg-violet-50/35")}
+                >
                   {hasLinkedVolume ? (
-                    <span className="font-semibold text-slate-600 px-2">
+                    <span
+                      className={cn(
+                        "font-semibold px-2",
+                        projectedSet.has(d.month) ? "text-violet-900 font-bold" : "text-slate-600"
+                      )}
+                    >
                       {formatWeightKg(computedMonths[i]?.volumeKg ?? 0)}
                     </span>
                   ) : (
@@ -240,12 +350,17 @@ export function MonthlyBudgetGrid({
                       inputMode="decimal"
                       value={d.volume_kg}
                       onChange={(e) => onDraftChange(d.month, "volume_kg", e.target.value)}
-                      className="w-full text-right text-xs px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-950 font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      className={inputStyle(d.month)}
                     />
                   )}
                 </td>
               ))}
-              <td className="py-2 px-3 text-right font-black bg-sky-50/40 text-slate-950">
+              <td
+                className={cn(
+                  "py-2 px-3 text-right font-black",
+                  hasAnyProjected ? "bg-violet-50 text-violet-950" : "bg-sky-50/40 text-slate-950"
+                )}
+              >
                 {formatWeightKg(currSummary.volumeKg)}
               </td>
               <td className="py-2 px-3 text-center bg-slate-50 font-black">
@@ -259,17 +374,25 @@ export function MonthlyBudgetGrid({
                 Gastos Total (R$)
               </td>
               {drafts.map((d) => (
-                <td key={d.month} className="py-1.5 px-1.5">
+                <td
+                  key={d.month}
+                  className={cn("py-1.5 px-1.5", projectedSet.has(d.month) && "bg-violet-50/35")}
+                >
                   <input
                     type="text"
                     inputMode="decimal"
                     value={d.total_expense}
                     onChange={(e) => onDraftChange(d.month, "total_expense", e.target.value)}
-                    className="w-full text-right text-xs px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-950 font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className={inputStyle(d.month)}
                   />
                 </td>
               ))}
-              <td className="py-2 px-3 text-right font-black bg-sky-50/40 text-slate-950">
+              <td
+                className={cn(
+                  "py-2 px-3 text-right font-black",
+                  hasAnyProjected ? "bg-violet-50 text-violet-950" : "bg-sky-50/40 text-slate-950"
+                )}
+              >
                 {formatCurrency(currSummary.totalExpense)}
               </td>
               <td className="py-2 px-3 text-center bg-slate-50 font-black">
@@ -278,16 +401,32 @@ export function MonthlyBudgetGrid({
             </tr>
 
             {/* R$/KG calculado */}
-            <tr className="bg-slate-50/80">
-              <td className="py-2 px-3 font-black text-sky-900 sticky left-0 bg-slate-50">
+            <tr className={cn(hasAnyProjected ? "bg-violet-50/70" : "bg-slate-50/80")}>
+              <td
+                className={cn(
+                  "py-2 px-3 font-black sticky left-0",
+                  hasAnyProjected ? "text-violet-950 bg-violet-50" : "text-sky-900 bg-slate-50"
+                )}
+              >
                 R$/kg (Calculado)
               </td>
               {computedMonths.map((c) => (
-                <td key={c.month} className="py-2 px-2 text-right font-extrabold text-slate-900">
+                <td
+                  key={c.month}
+                  className={cn(
+                    "py-2 px-2 text-right font-extrabold",
+                    projectedSet.has(c.month) ? "text-violet-950" : "text-slate-900"
+                  )}
+                >
                   {formatUnitCurrency(c.costPerKg, "kg")}
                 </td>
               ))}
-              <td className="py-2 px-3 text-right font-black bg-sky-100/70 text-sky-950">
+              <td
+                className={cn(
+                  "py-2 px-3 text-right font-black",
+                  hasAnyProjected ? "bg-violet-200/70 text-violet-950" : "bg-sky-100/70 text-sky-950"
+                )}
+              >
                 {formatUnitCurrency(currSummary.costPerKg, "kg")}
               </td>
               <td
@@ -310,13 +449,16 @@ export function MonthlyBudgetGrid({
                 Depreciação (R$)
               </td>
               {drafts.map((d) => (
-                <td key={d.month} className="py-1.5 px-1.5">
+                <td
+                  key={d.month}
+                  className={cn("py-1.5 px-1.5", projectedSet.has(d.month) && "bg-violet-50/35")}
+                >
                   <input
                     type="text"
                     inputMode="decimal"
                     value={d.depreciation_expense}
                     onChange={(e) => onDraftChange(d.month, "depreciation_expense", e.target.value)}
-                    className="w-full text-right text-xs px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className={inputStyle(d.month, "normal")}
                   />
                 </td>
               ))}
@@ -352,13 +494,16 @@ export function MonthlyBudgetGrid({
                     Aluguéis (R$)
                   </td>
                   {drafts.map((d) => (
-                    <td key={d.month} className="py-1.5 px-1.5">
+                    <td
+                      key={d.month}
+                      className={cn("py-1.5 px-1.5", projectedSet.has(d.month) && "bg-violet-50/35")}
+                    >
                       <input
                         type="text"
                         inputMode="decimal"
                         value={d.rent_expense}
                         onChange={(e) => onDraftChange(d.month, "rent_expense", e.target.value)}
-                        className="w-full text-right text-xs px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        className={inputStyle(d.month, "normal")}
                       />
                     </td>
                   ))}
@@ -394,13 +539,16 @@ export function MonthlyBudgetGrid({
                     Unidades Produzidas/Proj.
                   </td>
                   {drafts.map((d) => (
-                    <td key={d.month} className="py-1.5 px-1.5">
+                    <td
+                      key={d.month}
+                      className={cn("py-1.5 px-1.5", projectedSet.has(d.month) && "bg-violet-50/35")}
+                    >
                       <input
                         type="text"
                         inputMode="decimal"
                         value={d.units_produced}
                         onChange={(e) => onDraftChange(d.month, "units_produced", e.target.value)}
-                        className="w-full text-right text-xs px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-950 font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        className={inputStyle(d.month)}
                       />
                     </td>
                   ))}
@@ -417,7 +565,13 @@ export function MonthlyBudgetGrid({
                     R$/UN (Calculado)
                   </td>
                   {computedMonths.map((c) => (
-                    <td key={c.month} className="py-2 px-2 text-right font-extrabold text-slate-900">
+                    <td
+                      key={c.month}
+                      className={cn(
+                        "py-2 px-2 text-right font-extrabold",
+                        projectedSet.has(c.month) ? "text-violet-950" : "text-slate-900"
+                      )}
+                    >
                       {formatUnitCurrency(c.costPerUnit, "un")}
                     </td>
                   ))}
@@ -448,13 +602,16 @@ export function MonthlyBudgetGrid({
                     {entity.industrialization_label} (R$)
                   </td>
                   {drafts.map((d) => (
-                    <td key={d.month} className="py-1.5 px-1.5">
+                    <td
+                      key={d.month}
+                      className={cn("py-1.5 px-1.5", projectedSet.has(d.month) && "bg-violet-50/35")}
+                    >
                       <input
                         type="text"
                         inputMode="decimal"
                         value={d.industrialization_cost}
                         onChange={(e) => onDraftChange(d.month, "industrialization_cost", e.target.value)}
-                        className="w-full text-right text-xs px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        className={inputStyle(d.month)}
                       />
                     </td>
                   ))}
@@ -493,13 +650,16 @@ export function MonthlyBudgetGrid({
                     Investimento (R$)
                   </td>
                   {drafts.map((d) => (
-                    <td key={d.month} className="py-1.5 px-1.5">
+                    <td
+                      key={d.month}
+                      className={cn("py-1.5 px-1.5", projectedSet.has(d.month) && "bg-violet-50/35")}
+                    >
                       <input
                         type="text"
                         inputMode="decimal"
                         value={d.investment_expense}
                         onChange={(e) => onDraftChange(d.month, "investment_expense", e.target.value)}
-                        className="w-full text-right text-xs px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-medium"
+                        className={inputStyle(d.month, "normal")}
                       />
                     </td>
                   ))}
@@ -513,13 +673,16 @@ export function MonthlyBudgetGrid({
                     Melhoria (R$)
                   </td>
                   {drafts.map((d) => (
-                    <td key={d.month} className="py-1.5 px-1.5">
+                    <td
+                      key={d.month}
+                      className={cn("py-1.5 px-1.5", projectedSet.has(d.month) && "bg-violet-50/35")}
+                    >
                       <input
                         type="text"
                         inputMode="decimal"
                         value={d.improvement_expense}
                         onChange={(e) => onDraftChange(d.month, "improvement_expense", e.target.value)}
-                        className="w-full text-right text-xs px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-medium"
+                        className={inputStyle(d.month, "normal")}
                       />
                     </td>
                   ))}
@@ -537,28 +700,75 @@ export function MonthlyBudgetGrid({
       {/* MOBILE (< md): Navegação por Pílulas de Mês + Formulário Ergonômico */}
       <div className="md:hidden space-y-4">
         <div className="grid grid-cols-3 gap-1.5">
-          {drafts.map((d) => (
-            <button
-              key={d.month}
-              type="button"
-              onClick={() => setActiveMobileMonth(d.month)}
-              className={cn(
-                "glossy-pill py-2 px-2 text-xs min-h-[44px]",
-                activeMobileMonth === d.month ? "glossy-pill-blue" : "glossy-pill-white"
-              )}
-            >
-              {getMonthShort(d.month)}
-            </button>
-          ))}
+          {drafts.map((d) => {
+            const isProj = projectedSet.has(d.month);
+            const isActive = effectiveMobileMonth === d.month;
+            return (
+              <button
+                key={d.month}
+                type="button"
+                onClick={() => setActiveMobileMonth(d.month)}
+                className={cn(
+                  "glossy-pill py-2 px-2 text-xs min-h-[44px] gap-1",
+                  isActive
+                    ? isProj
+                      ? "glossy-pill-violet"
+                      : "glossy-pill-blue"
+                    : "glossy-pill-white"
+                )}
+              >
+                <span>{getMonthShort(d.month)}</span>
+                {isProj && (
+                  <span className="text-[9px] font-black px-1 rounded bg-violet-200 text-violet-950">
+                    PROJ
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {activeDraft && activeComputed && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-              <span className="font-heading font-black text-sm text-slate-950">
-                {getMonthName(activeDraft.month)} de {year}
-              </span>
-              <span className="text-xs font-black text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full">
+          <div
+            className={cn(
+              "rounded-xl border p-3.5 space-y-3",
+              isActiveMonthProjected
+                ? "projection-surface border-violet-400"
+                : "border-slate-200 bg-slate-50"
+            )}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+              <div>
+                <span className="font-heading font-black text-sm text-slate-950 block">
+                  {getMonthName(activeDraft.month)} de {year}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onToggleMonthKind(activeDraft.month)}
+                  className={cn(
+                    "mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border",
+                    isActiveMonthProjected
+                      ? "bg-violet-600 text-white border-violet-500"
+                      : activeDraft.entry_kind === "realized"
+                        ? "bg-slate-900 text-white border-slate-800"
+                        : "bg-sky-100 text-sky-950 border-sky-300"
+                  )}
+                >
+                  {isActiveMonthProjected
+                    ? "PROJEÇÃO SUGERIDA (toque p/ Real./Orç.)"
+                    : activeDraft.entry_kind === "realized"
+                      ? "Mês Realizado (toque p/ Orçado)"
+                      : "Mês Orçado (toque p/ Realizado)"}
+                </button>
+              </div>
+              <span
+                className={cn(
+                  "text-xs font-black border px-2.5 py-1 rounded-full shrink-0",
+                  isActiveMonthProjected
+                    ? "bg-violet-100 text-violet-950 border-violet-300"
+                    : "text-sky-800 bg-sky-50 border-sky-200"
+                )}
+              >
                 {formatUnitCurrency(activeComputed.costPerKg, "kg")}
               </span>
             </div>
@@ -573,7 +783,7 @@ export function MonthlyBudgetGrid({
                   inputMode="decimal"
                   value={activeDraft.volume_kg}
                   onChange={(e) => onDraftChange(activeDraft.month, "volume_kg", e.target.value)}
-                  className="w-full text-base px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-semibold min-h-[44px]"
+                  className={mobileInputStyle(activeDraft.month)}
                 />
               </div>
             )}
@@ -587,7 +797,7 @@ export function MonthlyBudgetGrid({
                 inputMode="decimal"
                 value={activeDraft.total_expense}
                 onChange={(e) => onDraftChange(activeDraft.month, "total_expense", e.target.value)}
-                className="w-full text-base px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-semibold min-h-[44px]"
+                className={mobileInputStyle(activeDraft.month)}
               />
             </div>
 
@@ -602,7 +812,7 @@ export function MonthlyBudgetGrid({
                 onChange={(e) =>
                   onDraftChange(activeDraft.month, "depreciation_expense", e.target.value)
                 }
-                className="w-full text-base px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-semibold min-h-[44px]"
+                className={mobileInputStyle(activeDraft.month)}
               />
             </div>
 
@@ -616,7 +826,7 @@ export function MonthlyBudgetGrid({
                   inputMode="decimal"
                   value={activeDraft.rent_expense}
                   onChange={(e) => onDraftChange(activeDraft.month, "rent_expense", e.target.value)}
-                  className="w-full text-base px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-semibold min-h-[44px]"
+                  className={mobileInputStyle(activeDraft.month)}
                 />
               </div>
             )}
@@ -631,7 +841,7 @@ export function MonthlyBudgetGrid({
                   inputMode="decimal"
                   value={activeDraft.units_produced}
                   onChange={(e) => onDraftChange(activeDraft.month, "units_produced", e.target.value)}
-                  className="w-full text-base px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-semibold min-h-[44px]"
+                  className={mobileInputStyle(activeDraft.month)}
                 />
               </div>
             )}
@@ -648,7 +858,7 @@ export function MonthlyBudgetGrid({
                   onChange={(e) =>
                     onDraftChange(activeDraft.month, "industrialization_cost", e.target.value)
                   }
-                  className="w-full text-base px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-semibold min-h-[44px]"
+                  className={mobileInputStyle(activeDraft.month)}
                 />
               </div>
             )}

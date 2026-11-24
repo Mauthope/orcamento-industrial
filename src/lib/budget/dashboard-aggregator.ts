@@ -22,6 +22,7 @@ import {
   safeDivide,
 } from "@/lib/budget/calculations";
 import { getMonthShort, getSemesterLabel } from "@/lib/formatters";
+import { buildDashboardForecasting } from "@/lib/budget/forecasting";
 
 interface BuildDashboardParams {
   entities: EntityRecord[];
@@ -603,6 +604,17 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
     filterLabelMap[entityFilter] ??
     (scopedEntities.length === 1 ? scopedEntities[0].name : "Grupo Selecionado");
 
+  const forecasting = buildDashboardForecasting({
+    entities,
+    scopedEntities,
+    entityRows,
+    budgets,
+    allocations,
+    targetYear,
+    targetSemester,
+    costBasis,
+  });
+
   return {
     target,
     equivalent,
@@ -615,6 +627,7 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
     productLines,
     monthlySeries,
     selectedEntityLabel,
+    forecasting,
     kpis: {
       avgCostPerKg: {
         current: avgCostCurr,

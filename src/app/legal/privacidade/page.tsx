@@ -18,10 +18,13 @@ export default function PrivacyPage() {
           </h1>
         </div>
         <p className="text-sm text-slate-700 leading-relaxed">
-          As credenciais de acesso são armazenadas com derivação criptográfica scrypt e as sessões utilizam cookies HttpOnly assinados com HMAC-SHA256.
+          As credenciais de acesso são armazenadas com derivação criptográfica scrypt e as sessões utilizam cookies HttpOnly assinados com HMAC-SHA256 e controle de revogação no servidor.
         </p>
         <p className="text-sm text-slate-700 leading-relaxed">
-          Todas as tabelas do banco de dados possuem Row Level Security habilitado e acesso anônimo revogado, operando exclusivamente via camada de servidor autenticada.
+          Todas as tabelas do banco de dados possuem Row Level Security restritivo habilitado e acesso anônimo direto bloqueado, operando exclusivamente via camada de servidor autenticada.
+        </p>
+        <p className="text-sm text-slate-700 leading-relaxed">
+          Cálculos estatísticos de tendência, alertas de desvio e simulações de cenários são executados localmente no servidor da aplicação, sem compartilhamento de séries financeiras ou segredos industriais com provedores externos de inteligência artificial.
         </p>
       </article>
     </main>
