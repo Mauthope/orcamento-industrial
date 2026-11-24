@@ -16,8 +16,6 @@ interface EntityExecutiveTableProps {
   rows: EntityComparisonRow[];
   targetLabel: string;
   equivalentLabel: string;
-  previousLabel: string;
-  showSequentialComparison: boolean;
   costBasis: CostBasis;
 }
 
@@ -36,6 +34,16 @@ function DeltaPill({ metric }: { metric: DeltaMetric }) {
   );
 }
 
+function PeriodBadge({ summary }: { summary: EntityComparisonRow["current"] }) {
+  const kind = summary.entryKind === "budgeted" ? "Orçado" : "Realizado";
+  const detail = summary.isConsolidatedOnly ? "Consolidado" : `${summary.monthsCount}/6 meses`;
+  return (
+    <span className="text-[10px] font-semibold text-slate-500">
+      {kind} • {detail}
+    </span>
+  );
+}
+
 export function EntityExecutiveTable({
   title,
   subtitle,
@@ -43,16 +51,16 @@ export function EntityExecutiveTable({
   rows,
   targetLabel,
   equivalentLabel,
-  previousLabel,
-  showSequentialComparison,
   costBasis,
 }: EntityExecutiveTableProps) {
+  if (rows.length === 0) return null;
+
   const Icon = iconKind === "factory" ? Factory : Truck;
 
-  const getCostKg = (row: EntityComparisonRow, period: "current" | "equivalent" | "previous") =>
+  const getCostKg = (row: EntityComparisonRow, period: "current" | "equivalent") =>
     costBasis === "excl_depreciation" ? row[period].costPerKgExclDep : row[period].costPerKg;
 
-  const getExpense = (row: EntityComparisonRow, period: "current" | "equivalent" | "previous") =>
+  const getExpense = (row: EntityComparisonRow, period: "current" | "equivalent") =>
     costBasis === "excl_depreciation" ? row[period].expenseExclDep : row[period].totalExpense;
 
   const getDeltaCostKg = (row: EntityComparisonRow) =>
@@ -71,13 +79,13 @@ export function EntityExecutiveTable({
           <p className="text-xs text-slate-600 font-semibold mt-0.5">{subtitle}</p>
         </div>
         <span className="text-xs font-extrabold text-slate-800 bg-slate-100 px-3 py-1 rounded-full border border-slate-300 self-start sm:self-auto">
-          {rows.length} entidades exibidas
+          {rows.length} {rows.length === 1 ? "entidade exibida" : "entidades exibidas"}
         </span>
       </div>
 
-      {/* Visão Desktop / Tablet (md+): Tabela Completa com Scroll Isolado */}
+      {/* Visão Desktop / Tablet (md+): Tabela Completa */}
       <div className="hidden md:block w-full overflow-x-auto custom-scrollbar">
-        <table className="w-full text-xs text-left border-collapse min-w-[760px]">
+        <table className="w-full text-xs text-left border-collapse min-w-[720px]">
           <thead>
             <tr className="border-b-2 border-slate-200 text-slate-700 uppercase tracking-wider text-[11px] font-extrabold">
               <th className="py-3 px-3">Entidade</th>
@@ -86,9 +94,8 @@ export function EntityExecutiveTable({
               <th className="py-3 px-3 text-right">R$/kg ({equivalentLabel})</th>
               <th className="py-3 px-3 text-right">R$/kg ({targetLabel})</th>
               <th className="py-3 px-3 text-center">Var. vs {equivalentLabel}</th>
-              {iconKind === "factory" && <th className="py-3 px-3 text-right">R$/un ({targetLabel})</th>}
-              {showSequentialComparison && (
-                <th className="py-3 px-3 text-center">Var. vs {previousLabel}</th>
+              {iconKind === "factory" && (
+                <th className="py-3 px-3 text-right">R$/un ({targetLabel})</th>
               )}
             </tr>
           </thead>
@@ -106,10 +113,7 @@ export function EntityExecutiveTable({
                     <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <div>
                       <span className="font-extrabold text-slate-950 block">{row.name}</span>
-                      <span className="text-[10px] font-semibold text-slate-500">
-                        {row.current.entryKind === "budgeted" ? "Orçado" : "Realizado"} •{" "}
-                        {row.current.monthsCount}/6 meses
-                      </span>
+                      <PeriodBadge summary={row.current} />
                     </div>
                   </div>
                 </td>
@@ -133,18 +137,13 @@ export function EntityExecutiveTable({
                     {row.tracksUnits ? formatUnitCurrency(row.current.costPerUnit, "un") : "-"}
                   </td>
                 )}
-                {showSequentialComparison && (
-                  <td className="py-3 px-3 text-center">
-                    <DeltaPill metric={row.deltasVsPrevious.costPerKg} />
-                  </td>
-                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      {/* Visão Mobile (< md): Card Stacking Ergonômico sem Scroll Horizontal */}
+      {/* Visão Mobile (< md): Card Stacking Ergonômico */}
       <div className="grid grid-cols-1 gap-3 md:hidden">
         {rows.map((row) => (
           <div
@@ -157,10 +156,7 @@ export function EntityExecutiveTable({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-heading font-black text-sm text-slate-950">{row.name}</h3>
-                <span className="text-[11px] font-semibold text-slate-600">
-                  {row.current.entryKind === "budgeted" ? "Orçado" : "Realizado"} •{" "}
-                  {row.current.monthsCount}/6 meses
-                </span>
+                <PeriodBadge summary={row.current} />
               </div>
               <DeltaPill metric={getDeltaCostKg(row)} />
             </div>

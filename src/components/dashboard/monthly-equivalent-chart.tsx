@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { CalendarRange, MousePointerClick } from "lucide-react";
+import { CalendarRange, Info, MousePointerClick } from "lucide-react";
 import { MonthlyPairedPoint } from "@/types/budget";
 import { cn } from "@/lib/utils";
 import {
@@ -29,6 +29,11 @@ export function MonthlyEquivalentChart({
   const activePoint = useMemo(
     () => series.find((p) => p.slotIndex === selectedSlot) ?? series[0] ?? null,
     [series, selectedSlot]
+  );
+
+  const hasEquivalentMonthlyData = useMemo(
+    () => series.some((p) => (p.equivalentCostPerKg ?? 0) > 0 || p.equivalentExpense > 0),
+    [series]
   );
 
   const maxCost = useMemo(
@@ -64,6 +69,15 @@ export function MonthlyEquivalentChart({
           </span>
         </div>
       </div>
+
+      {!hasEquivalentMonthlyData && (
+        <div className="flex items-center gap-2 text-xs font-semibold text-sky-900 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2.5">
+          <Info className="w-4 h-4 shrink-0 text-sky-700" />
+          <span>
+            {equivalentLabel} possui apenas fechamento semestral consolidado (sem abertura mês a mês na planilha); os totais equivalentes aparecem nos cartões e tabelas abaixo.
+          </span>
+        </div>
+      )}
 
       <div className="h-48 pt-6 flex items-end justify-between gap-2 sm:gap-4">
         {series.map((point) => {

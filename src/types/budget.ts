@@ -107,6 +107,7 @@ export interface SemesterSummary {
   semester: 1 | 2;
   entryKind: EntryKind;
   monthsCount: number;
+  isConsolidatedOnly?: boolean;
   volumeKg: number;
   totalExpense: number;
   depreciationExpense: number;
@@ -224,6 +225,8 @@ export interface DashboardResponse {
   equivalent: { year: number; semester: 1 | 2; label: string };
   previous: { year: number; semester: 1 | 2; label: string };
   availablePeriods: DashboardPeriodOption[];
+  availableYears: number[];
+  activeFilter: string;
   entities: EntityComparisonRow[];
   logisticsConsolidated: EntityComparisonRow;
   productLines: ProductLineSummary[];
@@ -234,6 +237,7 @@ export interface DashboardResponse {
     totalExpense: { current: number; equivalent: number; delta: DeltaMetric };
     totalVolumeKg: { current: number; equivalent: number; delta: DeltaMetric };
     avgBigBagUnitCost: { current: number | null; equivalent: number | null; delta: DeltaMetric };
+    avgCostExclDep: { current: number | null; equivalent: number | null; delta: DeltaMetric };
   };
 }
 

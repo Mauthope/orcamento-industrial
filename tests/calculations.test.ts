@@ -7,7 +7,7 @@ import {
   getPreviousBaseline,
 } from "../src/lib/budget/calculations";
 import { buildDashboardPayload } from "../src/lib/budget/dashboard-aggregator";
-import { EntityRecord, MonthlyBudgetRecord } from "../src/types/budget";
+import { EntityRecord, LineAllocationRecord, MonthlyBudgetRecord } from "../src/types/budget";
 
 describe("Motor de cálculos de orçamento industrial", () => {
   it("calcula corretamente R$/kg, R$/un, custos líquidos e PIS/COFINS de 9,25%", () => {
@@ -196,5 +196,74 @@ describe("Motor de cálculos de orçamento industrial", () => {
       [computeMonthMetrics(budgets[1], undefined, 0.0925)]
     );
     expect(semAgg.costPerKg).toBeCloseTo(1.8, 6);
+  });
+
+  it("usa fallback de fechamento consolidado no 1º Semestre quando não há detalhe mensal", () => {
+    const entities: EntityRecord[] = [
+      {
+        id: "bb-1",
+        slug: "bb-demo",
+        name: "Big Bag Demo",
+        entity_type: "big_bag",
+        product_line: "bb_fertilizante",
+        volume_source_entity_id: null,
+        tracks_units: true,
+        tracks_industrialization: true,
+        industrialization_label: "Industrialização",
+        pis_cofins_rate: 0.0925,
+        tracks_rent: false,
+        tracks_investment: false,
+        sort_order: 10,
+        is_active: true,
+      },
+    ];
+
+    const budgets: MonthlyBudgetRecord[] = [
+      {
+        entity_id: "bb-1",
+        year: 2026,
+        month: 1,
+        entry_kind: "realized",
+        volume_kg: 120000,
+        total_expense: 360000,
+        depreciation_expense: 12000,
+        rent_expense: 0,
+        investment_expense: 0,
+        improvement_expense: 0,
+        units_produced: 60000,
+        industrialization_cost: 300000,
+      },
+    ];
+
+    const allocations: LineAllocationRecord[] = [
+      {
+        entity_id: "bb-1",
+        year: 2025,
+        semester: 1,
+        product_line: "bb_fertilizante",
+        entry_kind: "realized",
+        volume_kg: 100000,
+        total_expense: 350000,
+        units_produced: 50000,
+      },
+    ];
+
+    const payload = buildDashboardPayload({
+      entities,
+      budgets,
+      allocations,
+      targetYear: 2026,
+      targetSemester: 1,
+      entityFilter: "bb-1",
+    });
+
+    expect(payload.target.label).toBe("1º Sem 2026");
+    expect(payload.equivalent.label).toBe("1º Sem 2025");
+    expect(payload.availableYears).toEqual([2026, 2025]);
+    expect(payload.activeFilter).toBe("bb-1");
+    expect(payload.entities[0]?.equivalent.isConsolidatedOnly).toBe(true);
+    expect(payload.entities[0]?.equivalent.costPerKg).toBeCloseTo(3.5, 6);
+    expect(payload.entities[0]?.current.costPerKg).toBeCloseTo(3.0, 6);
+    expect(payload.kpis.avgCostPerKg.delta.sentiment).toBe("positive");
   });
 });

@@ -59,7 +59,8 @@ function computeEntitySemester(
   entity: EntityRecord,
   year: number,
   semester: 1 | 2,
-  lookup: Map<string, MonthlyBudgetRecord>
+  lookup: Map<string, MonthlyBudgetRecord>,
+  allocations: LineAllocationRecord[]
 ): SemesterSummary {
   const months = getSemesterMonths(semester);
   const computed = [];
@@ -71,7 +72,48 @@ function computeEntitySemester(
     computed.push(computeMonthMetrics(row, resolvedVolume, entity.pis_cofins_rate));
   }
 
-  return aggregateSemesterMetrics(year, semester, computed);
+  if (computed.length > 0) {
+    return aggregateSemesterMetrics(year, semester, computed);
+  }
+
+  // Fallback para períodos com fechamento semestral consolidado sem abertura mensal (ex.: 1º Sem 2025)
+  const matchingAllocs = allocations.filter(
+    (a) => a.entity_id === entity.id && a.year === year && a.semester === semester
+  );
+  if (matchingAllocs.length === 0) {
+    return createEmptySemesterSummary(year, semester);
+  }
+
+  const volumeKg = matchingAllocs.reduce((s, a) => s + a.volume_kg, 0);
+  const totalExpense = matchingAllocs.reduce((s, a) => s + a.total_expense, 0);
+  const unitsProduced = matchingAllocs.reduce((s, a) => s + a.units_produced, 0);
+  const entryKind = matchingAllocs.some((a) => a.entry_kind === "budgeted") ? "budgeted" : "realized";
+
+  return {
+    year,
+    semester,
+    entryKind,
+    monthsCount: 6,
+    isConsolidatedOnly: true,
+    volumeKg,
+    totalExpense,
+    depreciationExpense: 0,
+    rentExpense: 0,
+    investmentExpense: 0,
+    improvementExpense: 0,
+    expenseExclDep: totalExpense,
+    expenseExclRent: totalExpense,
+    expenseExclDepAndRent: totalExpense,
+    unitsProduced,
+    industrializationCost: 0,
+    pisCofinsDiscount: 0,
+    netIndustrialization: 0,
+    costPerKg: safeDivide(totalExpense, volumeKg),
+    costPerKgExclDep: safeDivide(totalExpense, volumeKg),
+    costPerKgExclDepAndRent: safeDivide(totalExpense, volumeKg),
+    costPerUnit: safeDivide(totalExpense, unitsProduced),
+    industrializationPerUnit: null,
+  };
 }
 
 function buildComparisonRow(
@@ -79,11 +121,12 @@ function buildComparisonRow(
   target: { year: number; semester: 1 | 2 },
   equivalent: { year: number; semester: 1 | 2 },
   previous: { year: number; semester: 1 | 2 },
-  lookup: Map<string, MonthlyBudgetRecord>
+  lookup: Map<string, MonthlyBudgetRecord>,
+  allocations: LineAllocationRecord[]
 ): EntityComparisonRow {
-  const curr = computeEntitySemester(entity, target.year, target.semester, lookup);
-  const eq = computeEntitySemester(entity, equivalent.year, equivalent.semester, lookup);
-  const prev = computeEntitySemester(entity, previous.year, previous.semester, lookup);
+  const curr = computeEntitySemester(entity, target.year, target.semester, lookup, allocations);
+  const eq = computeEntitySemester(entity, equivalent.year, equivalent.semester, lookup, allocations);
+  const prev = computeEntitySemester(entity, previous.year, previous.semester, lookup, allocations);
 
   return {
     entityId: entity.id,
@@ -455,6 +498,16 @@ export function collectAvailablePeriods(
     .sort((a, b) => (a.year !== b.year ? b.year - a.year : b.semester - a.semester));
 }
 
+export function collectAvailableYears(
+  budgets: MonthlyBudgetRecord[],
+  allocations: LineAllocationRecord[]
+): number[] {
+  const years = new Set<number>([2025, 2026]);
+  for (const b of budgets) years.add(b.year);
+  for (const a of allocations) years.add(a.year);
+  return Array.from(years).sort((a, b) => b - a);
+}
+
 export function buildDashboardPayload(params: BuildDashboardParams): DashboardResponse {
   const {
     entities,
@@ -473,7 +526,9 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
   const previous = { ...prevBase, label: getSemesterLabel(prevBase.year, prevBase.semester) };
 
   const lookup = buildBudgetLookup(budgets);
-  const entityRows = entities.map((entity) => buildComparisonRow(entity, target, equivalent, previous, lookup));
+  const entityRows = entities.map((entity) =>
+    buildComparisonRow(entity, target, equivalent, previous, lookup, allocations)
+  );
 
   const factoryRow = entityRows.find((r) => r.slug === "fabrica-02" || r.entityType === "factory");
   const logisticsRows = entityRows.filter((r) => r.productLine === "logistica");
@@ -500,6 +555,8 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
 
   const currExpTotal = kpiRows.reduce((s, r) => s + pickExpense(r.current), 0);
   const eqExpTotal = kpiRows.reduce((s, r) => s + pickExpense(r.equivalent), 0);
+  const currExclDepTotal = kpiRows.reduce((s, r) => s + r.current.expenseExclDep, 0);
+  const eqExclDepTotal = kpiRows.reduce((s, r) => s + r.equivalent.expenseExclDep, 0);
 
   const uniqueSources = new Set(scopedEntities.map((e) => e.volume_source_entity_id || e.id));
   const currVolTotal =
@@ -513,6 +570,8 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
 
   const avgCostCurr = safeDivide(currExpTotal, currVolTotal);
   const avgCostEq = safeDivide(eqExpTotal, eqVolTotal);
+  const avgCostExclDepCurr = safeDivide(currExclDepTotal, currVolTotal);
+  const avgCostExclDepEq = safeDivide(eqExclDepTotal, eqVolTotal);
 
   const bigBagSummary = productLines.find((p) => p.key === "bb_total");
   const selectedUnitRows = kpiRows.filter((r) => r.tracksUnits);
@@ -531,20 +590,26 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
           selectedUnitRows.reduce((s, r) => s + r.equivalent.unitsProduced, 0)
         );
 
+  const filterLabelMap: Record<string, string> = {
+    all: "Consolidado Geral (Fábrica 02 + Big Bags)",
+    "group:factory": "Fábricas Próprias",
+    "group:bb_fertilizante": "Big Bag Fertilizante",
+    "group:bb_especial": "Big Bag Especiais",
+    "group:logistica": "Geral Logística (Consolidado)",
+    "group:support": "Centros de Apoio e Logística",
+  };
+
   const selectedEntityLabel =
-    entityFilter === "all"
-      ? "Consolidado Industrial (Fábrica 02 + Big Bags)"
-      : entityFilter === "group:logistica"
-        ? "Geral Logística (Consolidado)"
-        : scopedEntities.length === 1
-          ? scopedEntities[0].name
-          : "Grupo Selecionado";
+    filterLabelMap[entityFilter] ??
+    (scopedEntities.length === 1 ? scopedEntities[0].name : "Grupo Selecionado");
 
   return {
     target,
     equivalent,
     previous,
     availablePeriods: collectAvailablePeriods(budgets, allocations),
+    availableYears: collectAvailableYears(budgets, allocations),
+    activeFilter: entityFilter,
     entities: entityRows,
     logisticsConsolidated,
     productLines,
@@ -570,6 +635,11 @@ export function buildDashboardPayload(params: BuildDashboardParams): DashboardRe
         current: bbCurrCostUnit,
         equivalent: bbEqCostUnit,
         delta: classifyDelta(bbCurrCostUnit, bbEqCostUnit, false),
+      },
+      avgCostExclDep: {
+        current: avgCostExclDepCurr,
+        equivalent: avgCostExclDepEq,
+        delta: classifyDelta(avgCostExclDepCurr, avgCostExclDepEq, false),
       },
     },
   };

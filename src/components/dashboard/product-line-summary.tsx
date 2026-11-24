@@ -14,17 +14,15 @@ interface ProductLineSummaryProps {
   lines: ProductLineSummary[];
   targetLabel: string;
   equivalentLabel: string;
-  previousLabel: string;
-  showSequentialComparison: boolean;
 }
 
 export function ProductLineSummarySection({
   lines,
   targetLabel,
   equivalentLabel,
-  previousLabel,
-  showSequentialComparison,
 }: ProductLineSummaryProps) {
+  if (lines.length === 0) return null;
+
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -33,11 +31,16 @@ export function ProductLineSummarySection({
           <span>Consolidado por Linha de Big Bag</span>
         </h2>
         <span className="text-xs font-bold text-slate-600">
-          Inclui rateios semestrais de linhas mistas (ex.: Esplanada)
+          {equivalentLabel} vs {targetLabel} (inclui rateios de linhas mistas)
         </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-4 sm:gap-5",
+          lines.length === 1 ? "md:grid-cols-1 max-w-xl" : "md:grid-cols-3"
+        )}
+      >
         {lines.map((line) => {
           const isTotal = line.key === "bb_total";
           const kgTone =
@@ -83,14 +86,14 @@ export function ProductLineSummarySection({
                     <span className="text-base sm:text-lg font-black font-heading text-slate-950 block">
                       {formatUnitCurrency(line.current.costPerKg, "kg")}
                     </span>
-                    <span className={cn("inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black border", kgTone)}>
+                    <span
+                      className={cn(
+                        "inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black border",
+                        kgTone
+                      )}
+                    >
                       {formatDeltaPct(line.deltaCostPerKgVsEquivalent.delta)} vs {equivalentLabel}
                     </span>
-                    {showSequentialComparison && (
-                      <span className="block mt-1 text-[10px] font-bold text-slate-600">
-                        {formatDeltaPct(line.deltaCostPerKgVsPrevious.delta)} vs {previousLabel}
-                      </span>
-                    )}
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -100,14 +103,14 @@ export function ProductLineSummarySection({
                     <span className="text-base sm:text-lg font-black font-heading text-slate-950 block">
                       {formatUnitCurrency(line.current.costPerUnit, "un")}
                     </span>
-                    <span className={cn("inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black border", unTone)}>
+                    <span
+                      className={cn(
+                        "inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black border",
+                        unTone
+                      )}
+                    >
                       {formatDeltaPct(line.deltaCostPerUnitVsEquivalent.delta)} vs {equivalentLabel}
                     </span>
-                    {showSequentialComparison && (
-                      <span className="block mt-1 text-[10px] font-bold text-slate-600">
-                        {formatDeltaPct(line.deltaCostPerUnitVsPrevious.delta)} vs {previousLabel}
-                      </span>
-                    )}
                   </div>
                 </div>
               </div>

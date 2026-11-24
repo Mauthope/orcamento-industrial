@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeftRight,
   CalendarCheck2,
   FileSpreadsheet,
   Filter,
   Loader2,
+  RotateCcw,
   SlidersHorizontal,
 } from "lucide-react";
 import { CostBasis, DashboardResponse, SessionUser } from "@/types/budget";
@@ -29,9 +29,8 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
   const [data, setData] = useState<DashboardResponse>(initialData);
   const [year, setYear] = useState<number>(initialData.target.year);
   const [semester, setSemester] = useState<1 | 2>(initialData.target.semester);
-  const [entityFilter, setEntityFilter] = useState<string>("all");
+  const [entityFilter, setEntityFilter] = useState<string>(initialData.activeFilter || "all");
   const [costBasis, setCostBasis] = useState<CostBasis>("total");
-  const [showSequential, setShowSequential] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
 
   const reloadDashboard = useCallback(
@@ -61,13 +60,14 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
     []
   );
 
-  const handlePeriodChange = (val: string) => {
-    const [yStr, sStr] = val.split(":");
-    const nextYear = Number(yStr);
-    const nextSem = Number(sStr) === 1 ? (1 as const) : (2 as const);
-    setYear(nextYear);
+  const handleSemesterChange = (nextSem: 1 | 2) => {
     setSemester(nextSem);
-    reloadDashboard(nextYear, nextSem, entityFilter, costBasis);
+    reloadDashboard(year, nextSem, entityFilter, costBasis);
+  };
+
+  const handleYearChange = (nextYear: number) => {
+    setYear(nextYear);
+    reloadDashboard(nextYear, semester, entityFilter, costBasis);
   };
 
   const handleFilterChange = (val: string) => {
@@ -80,29 +80,112 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
     reloadDashboard(year, semester, entityFilter, nextBasis);
   };
 
-  const factoryAndBigBagRows = data.entities.filter(
-    (e) => e.entityType === "factory" || e.entityType === "big_bag"
-  );
-  const supportRows = [
-    data.logisticsConsolidated,
-    ...data.entities.filter((e) => e.entityType === "support"),
-  ];
+  const handleResetFilters = () => {
+    setEntityFilter("all");
+    setCostBasis("total");
+    reloadDashboard(year, semester, "all", "total");
+  };
+
+  const { filteredFactoryRows, filteredSupportRows, chartRows, filteredProductLines } =
+    useMemo(() => {
+      const factoryAll = data.entities.filter(
+        (e) => e.entityType === "factory" || e.entityType === "big_bag"
+      );
+      const supportEntities = data.entities.filter((e) => e.entityType === "support");
+      const supportAll = [data.logisticsConsolidated, ...supportEntities];
+
+      if (entityFilter === "all") {
+        return {
+          filteredFactoryRows: factoryAll,
+          filteredSupportRows: supportAll,
+          chartRows: [...factoryAll, data.logisticsConsolidated],
+          filteredProductLines: data.productLines,
+        };
+      }
+
+      if (entityFilter === "group:factory") {
+        const rows = factoryAll.filter((e) => e.entityType === "factory");
+        return {
+          filteredFactoryRows: rows,
+          filteredSupportRows: [],
+          chartRows: rows,
+          filteredProductLines: [],
+        };
+      }
+
+      if (entityFilter === "group:bb_fertilizante") {
+        const rows = factoryAll.filter(
+          (e) => e.productLine === "bb_fertilizante" || e.productLine === "bb_misto"
+        );
+        return {
+          filteredFactoryRows: rows,
+          filteredSupportRows: [],
+          chartRows: rows,
+          filteredProductLines: data.productLines.filter((p) => p.key === "bb_fertilizante"),
+        };
+      }
+
+      if (entityFilter === "group:bb_especial") {
+        const rows = factoryAll.filter(
+          (e) => e.productLine === "bb_especial" || e.productLine === "bb_misto"
+        );
+        return {
+          filteredFactoryRows: rows,
+          filteredSupportRows: [],
+          chartRows: rows,
+          filteredProductLines: data.productLines.filter((p) => p.key === "bb_especial"),
+        };
+      }
+
+      if (entityFilter === "group:logistica") {
+        const rows = [
+          data.logisticsConsolidated,
+          ...supportEntities.filter((e) => e.productLine === "logistica"),
+        ];
+        return {
+          filteredFactoryRows: [],
+          filteredSupportRows: rows,
+          chartRows: rows,
+          filteredProductLines: [],
+        };
+      }
+
+      if (entityFilter === "group:support") {
+        return {
+          filteredFactoryRows: [],
+          filteredSupportRows: supportAll,
+          chartRows: supportAll,
+          filteredProductLines: [],
+        };
+      }
+
+      const matchFactory = factoryAll.filter((e) => e.entityId === entityFilter);
+      const matchSupport = supportEntities.filter((e) => e.entityId === entityFilter);
+      return {
+        filteredFactoryRows: matchFactory,
+        filteredSupportRows: matchSupport,
+        chartRows: [...matchFactory, ...matchSupport],
+        filteredProductLines: [],
+      };
+    }, [data, entityFilter]);
 
   const costBasisLabel = costBasis === "excl_depreciation" ? "S/ Depreciação" : "Gasto Total";
+  const hasSecondaryFilter = entityFilter !== "all" || costBasis !== "total";
 
   return (
     <div className="min-h-screen flex flex-col justify-between">
       <AppHeader user={user} />
 
       <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5 flex-1">
-        {/* Barra Executiva de Controles e Comparativo Semestral */}
+        {/* Barra Executiva de Filtros Diretos */}
         <section className="chrome-card p-4 sm:p-5 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-sky-50 text-sky-900 border border-sky-300">
-                  <CalendarCheck2 className="w-3.5 h-3.5" />
-                  Comparativo Principal: {data.target.label} vs {data.equivalent.label}
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-sky-50 text-sky-950 border border-sky-300">
+                  <CalendarCheck2 className="w-3.5 h-3.5 text-sky-700" />
+                  Comparativo {semester}º Semestre ({data.equivalent.year} vs {data.target.year}) •{" "}
+                  {data.selectedEntityLabel}
                 </span>
                 {loading && (
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700">
@@ -112,44 +195,86 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                 )}
               </div>
               <p className="text-xs text-slate-600 font-semibold mt-1.5">
-                Visão exclusiva da Diretoria Industrial confrontando cada semestre com seu equivalente do ano anterior.
+                Escolha o semestre comparativo, o ano de referência e filtre exatamente a fábrica, linha ou entidade que deseja analisar.
               </p>
             </div>
 
-            <Link
-              href="/orcamento"
-              className="glossy-pill glossy-pill-amber px-4 py-2 text-xs gap-1.5 min-h-[44px] self-start lg:self-auto"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>Alimentar Orçamento / Entidades</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+              {hasSecondaryFilter && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="glossy-pill glossy-pill-red px-3.5 py-2 text-xs gap-1.5 min-h-[44px]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Limpar Filtros</span>
+                </button>
+              )}
+
+              <Link
+                href="/orcamento"
+                className="glossy-pill glossy-pill-amber px-4 py-2 text-xs gap-1.5 min-h-[44px]"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>Alimentar Orçamento / Entidades</span>
+              </Link>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
-            {/* Seletor de Semestre Alvo */}
-            <div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-slate-200 items-end">
+            {/* 1. Comparativo 1º Semestre vs Comparativo 2º Semestre */}
+            <div className="md:col-span-5">
+              <span className="block text-[11px] uppercase tracking-wider font-extrabold text-slate-600 mb-1">
+                Comparativo Semestral
+              </span>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Comparativo Semestral">
+                <button
+                  type="button"
+                  onClick={() => handleSemesterChange(1)}
+                  className={cn(
+                    "glossy-pill px-3 py-2 text-xs min-h-[44px]",
+                    semester === 1 ? "glossy-pill-blue" : "glossy-pill-white"
+                  )}
+                >
+                  Comparativo 1º Semestre
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSemesterChange(2)}
+                  className={cn(
+                    "glossy-pill px-3 py-2 text-xs min-h-[44px]",
+                    semester === 2 ? "glossy-pill-blue" : "glossy-pill-white"
+                  )}
+                >
+                  Comparativo 2º Semestre
+                </button>
+              </div>
+            </div>
+
+            {/* 2. Ano de Referência */}
+            <div className="md:col-span-2">
               <label
-                htmlFor="dash-period"
+                htmlFor="dash-year"
                 className="block text-[11px] uppercase tracking-wider font-extrabold text-slate-600 mb-1"
               >
-                Semestre Alvo
+                Ano ({year - 1} vs {year})
               </label>
               <select
-                id="dash-period"
-                value={`${year}:${semester}`}
-                onChange={(e) => handlePeriodChange(e.target.value)}
-                className="w-full text-base md:text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-extrabold focus:outline-none focus:ring-2 focus:ring-sky-500 min-h-[44px]"
+                id="dash-year"
+                value={year}
+                onChange={(e) => handleYearChange(Number(e.target.value))}
+                className="w-full text-base md:text-xs px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-extrabold focus:outline-none focus:ring-2 focus:ring-sky-500 min-h-[44px]"
               >
-                {data.availablePeriods.map((p) => (
-                  <option key={`${p.year}:${p.semester}`} value={`${p.year}:${p.semester}`}>
-                    {p.label} {p.hasData ? "" : "(Sem lançamentos)"}
+                {data.availableYears.map((y) => (
+                  <option key={y} value={y}>
+                    {y} ({y - 1} vs {y})
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Filtro de Entidade ou Grupo */}
-            <div>
+            {/* 3. Escopo / Entidade (mostra somente o que escolheu) */}
+            <div className="md:col-span-3">
               <label
                 htmlFor="dash-entity"
                 className="block text-[11px] uppercase tracking-wider font-extrabold text-slate-600 mb-1 flex items-center gap-1"
@@ -161,14 +286,15 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                 id="dash-entity"
                 value={entityFilter}
                 onChange={(e) => handleFilterChange(e.target.value)}
-                className="w-full text-base md:text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-extrabold focus:outline-none focus:ring-2 focus:ring-sky-500 min-h-[44px]"
+                className="w-full text-base md:text-xs px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-950 font-extrabold focus:outline-none focus:ring-2 focus:ring-sky-500 min-h-[44px]"
               >
-                <option value="all">Consolidado Geral (Fábrica 02 + Big Bags)</option>
+                <option value="all">Todas as Entidades (Consolidado)</option>
                 <option value="group:factory">Somente Fábricas Próprias</option>
                 <option value="group:bb_fertilizante">Linha Big Bag Fertilizante</option>
                 <option value="group:bb_especial">Linha Big Bag Especiais</option>
-                <option value="group:logistica">Geral Logística (Consolidado)</option>
-                <optgroup label="Entidade Individual">
+                <option value="group:logistica">Geral Logística e Unidades</option>
+                <option value="group:support">Todos Centros de Apoio e Logística</option>
+                <optgroup label="Entidade Específica">
                   {data.entities.map((ent) => (
                     <option key={ent.entityId} value={ent.entityId}>
                       {ent.name}
@@ -178,8 +304,8 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
               </select>
             </div>
 
-            {/* Base de Custo */}
-            <div>
+            {/* 4. Base de Análise */}
+            <div className="md:col-span-2">
               <span className="block text-[11px] uppercase tracking-wider font-extrabold text-slate-600 mb-1 flex items-center gap-1">
                 <SlidersHorizontal className="w-3 h-3 text-sky-700" />
                 Base de Análise
@@ -189,8 +315,8 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                   type="button"
                   onClick={() => handleCostBasisChange("total")}
                   className={cn(
-                    "glossy-pill px-2.5 py-2 text-xs min-h-[44px]",
-                    costBasis === "total" ? "glossy-pill-blue" : "glossy-pill-white"
+                    "glossy-pill px-2 py-2 text-xs min-h-[44px]",
+                    costBasis === "total" ? "glossy-pill-navy" : "glossy-pill-white"
                   )}
                 >
                   Total
@@ -199,33 +325,13 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                   type="button"
                   onClick={() => handleCostBasisChange("excl_depreciation")}
                   className={cn(
-                    "glossy-pill px-2.5 py-2 text-xs min-h-[44px]",
-                    costBasis === "excl_depreciation" ? "glossy-pill-blue" : "glossy-pill-white"
+                    "glossy-pill px-2 py-2 text-xs min-h-[44px]",
+                    costBasis === "excl_depreciation" ? "glossy-pill-navy" : "glossy-pill-white"
                   )}
                 >
                   S/ Deprec.
                 </button>
               </div>
-            </div>
-
-            {/* Comparativo Adicional vs Semestre Anterior */}
-            <div>
-              <span className="block text-[11px] uppercase tracking-wider font-extrabold text-slate-600 mb-1 flex items-center gap-1">
-                <ArrowLeftRight className="w-3 h-3 text-sky-700" />
-                Referência Extra
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowSequential((prev) => !prev)}
-                className={cn(
-                  "glossy-pill w-full px-3 py-2 text-xs min-h-[44px]",
-                  showSequential ? "glossy-pill-navy" : "glossy-pill-white"
-                )}
-              >
-                {showSequential
-                  ? `Exibindo vs ${data.previous.label}`
-                  : `Incluir vs ${data.previous.label}`}
-              </button>
             </div>
           </div>
         </section>
@@ -233,9 +339,9 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
         {/* 1. KPIs Executivos */}
         <ExecutiveKpiStrip data={data} costBasisLabel={costBasisLabel} />
 
-        {/* 2. Gráfico Comparativo por Entidade (Semestre Equivalente) */}
+        {/* 2. Gráfico Comparativo por Entidade (somente entidades do filtro ativo) */}
         <SemesterComparisonChart
-          rows={[...factoryAndBigBagRows, data.logisticsConsolidated]}
+          rows={chartRows}
           targetLabel={data.target.label}
           equivalentLabel={data.equivalent.label}
           costBasis={costBasis}
@@ -249,38 +355,32 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
           scopeLabel={data.selectedEntityLabel}
         />
 
-        {/* 4. Consolidado Big Bag Fertilizante vs Especiais vs Total */}
+        {/* 4. Consolidado Big Bag (somente quando aplicável ao filtro ativo) */}
         <ProductLineSummarySection
-          lines={data.productLines}
+          lines={filteredProductLines}
           targetLabel={data.target.label}
           equivalentLabel={data.equivalent.label}
-          previousLabel={data.previous.label}
-          showSequentialComparison={showSequential}
         />
 
-        {/* 5. Matriz Executiva: Fábricas e Terceiros Big Bag */}
+        {/* 5. Matriz Executiva: Fábricas e Big Bags (somente quando há itens no filtro) */}
         <EntityExecutiveTable
           title="Desempenho por Fábrica e Terceiro Big Bag"
           subtitle={`Comparativo de ${data.target.label} frente a ${data.equivalent.label}`}
           iconKind="factory"
-          rows={factoryAndBigBagRows}
+          rows={filteredFactoryRows}
           targetLabel={data.target.label}
           equivalentLabel={data.equivalent.label}
-          previousLabel={data.previous.label}
-          showSequentialComparison={showSequential}
           costBasis={costBasis}
         />
 
-        {/* 6. Matriz Executiva: Apoio e Logística (com Geral Logística consolidado) */}
+        {/* 6. Matriz Executiva: Apoio e Logística (somente quando há itens no filtro) */}
         <EntityExecutiveTable
           title="Centros de Apoio e Logística (Fábrica 02)"
-          subtitle="Geral Logística consolidado automaticamente a partir de Logística, Expedição e Apontamento"
+          subtitle={`Comparativo de ${data.target.label} frente a ${data.equivalent.label}`}
           iconKind="support"
-          rows={supportRows}
+          rows={filteredSupportRows}
           targetLabel={data.target.label}
           equivalentLabel={data.equivalent.label}
-          previousLabel={data.previous.label}
-          showSequentialComparison={showSequential}
           costBasis={costBasis}
         />
       </main>
