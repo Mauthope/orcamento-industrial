@@ -79,12 +79,15 @@ export function ProductLineSummarySection({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 mt-4">
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 min-w-0">
                     <span className="text-[10px] uppercase font-bold text-slate-500 block">
                       Custo R$/kg
                     </span>
                     <span className="text-base sm:text-lg font-black font-heading text-slate-950 block">
                       {formatUnitCurrency(line.current.costPerKg, "kg")}
+                    </span>
+                    <span className="block text-[10px] font-semibold text-slate-500 mt-0.5 truncate">
+                      {equivalentLabel}: {formatUnitCurrency(line.equivalent.costPerKg, "kg")}
                     </span>
                     <span
                       className={cn(
@@ -96,12 +99,15 @@ export function ProductLineSummarySection({
                     </span>
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 min-w-0">
                     <span className="text-[10px] uppercase font-bold text-slate-500 block">
                       Custo R$/un
                     </span>
                     <span className="text-base sm:text-lg font-black font-heading text-slate-950 block">
                       {formatUnitCurrency(line.current.costPerUnit, "un")}
+                    </span>
+                    <span className="block text-[10px] font-semibold text-slate-500 mt-0.5 truncate">
+                      {equivalentLabel}: {formatUnitCurrency(line.equivalent.costPerUnit, "un")}
                     </span>
                     <span
                       className={cn(
@@ -116,19 +122,32 @@ export function ProductLineSummarySection({
               </div>
 
               <div className="pt-2.5 border-t border-slate-200 grid grid-cols-3 gap-2 text-[11px]">
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-500 font-semibold block">Gastos Total</span>
-                  <span className="font-black text-slate-900">
+                  <span className="font-black text-slate-900 block truncate">
                     {formatCompactCurrency(line.current.totalExpense)}
                   </span>
+                  <span className="text-[10px] font-semibold text-slate-500 block truncate">
+                    {equivalentLabel}: {formatCompactCurrency(line.equivalent.totalExpense)}
+                  </span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-500 font-semibold block">Volume</span>
-                  <span className="font-black text-slate-900">{formatTons(line.current.volumeKg)}</span>
+                  <span className="font-black text-slate-900 block truncate">
+                    {formatTons(line.current.volumeKg)}
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-500 block truncate">
+                    {equivalentLabel}: {formatTons(line.equivalent.volumeKg)}
+                  </span>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-500 font-semibold block">Unidades</span>
-                  <span className="font-black text-slate-900">{formatUnits(line.current.unitsProduced)}</span>
+                  <span className="font-black text-slate-900 block truncate">
+                    {formatUnits(line.current.unitsProduced)}
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-500 block truncate">
+                    {equivalentLabel}: {formatUnits(line.equivalent.unitsProduced)}
+                  </span>
                 </div>
               </div>
             </div>

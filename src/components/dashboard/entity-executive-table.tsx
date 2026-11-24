@@ -19,7 +19,13 @@ interface EntityExecutiveTableProps {
   costBasis: CostBasis;
 }
 
-function DeltaPill({ metric }: { metric: DeltaMetric }) {
+function DeltaPill({
+  metric,
+  compact = false,
+}: {
+  metric: DeltaMetric;
+  compact?: boolean;
+}) {
   const tone =
     metric.sentiment === "positive"
       ? "bg-emerald-50 text-emerald-950 border-emerald-300"
@@ -28,7 +34,13 @@ function DeltaPill({ metric }: { metric: DeltaMetric }) {
         : "bg-slate-100 text-slate-700 border-slate-300";
 
   return (
-    <span className={cn("inline-block px-2 py-0.5 rounded-full text-[11px] font-black border", tone)}>
+    <span
+      className={cn(
+        "inline-block rounded-full font-black border whitespace-nowrap",
+        compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-[11px]",
+        tone
+      )}
+    >
       {formatDeltaPct(metric.delta)}
     </span>
   );
@@ -41,6 +53,79 @@ function PeriodBadge({ summary }: { summary: EntityComparisonRow["current"] }) {
     <span className="text-[10px] font-semibold text-slate-500">
       {kind} • {detail}
     </span>
+  );
+}
+
+function ComparisonCell({
+  currentText,
+  equivalentText,
+  equivalentLabel,
+  delta,
+  emphasize = false,
+}: {
+  currentText: string;
+  equivalentText: string;
+  equivalentLabel: string;
+  delta: DeltaMetric;
+  emphasize?: boolean;
+}) {
+  return (
+    <div className="flex flex-col items-end gap-0.5">
+      <div className="flex items-center justify-end gap-1.5">
+        <span
+          className={cn(
+            "whitespace-nowrap",
+            emphasize
+              ? "font-black font-heading text-slate-950 text-sm"
+              : "font-bold text-slate-900"
+          )}
+        >
+          {currentText}
+        </span>
+        <DeltaPill metric={delta} compact />
+      </div>
+      <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+        {equivalentLabel}: {equivalentText}
+      </span>
+    </div>
+  );
+}
+
+function MobileMetricTile({
+  label,
+  currentText,
+  equivalentText,
+  equivalentLabel,
+  delta,
+  emphasize = false,
+}: {
+  label: string;
+  currentText: string;
+  equivalentText: string;
+  equivalentLabel: string;
+  delta: DeltaMetric;
+  emphasize?: boolean;
+}) {
+  return (
+    <div className="bg-white rounded-lg border border-slate-200 p-2.5 flex flex-col gap-1 min-w-0">
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-[10px] uppercase font-bold text-slate-500 truncate">
+          {label}
+        </span>
+        <DeltaPill metric={delta} compact />
+      </div>
+      <span
+        className={cn(
+          "truncate",
+          emphasize ? "font-black text-slate-950 text-sm" : "font-bold text-slate-900"
+        )}
+      >
+        {currentText}
+      </span>
+      <span className="text-[10px] font-semibold text-slate-500 truncate">
+        {equivalentLabel}: {equivalentText}
+      </span>
+    </div>
   );
 }
 
@@ -68,6 +153,13 @@ export function EntityExecutiveTable({
       ? row.deltasVsEquivalent.costPerKgExclDep
       : row.deltasVsEquivalent.costPerKg;
 
+  const getDeltaExpense = (row: EntityComparisonRow) =>
+    costBasis === "excl_depreciation"
+      ? row.deltasVsEquivalent.expenseExclDep
+      : row.deltasVsEquivalent.totalExpense;
+
+  const expenseLabel = costBasis === "excl_depreciation" ? "Gasto S/ Deprec." : "Gasto";
+
   return (
     <section className="chrome-card p-4 sm:p-6 space-y-4 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
@@ -83,19 +175,37 @@ export function EntityExecutiveTable({
         </span>
       </div>
 
-      {/* Visão Desktop / Tablet (md+): Tabela Completa */}
+      {/* Visão Desktop / Tablet (md+): Tabela Completa com Comparativo em Todas as Colunas */}
       <div className="hidden md:block w-full overflow-x-auto custom-scrollbar">
-        <table className="w-full text-xs text-left border-collapse min-w-[720px]">
+        <table className="w-full text-xs text-left border-collapse min-w-[760px]">
           <thead>
             <tr className="border-b-2 border-slate-200 text-slate-700 uppercase tracking-wider text-[11px] font-extrabold">
               <th className="py-3 px-3">Entidade</th>
-              <th className="py-3 px-3 text-right">Volume ({targetLabel})</th>
-              <th className="py-3 px-3 text-right">Gasto ({targetLabel})</th>
-              <th className="py-3 px-3 text-right">R$/kg ({equivalentLabel})</th>
-              <th className="py-3 px-3 text-right">R$/kg ({targetLabel})</th>
-              <th className="py-3 px-3 text-center">Var. vs {equivalentLabel}</th>
+              <th className="py-3 px-3 text-right">
+                Volume
+                <span className="block text-[10px] font-semibold text-slate-500 normal-case tracking-normal">
+                  {targetLabel} vs {equivalentLabel}
+                </span>
+              </th>
+              <th className="py-3 px-3 text-right">
+                {expenseLabel}
+                <span className="block text-[10px] font-semibold text-slate-500 normal-case tracking-normal">
+                  {targetLabel} vs {equivalentLabel}
+                </span>
+              </th>
+              <th className="py-3 px-3 text-right">
+                R$/kg
+                <span className="block text-[10px] font-semibold text-slate-500 normal-case tracking-normal">
+                  {targetLabel} vs {equivalentLabel}
+                </span>
+              </th>
               {iconKind === "factory" && (
-                <th className="py-3 px-3 text-right">R$/un ({targetLabel})</th>
+                <th className="py-3 px-3 text-right">
+                  R$/un
+                  <span className="block text-[10px] font-semibold text-slate-500 normal-case tracking-normal">
+                    {targetLabel} vs {equivalentLabel}
+                  </span>
+                </th>
               )}
             </tr>
           </thead>
@@ -117,24 +227,43 @@ export function EntityExecutiveTable({
                     </div>
                   </div>
                 </td>
-                <td className="py-3 px-3 text-right font-semibold text-slate-800">
-                  {formatTons(row.current.volumeKg)}
+                <td className="py-3 px-3 text-right">
+                  <ComparisonCell
+                    currentText={formatTons(row.current.volumeKg)}
+                    equivalentText={formatTons(row.equivalent.volumeKg)}
+                    equivalentLabel={equivalentLabel}
+                    delta={row.deltasVsEquivalent.volumeKg}
+                  />
                 </td>
-                <td className="py-3 px-3 text-right font-bold text-slate-900">
-                  {formatCompactCurrency(getExpense(row, "current"))}
+                <td className="py-3 px-3 text-right">
+                  <ComparisonCell
+                    currentText={formatCompactCurrency(getExpense(row, "current"))}
+                    equivalentText={formatCompactCurrency(getExpense(row, "equivalent"))}
+                    equivalentLabel={equivalentLabel}
+                    delta={getDeltaExpense(row)}
+                  />
                 </td>
-                <td className="py-3 px-3 text-right font-semibold text-slate-600">
-                  {formatUnitCurrency(getCostKg(row, "equivalent"), "kg")}
-                </td>
-                <td className="py-3 px-3 text-right font-black font-heading text-slate-950 text-sm">
-                  {formatUnitCurrency(getCostKg(row, "current"), "kg")}
-                </td>
-                <td className="py-3 px-3 text-center">
-                  <DeltaPill metric={getDeltaCostKg(row)} />
+                <td className="py-3 px-3 text-right">
+                  <ComparisonCell
+                    currentText={formatUnitCurrency(getCostKg(row, "current"), "kg")}
+                    equivalentText={formatUnitCurrency(getCostKg(row, "equivalent"), "kg")}
+                    equivalentLabel={equivalentLabel}
+                    delta={getDeltaCostKg(row)}
+                    emphasize
+                  />
                 </td>
                 {iconKind === "factory" && (
-                  <td className="py-3 px-3 text-right font-bold text-slate-900">
-                    {row.tracksUnits ? formatUnitCurrency(row.current.costPerUnit, "un") : "-"}
+                  <td className="py-3 px-3 text-right">
+                    {row.tracksUnits ? (
+                      <ComparisonCell
+                        currentText={formatUnitCurrency(row.current.costPerUnit, "un")}
+                        equivalentText={formatUnitCurrency(row.equivalent.costPerUnit, "un")}
+                        equivalentLabel={equivalentLabel}
+                        delta={row.deltasVsEquivalent.costPerUnit}
+                      />
+                    ) : (
+                      <span className="text-slate-400 font-semibold">-</span>
+                    )}
                   </td>
                 )}
               </tr>
@@ -162,38 +291,61 @@ export function EntityExecutiveTable({
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="bg-white rounded-lg border border-slate-200 p-2">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                  R$/kg ({targetLabel})
-                </span>
-                <span className="font-black text-slate-950">
-                  {formatUnitCurrency(getCostKg(row, "current"), "kg")}
-                </span>
-              </div>
-              <div className="bg-white rounded-lg border border-slate-200 p-2">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                  R$/kg ({equivalentLabel})
-                </span>
-                <span className="font-bold text-slate-700">
-                  {formatUnitCurrency(getCostKg(row, "equivalent"), "kg")}
-                </span>
-              </div>
-              <div className="bg-white rounded-lg border border-slate-200 p-2">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">Gasto Total</span>
-                <span className="font-bold text-slate-900">
-                  {formatCompactCurrency(getExpense(row, "current"))}
-                </span>
-              </div>
-              <div className="bg-white rounded-lg border border-slate-200 p-2">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                  {row.tracksUnits ? "R$/un" : "Volume"}
-                </span>
-                <span className="font-bold text-slate-900">
-                  {row.tracksUnits
-                    ? formatUnitCurrency(row.current.costPerUnit, "un")
-                    : formatTons(row.current.volumeKg)}
-                </span>
-              </div>
+              <MobileMetricTile
+                label={`R$/kg (${targetLabel})`}
+                currentText={formatUnitCurrency(getCostKg(row, "current"), "kg")}
+                equivalentText={formatUnitCurrency(getCostKg(row, "equivalent"), "kg")}
+                equivalentLabel={equivalentLabel}
+                delta={getDeltaCostKg(row)}
+                emphasize
+              />
+              <MobileMetricTile
+                label={`${expenseLabel} (${targetLabel})`}
+                currentText={formatCompactCurrency(getExpense(row, "current"))}
+                equivalentText={formatCompactCurrency(getExpense(row, "equivalent"))}
+                equivalentLabel={equivalentLabel}
+                delta={getDeltaExpense(row)}
+              />
+              <MobileMetricTile
+                label={`Volume (${targetLabel})`}
+                currentText={formatTons(row.current.volumeKg)}
+                equivalentText={formatTons(row.equivalent.volumeKg)}
+                equivalentLabel={equivalentLabel}
+                delta={row.deltasVsEquivalent.volumeKg}
+              />
+              {row.tracksUnits ? (
+                <MobileMetricTile
+                  label={`R$/un (${targetLabel})`}
+                  currentText={formatUnitCurrency(row.current.costPerUnit, "un")}
+                  equivalentText={formatUnitCurrency(row.equivalent.costPerUnit, "un")}
+                  equivalentLabel={equivalentLabel}
+                  delta={row.deltasVsEquivalent.costPerUnit}
+                />
+              ) : (
+                <MobileMetricTile
+                  label={
+                    costBasis === "excl_depreciation"
+                      ? `Gasto Total (${targetLabel})`
+                      : `Gasto S/ Deprec. (${targetLabel})`
+                  }
+                  currentText={formatCompactCurrency(
+                    costBasis === "excl_depreciation"
+                      ? row.current.totalExpense
+                      : row.current.expenseExclDep
+                  )}
+                  equivalentText={formatCompactCurrency(
+                    costBasis === "excl_depreciation"
+                      ? row.equivalent.totalExpense
+                      : row.equivalent.expenseExclDep
+                  )}
+                  equivalentLabel={equivalentLabel}
+                  delta={
+                    costBasis === "excl_depreciation"
+                      ? row.deltasVsEquivalent.totalExpense
+                      : row.deltasVsEquivalent.expenseExclDep
+                  }
+                />
+              )}
             </div>
           </div>
         ))}
