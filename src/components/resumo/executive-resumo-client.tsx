@@ -14,7 +14,6 @@ import {
   RefreshCw,
   Scale,
   Sprout,
-  Table2,
   Users,
 } from "lucide-react";
 import { CostBasis, SessionUser } from "@/types/budget";
@@ -40,7 +39,6 @@ import { AppHeader } from "@/components/navigation/app-header";
 import { AppFooter } from "@/components/ui/footer";
 import { MetricCard } from "@/components/ui/metric-card";
 import { ExecutiveManualCard } from "@/components/resumo/executive-manual-card";
-import { ExecutiveBatchEditorModal } from "@/components/resumo/executive-batch-editor-modal";
 import { cn } from "@/lib/utils";
 
 interface ExecutiveResumoClientProps {
@@ -83,7 +81,6 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
   const [costBasis, setCostBasis] = useState<CostBasis>("total");
   const [showTons, setShowTons] = useState<boolean>(false);
   const [showGlobalConsolidated, setShowGlobalConsolidated] = useState<boolean>(true);
-  const [batchOpen, setBatchOpen] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -357,19 +354,6 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               <span>Consolidado Geral</span>
             </button>
 
-            {/* Planilha Rápida */}
-            <button
-              type="button"
-              onClick={async () => {
-                await refreshLatestCards();
-                setBatchOpen(true);
-              }}
-              className="glossy-pill glossy-pill-amber px-4 py-2 text-xs gap-1.5 cursor-pointer"
-            >
-              <Table2 className="w-4 h-4" />
-              <span>Planilha Rápida</span>
-            </button>
-
             {/* Atualizar Dados */}
             <button
               type="button"
@@ -623,15 +607,6 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                 {activeGroupCards.length} {activeGroupCards.length === 1 ? "quadro" : "quadros"}
               </span>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setBatchOpen(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-black text-sky-700 hover:text-sky-900 cursor-pointer"
-            >
-              <Table2 className="w-3.5 h-3.5" />
-              <span>Alimentar {activeGroupMeta.label} em grade</span>
-            </button>
           </div>
 
           {/* Consolidado do Grupo (quando o grupo possui 2+ cards) */}
@@ -669,16 +644,6 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       </main>
 
       {!isFullscreen && <AppFooter />}
-
-      {batchOpen && (
-        <ExecutiveBatchEditorModal
-          open={batchOpen}
-          cards={cards}
-          activeGroup={selectedGroup}
-          onClose={() => setBatchOpen(false)}
-          onSaveBatch={persistCards}
-        />
-      )}
     </div>
   );
 }

@@ -340,20 +340,20 @@ export function ExecutiveManualCard({
         </div>
       </div>
 
-      {/* Tabela 5 colunas (ANO | 2027 | 2026 | DIFERENÇA | %) */}
+      {/* Tabela 5 colunas (ANO | 2026 | 2027 | DIFERENÇA | %) */}
       <div className="overflow-x-auto">
         <table className="w-full text-xs border-collapse">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-black uppercase tracking-wide text-slate-600">
               <th className="text-left align-middle py-2.5 px-3.5 w-[24%]">ANO</th>
-              <th className="text-right align-middle py-2.5 px-3 bg-sky-50/70 text-slate-900 w-[22%]">
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black normal-case tracking-normal border bg-sky-50 text-sky-900 border-sky-300 whitespace-nowrap">
-                  {card.badge_2027}
-                </span>
-              </th>
               <th className="text-right align-middle py-2.5 px-3 bg-violet-50/50 text-slate-800 w-[22%]">
                 <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black normal-case tracking-normal border bg-violet-50 text-violet-900 border-violet-300 whitespace-nowrap">
                   {card.badge_2026}
+                </span>
+              </th>
+              <th className="text-right align-middle py-2.5 px-3 bg-sky-50/70 text-slate-900 w-[22%]">
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black normal-case tracking-normal border bg-sky-50 text-sky-900 border-sky-300 whitespace-nowrap">
+                  {card.badge_2027}
                 </span>
               </th>
               <th className="text-right align-middle py-2.5 px-3 w-[19%]">DIFERENÇA</th>
@@ -365,6 +365,23 @@ export function ExecutiveManualCard({
             <tr className="hover:bg-slate-50/60 transition-colors">
               <td className="py-2.5 px-3.5 font-black text-slate-900 whitespace-nowrap">
                 {budgetRowLabel}
+              </td>
+              <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                {editing ? (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftBudget2026}
+                    onChange={(e) => setDraftBudget2026(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    aria-label="Orçamento 2026"
+                  />
+                ) : metrics.budget.v2026 > 0 ? (
+                  formatCurrency(metrics.budget.v2026, currencyDecimals)
+                ) : (
+                  <span className="text-slate-400">-</span>
+                )}
               </td>
               <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
                 {editing ? (
@@ -397,23 +414,6 @@ export function ExecutiveManualCard({
                   <span className="text-slate-400 font-semibold">-</span>
                 )}
               </td>
-              <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-                {editing ? (
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={draftBudget2026}
-                    onChange={(e) => setDraftBudget2026(e.target.value)}
-                    placeholder="0,00"
-                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                    aria-label="Orçamento 2026"
-                  />
-                ) : metrics.budget.v2026 > 0 ? (
-                  formatCurrency(metrics.budget.v2026, currencyDecimals)
-                ) : (
-                  <span className="text-slate-400">-</span>
-                )}
-              </td>
               <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                 {metrics.budget.v2027 > 0 || metrics.budget.v2026 > 0
                   ? formatSignedCurrency(metrics.budget.diff, currencyDecimals)
@@ -430,25 +430,6 @@ export function ExecutiveManualCard({
                 <tr className="hover:bg-slate-50/60 transition-colors">
                   <td className="py-2.5 px-3.5 font-black text-slate-900 whitespace-nowrap">
                     {volumeRowLabel}
-                  </td>
-                  <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
-                    {editing ? (
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={draftVol2027}
-                        onChange={(e) => setDraftVol2027(e.target.value)}
-                        placeholder="0"
-                        className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                        aria-label="Tonelada em kg 2027"
-                      />
-                    ) : metrics.volumeKg.v2027 > 0 ? (
-                      showTons
-                        ? formatTons(metrics.volumeKg.v2027)
-                        : formatWeightKg(metrics.volumeKg.v2027)
-                    ) : (
-                      <span className="text-slate-400 font-semibold">-</span>
-                    )}
                   </td>
                   <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                     {editing ? (
@@ -467,6 +448,25 @@ export function ExecutiveManualCard({
                         : formatWeightKg(metrics.volumeKg.v2026)
                     ) : (
                       <span className="text-slate-400">-</span>
+                    )}
+                  </td>
+                  <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                    {editing ? (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={draftVol2027}
+                        onChange={(e) => setDraftVol2027(e.target.value)}
+                        placeholder="0"
+                        className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        aria-label="Tonelada em kg 2027"
+                      />
+                    ) : metrics.volumeKg.v2027 > 0 ? (
+                      showTons
+                        ? formatTons(metrics.volumeKg.v2027)
+                        : formatWeightKg(metrics.volumeKg.v2027)
+                    ) : (
+                      <span className="text-slate-400 font-semibold">-</span>
                     )}
                   </td>
                   <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
@@ -491,11 +491,11 @@ export function ExecutiveManualCard({
                       </span>
                     )}
                   </td>
-                  <td className="py-2.5 px-3 text-right font-black text-sm text-slate-950 bg-sky-100/50 tabular-nums whitespace-nowrap">
-                    {formatRate(metrics.costPerKg.v2027)}
-                  </td>
                   <td className="py-2.5 px-3 text-right font-bold text-sm text-slate-800 tabular-nums whitespace-nowrap">
                     {formatRate(metrics.costPerKg.v2026)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-black text-sm text-slate-950 bg-sky-100/50 tabular-nums whitespace-nowrap">
+                    {formatRate(metrics.costPerKg.v2027)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                     {formatSignedRate(
@@ -518,11 +518,11 @@ export function ExecutiveManualCard({
                     <td className="py-2.5 px-3.5 font-black text-slate-900 whitespace-nowrap">
                       R$ / KG S/depre
                     </td>
-                    <td className="py-2.5 px-3 text-right font-black text-sm text-slate-950 bg-sky-100/40 tabular-nums whitespace-nowrap">
-                      {formatRate(metrics.costPerKgExclDep.v2027)}
-                    </td>
                     <td className="py-2.5 px-3 text-right font-bold text-sm text-slate-800 tabular-nums whitespace-nowrap">
                       {formatRate(metrics.costPerKgExclDep.v2026)}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-black text-sm text-slate-950 bg-sky-100/40 tabular-nums whitespace-nowrap">
+                      {formatRate(metrics.costPerKgExclDep.v2027)}
                     </td>
                     <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                       {formatSignedRate(
@@ -550,23 +550,6 @@ export function ExecutiveManualCard({
                   CUSTO FUNCIONÁRIO
                   <span className="block text-[10px] font-bold text-violet-700">R$ / func.</span>
                 </td>
-                <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
-                  {editing ? (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftEmp2027}
-                      onChange={(e) => setDraftEmp2027(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-violet-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
-                      aria-label="Custo Funcionário 2027"
-                    />
-                  ) : metrics.employeeCost.v2027 > 0 ? (
-                    formatCurrency(metrics.employeeCost.v2027, 2)
-                  ) : (
-                    <span className="text-slate-400 font-semibold">-</span>
-                  )}
-                </td>
                 <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                   {editing ? (
                     <input
@@ -582,6 +565,23 @@ export function ExecutiveManualCard({
                     formatCurrency(metrics.employeeCost.v2026, 2)
                   ) : (
                     <span className="text-slate-400">-</span>
+                  )}
+                </td>
+                <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                  {editing ? (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftEmp2027}
+                      onChange={(e) => setDraftEmp2027(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-violet-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      aria-label="Custo Funcionário 2027"
+                    />
+                  ) : metrics.employeeCost.v2027 > 0 ? (
+                    formatCurrency(metrics.employeeCost.v2027, 2)
+                  ) : (
+                    <span className="text-slate-400 font-semibold">-</span>
                   )}
                 </td>
                 <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
@@ -604,23 +604,6 @@ export function ExecutiveManualCard({
                 <td className="py-2.5 px-3.5 font-extrabold text-slate-800 whitespace-nowrap">
                   DEPRECIAÇÃO
                 </td>
-                <td className="py-2 px-3 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
-                  {editing ? (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftDep2027}
-                      onChange={(e) => setDraftDep2027(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      aria-label="Depreciação 2027"
-                    />
-                ) : metrics.depreciation.v2027 > 0 ? (
-                  formatCurrency(metrics.depreciation.v2027, currencyDecimals)
-                ) : (
-                  <span className="text-slate-400 font-semibold">-</span>
-                )}
-                </td>
                 <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                   {editing ? (
                     <input
@@ -636,6 +619,23 @@ export function ExecutiveManualCard({
                     formatCurrency(metrics.depreciation.v2026, currencyDecimals)
                   ) : (
                     <span className="text-slate-400">-</span>
+                  )}
+                </td>
+                <td className="py-2 px-3 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
+                  {editing ? (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftDep2027}
+                      onChange={(e) => setDraftDep2027(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      aria-label="Depreciação 2027"
+                    />
+                  ) : metrics.depreciation.v2027 > 0 ? (
+                    formatCurrency(metrics.depreciation.v2027, currencyDecimals)
+                  ) : (
+                    <span className="text-slate-400 font-semibold">-</span>
                   )}
                 </td>
                 <td className="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
