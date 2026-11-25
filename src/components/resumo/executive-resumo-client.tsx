@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Cog,
+  DollarSign,
   Factory,
   Layers,
   Package,
@@ -24,9 +25,17 @@ import {
   aggregateExecutiveCards,
   computeExecutiveCardMetrics,
 } from "@/lib/budget/executive-cards";
-import { formatCurrency } from "@/lib/formatters";
+import {
+  formatCompactCurrency,
+  formatCurrency,
+  formatDeltaPct,
+  formatTons,
+  formatUnitCurrency,
+  formatWeightKg,
+} from "@/lib/formatters";
 import { AppHeader } from "@/components/navigation/app-header";
 import { AppFooter } from "@/components/ui/footer";
+import { MetricCard } from "@/components/ui/metric-card";
 import { ExecutiveManualCard } from "@/components/resumo/executive-manual-card";
 import { ExecutiveBatchEditorModal } from "@/components/resumo/executive-batch-editor-modal";
 import { cn } from "@/lib/utils";
@@ -70,7 +79,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
   const [selectedGroup, setSelectedGroup] = useState<ExecutiveGroupKey>("implamerica");
   const [costBasis, setCostBasis] = useState<CostBasis>("total");
   const [showTons, setShowTons] = useState<boolean>(false);
-  const [showGlobalConsolidated, setShowGlobalConsolidated] = useState<boolean>(false);
+  const [showGlobalConsolidated, setShowGlobalConsolidated] = useState<boolean>(true);
   const [batchOpen, setBatchOpen] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
@@ -126,6 +135,19 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       }),
     [cards]
   );
+
+  const globalMetrics = useMemo(
+    () => computeExecutiveCardMetrics(globalConsolidated, costBasis),
+    [globalConsolidated, costBasis]
+  );
+
+  const globalNoDepMetrics = useMemo(
+    () => computeExecutiveCardMetrics(globalConsolidated, "excl_depreciation"),
+    [globalConsolidated]
+  );
+
+  const costBasisLabel =
+    costBasis === "excl_depreciation" ? "Gasto S/ Depreciação" : "Gasto Total";
 
   const persistCards = async (payloads: ExecutiveManualCardUpsertInput[]) => {
     const res = await fetch("/api/executive-cards", {
@@ -247,9 +269,59 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
           </div>
         </section>
 
-        {/* Consolidado Geral (opcional, expansível no topo) */}
+        {/* KPIs Executivos + Consolidado Geral */}
         {showGlobalConsolidated && (
-          <section className="space-y-2">
+          <section className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+              <MetricCard
+                title="Custo Médio (R$/kg)"
+                value={formatUnitCurrency(globalMetrics.costPerKg.v2027, "kg")}
+                icon={Scale}
+                accentColor="cyan"
+                trend={{
+                  value: `${formatDeltaPct(globalMetrics.costPerKg.pct)} vs Ano 2026`,
+                  sentiment: globalMetrics.costPerKg.sentiment,
+                }}
+                subtitle={`${costBasisLabel} • Base: ${formatUnitCurrency(globalMetrics.costPerKg.v2026, "kg")}`}
+              />
+
+              <MetricCard
+                title="Gasto Consolidado"
+                value={formatCompactCurrency(globalMetrics.budget.v2027)}
+                icon={DollarSign}
+                accentColor="violet"
+                trend={{
+                  value: `${formatDeltaPct(globalMetrics.budget.pct)} vs Ano 2026`,
+                  sentiment: globalMetrics.budget.sentiment,
+                }}
+                subtitle={`${formatCurrency(globalMetrics.budget.v2027)} (${costBasisLabel})`}
+              />
+
+              <MetricCard
+                title="Volume do Escopo"
+                value={formatWeightKg(globalMetrics.volumeKg.v2027)}
+                icon={Layers}
+                accentColor="emerald"
+                trend={{
+                  value: `${formatDeltaPct(globalMetrics.volumeKg.pct)} vs Ano 2026`,
+                  sentiment: globalMetrics.volumeKg.sentiment,
+                }}
+                subtitle={`${formatTons(globalMetrics.volumeKg.v2027)} • Base: ${formatTons(globalMetrics.volumeKg.v2026)}`}
+              />
+
+              <MetricCard
+                title="Custo S/ Depreciação"
+                value={formatUnitCurrency(globalNoDepMetrics.costPerKg.v2027, "kg")}
+                icon={Package}
+                accentColor="amber"
+                trend={{
+                  value: `${formatDeltaPct(globalNoDepMetrics.costPerKg.pct)} vs Ano 2026`,
+                  sentiment: globalNoDepMetrics.costPerKg.sentiment,
+                }}
+                subtitle={`Base Ano 2026: ${formatUnitCurrency(globalNoDepMetrics.costPerKg.v2026, "kg")}`}
+              />
+            </div>
+
             <ExecutiveManualCard
               card={globalConsolidated}
               costBasis={costBasis}
