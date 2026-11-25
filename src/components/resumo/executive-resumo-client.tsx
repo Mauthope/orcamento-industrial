@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Building2,
   CheckCircle2,
@@ -8,6 +8,8 @@ import {
   DollarSign,
   Factory,
   Layers,
+  Maximize2,
+  Minimize2,
   Package,
   Scale,
   Sprout,
@@ -82,6 +84,43 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
   const [showGlobalConsolidated, setShowGlobalConsolidated] = useState<boolean>(true);
   const [batchOpen, setBatchOpen] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.fullscreenElement) {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    if (isFullscreen || document.fullscreenElement) {
+      setIsFullscreen(false);
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {});
+      }
+      return;
+    }
+
+    setIsFullscreen(true);
+    const el = containerRef.current;
+    if (el?.requestFullscreen) {
+      await el.requestFullscreen().catch(() => {
+        // Fallback: mesmo sem Fullscreen nativo, mantém modo apresentação sem header/footer
+      });
+    }
+  };
 
   const cardsByGroup = useMemo(() => {
     const map: Record<ExecutiveGroupKey, ExecutiveManualCardRecord[]> = {
@@ -173,10 +212,21 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <AppHeader user={user} />
+    <div
+      ref={containerRef}
+      className={cn(
+        "min-h-screen flex flex-col",
+        isFullscreen && "bg-slate-50 overflow-y-auto"
+      )}
+    >
+      {!isFullscreen && <AppHeader user={user} />}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main
+        className={cn(
+          "flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 space-y-6 transition-all",
+          isFullscreen ? "max-w-[1600px] py-4" : "max-w-7xl py-6"
+        )}
+      >
         {/* Barra Superior de Ações */}
         <section className="chrome-card px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="min-w-0">
@@ -265,6 +315,32 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
             >
               <Table2 className="w-4 h-4" />
               <span>Planilha Rápida</span>
+            </button>
+
+            {/* Tela Cheia (Modo Apresentação) */}
+            <button
+              type="button"
+              onClick={() => {
+                void toggleFullscreen();
+              }}
+              className={cn(
+                "glossy-pill px-3.5 py-2 text-xs gap-1.5 cursor-pointer",
+                isFullscreen ? "glossy-pill-navy" : "glossy-pill-white"
+              )}
+              title={isFullscreen ? "Sair da tela cheia (Esc)" : "Expandir em tela cheia para apresentação"}
+              aria-pressed={isFullscreen}
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize2 className="w-4 h-4" />
+                  <span>Sair da Tela Cheia</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-4 h-4 text-slate-700" />
+                  <span>Tela Cheia</span>
+                </>
+              )}
             </button>
           </div>
         </section>
@@ -481,7 +557,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
         </section>
       </main>
 
-      <AppFooter />
+      {!isFullscreen && <AppFooter />}
 
       {batchOpen && (
         <ExecutiveBatchEditorModal
