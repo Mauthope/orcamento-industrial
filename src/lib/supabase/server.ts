@@ -10,6 +10,12 @@ import {
   SessionUser,
   UserRole,
 } from "@/types/budget";
+import {
+  ExecutiveGroupKey,
+  ExecutiveManualCardRecord,
+  ExecutiveManualCardUpsertInput,
+  ExecutiveMetricMode,
+} from "@/types/executive-cards";
 
 let cachedClient: SupabaseClient | null = null;
 
@@ -335,4 +341,66 @@ export async function dbUpsertLineAllocations(rows: LineAllocationRecord[]): Pro
 
   if (error) throw new Error(`Erro ao salvar rateios de linha: ${error.message}`);
   return (Array.isArray(data) ? data : []).map((row) => normalizeAllocation(row as Record<string, unknown>));
+}
+
+function normalizeExecutiveCard(raw: Record<string, unknown>): ExecutiveManualCardRecord {
+  const rawMode = String(raw.metric_mode ?? "tonelada");
+  const metricMode: ExecutiveMetricMode =
+    rawMode === "funcionario" ? "funcionario" : rawMode === "none" ? "none" : "tonelada";
+
+  return {
+    id: String(raw.id),
+    group_key: String(raw.group_key) as ExecutiveGroupKey,
+    slug: String(raw.slug),
+    name: String(raw.name),
+    metric_mode: metricMode,
+    budget_2027: Number(raw.budget_2027 ?? 0),
+    budget_2026: Number(raw.budget_2026 ?? 0),
+    depreciation_2027: Number(raw.depreciation_2027 ?? 0),
+    depreciation_2026: Number(raw.depreciation_2026 ?? 0),
+    volume_kg_2027: Number(raw.volume_kg_2027 ?? 0),
+    volume_kg_2026: Number(raw.volume_kg_2026 ?? 0),
+    employee_cost_2027: Number(raw.employee_cost_2027 ?? 0),
+    employee_cost_2026: Number(raw.employee_cost_2026 ?? 0),
+    badge_2027: String(raw.badge_2027 ?? "2027: Orçado"),
+    badge_2026: String(raw.badge_2026 ?? "2026: Real. + Proj."),
+    notes: raw.notes ? String(raw.notes) : null,
+    sort_order: Number(raw.sort_order ?? 100),
+    is_active: Boolean(raw.is_active ?? true),
+    updated_by: raw.updated_by ? String(raw.updated_by) : null,
+    created_at: raw.created_at ? String(raw.created_at) : undefined,
+    updated_at: raw.updated_at ? String(raw.updated_at) : undefined,
+  };
+}
+
+export async function dbListExecutiveManualCards(
+  includeInactive = false
+): Promise<ExecutiveManualCardRecord[]> {
+  const { client, secret } = getSupabaseServerClient();
+  const { data, error } = await client.rpc("rpc_list_executive_manual_cards", {
+    p_secret: secret,
+    p_include_inactive: includeInactive,
+  });
+
+  if (error) throw new Error(`Erro ao listar quadros manuais: ${error.message}`);
+  return (Array.isArray(data) ? data : []).map((row) =>
+    normalizeExecutiveCard(row as Record<string, unknown>)
+  );
+}
+
+export async function dbUpsertExecutiveManualCards(
+  actorUserId: string,
+  cards: ExecutiveManualCardUpsertInput[]
+): Promise<ExecutiveManualCardRecord[]> {
+  const { client, secret } = getSupabaseServerClient();
+  const { data, error } = await client.rpc("rpc_upsert_executive_manual_cards", {
+    p_secret: secret,
+    p_actor_user_id: actorUserId,
+    p_cards: cards,
+  });
+
+  if (error) throw new Error(`Erro ao salvar quadros manuais: ${error.message}`);
+  return (Array.isArray(data) ? data : []).map((row) =>
+    normalizeExecutiveCard(row as Record<string, unknown>)
+  );
 }

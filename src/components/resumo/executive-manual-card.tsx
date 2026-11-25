@@ -1,0 +1,647 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  Building2,
+  Check,
+  Layers,
+  Loader2,
+  Pencil,
+  Users,
+  X,
+} from "lucide-react";
+import { CostBasis } from "@/types/budget";
+import {
+  ExecutiveManualCardRecord,
+  ExecutiveManualCardUpsertInput,
+  ExecutiveMetricMode,
+} from "@/types/executive-cards";
+import {
+  computeExecutiveCardMetrics,
+  parsePtBrClipboardNumber,
+} from "@/lib/budget/executive-cards";
+import { formatCurrency, formatTons, formatWeightKg } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
+
+interface ExecutiveManualCardProps {
+  card: ExecutiveManualCardRecord;
+  costBasis: CostBasis;
+  showTons: boolean;
+  isHero?: boolean;
+  editable?: boolean;
+  onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
+}
+
+function formatPct(pct: number | null, decimals = 1): string {
+  if (pct === null || !Number.isFinite(pct)) return "-";
+  const val = pct * 100;
+  const sign = val > 0 ? "+" : "";
+  return `${sign}${val.toFixed(decimals).replace(".", ",")}%`;
+}
+
+function formatSignedCurrency(diff: number): string {
+  if (!Number.isFinite(diff) || Math.abs(diff) < 0.005) return "R$ 0,00";
+  const sign = diff > 0 ? "+" : "-";
+  return `${sign}${formatCurrency(Math.abs(diff), 2)}`;
+}
+
+function formatSignedKg(diff: number, showTons: boolean): string {
+  if (!Number.isFinite(diff) || Math.abs(diff) < 0.5) return "0";
+  const sign = diff > 0 ? "+" : "-";
+  return showTons
+    ? `${sign}${formatTons(Math.abs(diff))}`
+    : `${sign}${formatWeightKg(Math.abs(diff))}`;
+}
+
+function formatRate(val: number | null): string {
+  if (val === null || !Number.isFinite(val)) return "-";
+  const digits = Math.abs(val) > 0 && Math.abs(val) < 1 ? 4 : 2;
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(val);
+}
+
+function formatSignedRate(diff: number | null, curr: number | null, eq: number | null): string {
+  if (diff === null || curr === null || eq === null || !Number.isFinite(diff)) return "-";
+  if (Math.abs(diff) < 0.0001) return "0,00";
+  const digits = Math.abs(curr) < 1 || Math.abs(eq) < 1 ? 4 : 2;
+  const formatted = new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(Math.abs(diff));
+  return `${diff > 0 ? "+" : "-"}${formatted}`;
+}
+
+function formatEditableInput(val: number): string {
+  if (!Number.isFinite(val) || val === 0) return "";
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(val);
+}
+
+function SentimentPill({
+  pct,
+  sentiment,
+  decimals = 1,
+}: {
+  pct: number | null;
+  sentiment: "positive" | "negative" | "neutral";
+  decimals?: number;
+}) {
+  const tone =
+    sentiment === "positive"
+      ? "bg-emerald-50 text-emerald-950 border-emerald-300"
+      : sentiment === "negative"
+        ? "bg-rose-50 text-rose-950 border-rose-300"
+        : "bg-slate-100 text-slate-700 border-slate-300";
+
+  return (
+    <span
+      className={cn(
+        "inline-block px-2 py-0.5 rounded-full text-[11px] font-black border whitespace-nowrap",
+        tone
+      )}
+    >
+      {formatPct(pct, decimals)}
+    </span>
+  );
+}
+
+export function ExecutiveManualCard({
+  card,
+  costBasis,
+  showTons,
+  isHero = false,
+  editable = true,
+  onSaveCard,
+}: ExecutiveManualCardProps) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [draftName, setDraftName] = useState(card.name);
+  const [draftMode, setDraftMode] = useState<ExecutiveMetricMode>(card.metric_mode);
+  const [draftBudget2027, setDraftBudget2027] = useState(formatEditableInput(card.budget_2027));
+  const [draftBudget2026, setDraftBudget2026] = useState(formatEditableInput(card.budget_2026));
+  const [draftDep2027, setDraftDep2027] = useState(formatEditableInput(card.depreciation_2027));
+  const [draftDep2026, setDraftDep2026] = useState(formatEditableInput(card.depreciation_2026));
+  const [draftVol2027, setDraftVol2027] = useState(formatEditableInput(card.volume_kg_2027));
+  const [draftVol2026, setDraftVol2026] = useState(formatEditableInput(card.volume_kg_2026));
+  const [draftEmp2027, setDraftEmp2027] = useState(formatEditableInput(card.employee_cost_2027));
+  const [draftEmp2026, setDraftEmp2026] = useState(formatEditableInput(card.employee_cost_2026));
+  const [draftNotes, setDraftNotes] = useState(card.notes ?? "");
+
+  const startEditing = () => {
+    setDraftName(card.name);
+    setDraftMode(card.metric_mode);
+    setDraftBudget2027(formatEditableInput(card.budget_2027));
+    setDraftBudget2026(formatEditableInput(card.budget_2026));
+    setDraftDep2027(formatEditableInput(card.depreciation_2027));
+    setDraftDep2026(formatEditableInput(card.depreciation_2026));
+    setDraftVol2027(formatEditableInput(card.volume_kg_2027));
+    setDraftVol2026(formatEditableInput(card.volume_kg_2026));
+    setDraftEmp2027(formatEditableInput(card.employee_cost_2027));
+    setDraftEmp2026(formatEditableInput(card.employee_cost_2026));
+    setDraftNotes(card.notes ?? "");
+    setErrorMsg(null);
+    setEditing(true);
+  };
+
+  const liveSource = useMemo(() => {
+    if (!editing) return card;
+    return {
+      ...card,
+      name: draftName.trim() || card.name,
+      metric_mode: draftMode,
+      budget_2027: parsePtBrClipboardNumber(draftBudget2027),
+      budget_2026: parsePtBrClipboardNumber(draftBudget2026),
+      depreciation_2027: parsePtBrClipboardNumber(draftDep2027),
+      depreciation_2026: parsePtBrClipboardNumber(draftDep2026),
+      volume_kg_2027: parsePtBrClipboardNumber(draftVol2027),
+      volume_kg_2026: parsePtBrClipboardNumber(draftVol2026),
+      employee_cost_2027: parsePtBrClipboardNumber(draftEmp2027),
+      employee_cost_2026: parsePtBrClipboardNumber(draftEmp2026),
+      notes: draftNotes.trim() || null,
+    };
+  }, [
+    editing,
+    card,
+    draftName,
+    draftMode,
+    draftBudget2027,
+    draftBudget2026,
+    draftDep2027,
+    draftDep2026,
+    draftVol2027,
+    draftVol2026,
+    draftEmp2027,
+    draftEmp2026,
+    draftNotes,
+  ]);
+
+  const metrics = useMemo(
+    () => computeExecutiveCardMetrics(liveSource, editing ? "total" : costBasis),
+    [liveSource, editing, costBasis]
+  );
+
+  const handleSave = async () => {
+    if (!onSaveCard) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      await onSaveCard({
+        id: card.id,
+        group_key: card.group_key,
+        slug: card.slug,
+        name: draftName.trim() || card.name,
+        metric_mode: draftMode,
+        budget_2027: parsePtBrClipboardNumber(draftBudget2027),
+        budget_2026: parsePtBrClipboardNumber(draftBudget2026),
+        depreciation_2027: parsePtBrClipboardNumber(draftDep2027),
+        depreciation_2026: parsePtBrClipboardNumber(draftDep2026),
+        volume_kg_2027: parsePtBrClipboardNumber(draftVol2027),
+        volume_kg_2026: parsePtBrClipboardNumber(draftVol2026),
+        employee_cost_2027: parsePtBrClipboardNumber(draftEmp2027),
+        employee_cost_2026: parsePtBrClipboardNumber(draftEmp2026),
+        badge_2027: card.badge_2027,
+        badge_2026: card.badge_2026,
+        notes: draftNotes.trim() || null,
+        sort_order: card.sort_order,
+        is_active: true,
+      });
+      setEditing(false);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Erro ao salvar quadro.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setEditing(false);
+    } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      void handleSave();
+    }
+  };
+
+  const budgetRowLabel =
+    !editing && costBasis === "excl_depreciation" ? "ORÇAMENTO (S/ DEP.)" : "ORÇAMENTO";
+  const volumeRowLabel = showTons ? "TONELADA (t)" : "TONELADA (kg)";
+  const activeMode = editing ? draftMode : card.metric_mode;
+
+  return (
+    <div
+      className={cn(
+        "chrome-card overflow-hidden min-w-0 flex flex-col transition-all",
+        isHero && "ring-2 ring-sky-500/45 border-sky-300",
+        editing && "ring-2 ring-amber-400 border-amber-300 shadow-lg"
+      )}
+      onKeyDown={editing ? handleKeyDown : undefined}
+    >
+      {/* Cabeçalho do Card */}
+      <div
+        className={cn(
+          "px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2",
+          isHero
+            ? "bg-gradient-to-r from-slate-900 via-slate-800 to-sky-950 border-slate-800 text-white"
+            : editing
+              ? "bg-gradient-to-r from-amber-50 via-white to-sky-50 border-amber-200"
+              : "bg-gradient-to-r from-slate-100 via-slate-50 to-white border-slate-200"
+        )}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          {isHero ? (
+            <Layers className="w-4 h-4 text-sky-300 shrink-0" />
+          ) : activeMode === "funcionario" ? (
+            <Users className="w-4 h-4 text-violet-700 shrink-0" />
+          ) : (
+            <Building2 className="w-4 h-4 text-sky-700 shrink-0" />
+          )}
+          {editing ? (
+            <input
+              type="text"
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              className="font-heading font-black text-sm text-slate-950 bg-white border border-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              aria-label="Nome da unidade"
+            />
+          ) : (
+            <h3
+              className={cn(
+                "font-heading font-black truncate",
+                isHero ? "text-base sm:text-lg text-white" : "text-sm sm:text-base text-slate-950"
+              )}
+            >
+              {card.name}
+            </h3>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!editing && (
+            <>
+              <span
+                className={cn(
+                  "px-2.5 py-0.5 rounded-full text-[10px] font-black border",
+                  isHero
+                    ? "bg-sky-500/20 text-sky-100 border-sky-400/40"
+                    : "bg-sky-50 text-sky-900 border-sky-300"
+                )}
+              >
+                {card.badge_2027}
+              </span>
+              <span
+                className={cn(
+                  "px-2.5 py-0.5 rounded-full text-[10px] font-black border",
+                  isHero
+                    ? "bg-white/10 text-slate-100 border-white/20"
+                    : "bg-violet-50 text-violet-900 border-violet-300"
+                )}
+              >
+                {card.badge_2026}
+              </span>
+            </>
+          )}
+
+          {editable && !isHero && onSaveCard && !editing && (
+            <button
+              type="button"
+              onClick={startEditing}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-white hover:bg-sky-50 text-slate-800 hover:text-sky-900 border border-slate-300 hover:border-sky-400 transition-colors cursor-pointer"
+              title="Editar números deste quadro"
+            >
+              <Pencil className="w-3 h-3" />
+              <span>Editar</span>
+            </button>
+          )}
+
+          {editing && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                <span>Salvar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                disabled={saving}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+                <span>Cancelar</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Tabela 5 colunas (ANO | 2027 | 2026 | DIFERENÇA | %) */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs border-collapse">
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-black uppercase tracking-wide text-slate-600">
+              <th className="text-left py-2.5 px-3.5 w-[24%]">ANO</th>
+              <th className="text-right py-2.5 px-3 bg-sky-50/70 text-slate-900 w-[22%]">2027</th>
+              <th className="text-right py-2.5 px-3 bg-violet-50/50 text-slate-800 w-[22%]">2026</th>
+              <th className="text-right py-2.5 px-3 w-[19%]">DIFERENÇA</th>
+              <th className="text-center py-2.5 px-3 w-[13%]">%</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200/80">
+            {/* Linha 1: ORÇAMENTO */}
+            <tr className="hover:bg-slate-50/60 transition-colors">
+              <td className="py-2.5 px-3.5 font-black text-slate-900 whitespace-nowrap">
+                {budgetRowLabel}
+              </td>
+              <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                {editing ? (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftBudget2027}
+                    onChange={(e) => setDraftBudget2027(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    aria-label="Orçamento 2027"
+                  />
+                ) : metrics.budget.v2027 > 0 ? (
+                  formatCurrency(metrics.budget.v2027, 2)
+                ) : (
+                  <span className="text-slate-400 font-semibold">-</span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                {editing ? (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftBudget2026}
+                    onChange={(e) => setDraftBudget2026(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    aria-label="Orçamento 2026"
+                  />
+                ) : metrics.budget.v2026 > 0 ? (
+                  formatCurrency(metrics.budget.v2026, 2)
+                ) : (
+                  <span className="text-slate-400">-</span>
+                )}
+              </td>
+              <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                {metrics.budget.v2027 > 0 || metrics.budget.v2026 > 0
+                  ? formatSignedCurrency(metrics.budget.diff)
+                  : "-"}
+              </td>
+              <td className="py-2.5 px-3 text-center">
+                <SentimentPill pct={metrics.budget.pct} sentiment={metrics.budget.sentiment} />
+              </td>
+            </tr>
+
+            {/* Linha 2: DEPRECIAÇÃO (nova linha explícita) */}
+            <tr className="bg-amber-50/25 hover:bg-amber-50/45 transition-colors">
+              <td className="py-2.5 px-3.5 font-extrabold text-slate-800 whitespace-nowrap">
+                DEPRECIAÇÃO
+              </td>
+              <td className="py-2 px-3 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
+                {editing ? (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftDep2027}
+                    onChange={(e) => setDraftDep2027(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    aria-label="Depreciação 2027"
+                  />
+                ) : metrics.depreciation.v2027 > 0 ? (
+                  formatCurrency(metrics.depreciation.v2027, 2)
+                ) : (
+                  <span className="text-slate-400 font-semibold">-</span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                {editing ? (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftDep2026}
+                    onChange={(e) => setDraftDep2026(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    aria-label="Depreciação 2026"
+                  />
+                ) : metrics.depreciation.v2026 > 0 ? (
+                  formatCurrency(metrics.depreciation.v2026, 2)
+                ) : (
+                  <span className="text-slate-400">-</span>
+                )}
+              </td>
+              <td className="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
+                {metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0
+                  ? formatSignedCurrency(metrics.depreciation.diff)
+                  : "-"}
+              </td>
+              <td className="py-2.5 px-3 text-center">
+                <SentimentPill
+                  pct={metrics.depreciation.pct}
+                  sentiment={metrics.depreciation.sentiment}
+                />
+              </td>
+            </tr>
+
+            {/* Linha 3A: TONELADA (kg / t) + Linha 4: R$ / KG */}
+            {activeMode === "tonelada" && (
+              <>
+                <tr className="hover:bg-slate-50/60 transition-colors">
+                  <td className="py-2.5 px-3.5 font-black text-slate-900 whitespace-nowrap">
+                    {volumeRowLabel}
+                  </td>
+                  <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                    {editing ? (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={draftVol2027}
+                        onChange={(e) => setDraftVol2027(e.target.value)}
+                        placeholder="0"
+                        className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        aria-label="Tonelada em kg 2027"
+                      />
+                    ) : metrics.volumeKg.v2027 > 0 ? (
+                      showTons
+                        ? formatTons(metrics.volumeKg.v2027)
+                        : formatWeightKg(metrics.volumeKg.v2027)
+                    ) : (
+                      <span className="text-slate-400 font-semibold">-</span>
+                    )}
+                  </td>
+                  <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                    {editing ? (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={draftVol2026}
+                        onChange={(e) => setDraftVol2026(e.target.value)}
+                        placeholder="0"
+                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        aria-label="Tonelada em kg 2026"
+                      />
+                    ) : metrics.volumeKg.v2026 > 0 ? (
+                      showTons
+                        ? formatTons(metrics.volumeKg.v2026)
+                        : formatWeightKg(metrics.volumeKg.v2026)
+                    ) : (
+                      <span className="text-slate-400">-</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                    {metrics.volumeKg.v2027 > 0 || metrics.volumeKg.v2026 > 0
+                      ? formatSignedKg(metrics.volumeKg.diff, showTons)
+                      : "-"}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <SentimentPill
+                      pct={metrics.volumeKg.pct}
+                      sentiment={metrics.volumeKg.sentiment}
+                    />
+                  </td>
+                </tr>
+
+                <tr className="bg-slate-50/70 hover:bg-slate-100/60 transition-colors">
+                  <td className="py-2.5 px-3.5 font-black text-slate-950 whitespace-nowrap">
+                    R$ / KG
+                    {!editing && costBasis === "excl_depreciation" && (
+                      <span className="block text-[10px] font-bold text-amber-700">
+                        Base S/ Depreciação
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-black text-sm text-slate-950 bg-sky-100/50 tabular-nums whitespace-nowrap">
+                    {formatRate(metrics.costPerKg.v2027)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-sm text-slate-800 tabular-nums whitespace-nowrap">
+                    {formatRate(metrics.costPerKg.v2026)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                    {formatSignedRate(
+                      metrics.costPerKg.diff,
+                      metrics.costPerKg.v2027,
+                      metrics.costPerKg.v2026
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <SentimentPill
+                      pct={metrics.costPerKg.pct}
+                      sentiment={metrics.costPerKg.sentiment}
+                      decimals={2}
+                    />
+                  </td>
+                </tr>
+              </>
+            )}
+
+            {/* Linha 3B: CUSTO FUNCIONÁRIO (Áreas de apoio) */}
+            {activeMode === "funcionario" && (
+              <tr className="bg-violet-50/35 hover:bg-violet-50/60 transition-colors">
+                <td className="py-2.5 px-3.5 font-black text-slate-950 whitespace-nowrap">
+                  CUSTO FUNCIONÁRIO
+                  <span className="block text-[10px] font-bold text-violet-700">R$ / func.</span>
+                </td>
+                <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                  {editing ? (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftEmp2027}
+                      onChange={(e) => setDraftEmp2027(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-violet-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      aria-label="Custo Funcionário 2027"
+                    />
+                  ) : metrics.employeeCost.v2027 > 0 ? (
+                    formatCurrency(metrics.employeeCost.v2027, 2)
+                  ) : (
+                    <span className="text-slate-400 font-semibold">-</span>
+                  )}
+                </td>
+                <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                  {editing ? (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftEmp2026}
+                      onChange={(e) => setDraftEmp2026(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      aria-label="Custo Funcionário 2026"
+                    />
+                  ) : metrics.employeeCost.v2026 > 0 ? (
+                    formatCurrency(metrics.employeeCost.v2026, 2)
+                  ) : (
+                    <span className="text-slate-400">-</span>
+                  )}
+                </td>
+                <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                  {metrics.employeeCost.v2027 > 0 || metrics.employeeCost.v2026 > 0
+                    ? formatSignedCurrency(metrics.employeeCost.diff)
+                    : "-"}
+                </td>
+                <td className="py-2.5 px-3 text-center">
+                  <SentimentPill
+                    pct={metrics.employeeCost.pct}
+                    sentiment={metrics.employeeCost.sentiment}
+                  />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Barra extra no modo edição (tipo de métrica + nota opcional) */}
+      {editing && (
+        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2">
+            <span className="font-black text-slate-600 uppercase">Indicador:</span>
+            <select
+              value={draftMode}
+              onChange={(e) => setDraftMode(e.target.value as ExecutiveMetricMode)}
+              className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            >
+              <option value="tonelada">Tonelada (kg) + R$/kg</option>
+              <option value="funcionario">Custo Funcionário</option>
+              <option value="none">Só Orçamento + Depreciação</option>
+            </select>
+          </div>
+          <input
+            type="text"
+            value={draftNotes}
+            onChange={(e) => setDraftNotes(e.target.value)}
+            placeholder="Nota breve (opcional)..."
+            className="flex-1 min-w-[160px] bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          />
+          {errorMsg && (
+            <p className="w-full text-xs font-bold text-rose-700">{errorMsg}</p>
+          )}
+        </div>
+      )}
+
+      {/* Nota salva (se houver) */}
+      {!editing && card.notes && (
+        <div className="px-4 py-2 bg-slate-50/70 border-t border-slate-200/70 text-[11px] font-semibold text-slate-600">
+          {card.notes}
+        </div>
+      )}
+    </div>
+  );
+}

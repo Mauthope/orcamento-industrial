@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import {
+  aggregateExecutiveCards,
+  computeExecutiveCardMetrics,
+  parseExcelTabBlock,
+  parsePtBrClipboardNumber,
+} from "../src/lib/budget/executive-cards";
+import { ExecutiveManualCardRecord } from "../src/types/executive-cards";
+
+function makeCard(
+  overrides: Partial<ExecutiveManualCardRecord> & { id: string; name: string }
+): ExecutiveManualCardRecord {
+  return {
+    group_key: "big_bag",
+    slug: overrides.id,
+    metric_mode: "tonelada",
+    budget_2027: 0,
+    budget_2026: 0,
+    depreciation_2027: 0,
+    depreciation_2026: 0,
+    volume_kg_2027: 0,
+    volume_kg_2026: 0,
+    employee_cost_2027: 0,
+    employee_cost_2026: 0,
+    badge_2027: "2027: Orçado",
+    badge_2026: "2026: Real. + Proj.",
+    notes: null,
+    sort_order: 10,
+    is_active: true,
+    ...overrides,
+  };
+}
+
+describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", () => {
+  it("calcula corretamente Implamerica com e sem depreciação", () => {
+    const impl = makeCard({
+      id: "implamerica",
+      group_key: "implamerica",
+      name: "Implamerica",
+      budget_2027: 29_702_981.24,
+      budget_2026: 21_451_072.57,
+      depreciation_2027: 4_075_419.48,
+      depreciation_2026: 0,
+      volume_kg_2027: 12_498_744,
+      volume_kg_2026: 9_764_063,
+    });
+
+    const withDep = computeExecutiveCardMetrics(impl, "total");
+    expect(withDep.budget.v2027).toBeCloseTo(29_702_981.24, 2);
+    expect(withDep.depreciation.v2027).toBeCloseTo(4_075_419.48, 2);
+    expect(withDep.volumeKg.pct! * 100).toBeCloseTo(28.0, 1);
+    expect(withDep.costPerKg.v2027!).toBeCloseTo(2.3765, 3);
+    expect(withDep.costPerKg.v2026!).toBeCloseTo(2.1969, 3);
+
+    const noDep = computeExecutiveCardMetrics(impl, "excl_depreciation");
+    expect(noDep.budget.v2027).toBeCloseTo(25_627_561.76, 2);
+    expect(noDep.costPerKg.v2027!).toBeCloseTo(2.0504, 3);
+    expect(noDep.costPerKg.sentiment).toBe("positive");
+  });
+
+  it("consolida corretamente múltiplos cards de um grupo (Big Bag)", () => {
+    const c1 = makeCard({
+      id: "beltrao",
+      name: "Beltrão",
+      budget_2027: 10_000_000,
+      budget_2026: 8_000_000,
+      depreciation_2027: 1_000_000,
+      depreciation_2026: 900_000,
+      volume_kg_2027: 4_000_000,
+      volume_kg_2026: 3_500_000,
+    });
+    const c2 = makeCard({
+      id: "esplanada",
+      name: "Esplanada",
+      budget_2027: 5_000_000,
+      budget_2026: 4_000_000,
+      depreciation_2027: 500_000,
+      depreciation_2026: 400_000,
+      volume_kg_2027: 2_000_000,
+      volume_kg_2026: 1_500_000,
+    });
+
+    const consolidated = aggregateExecutiveCards([c1, c2], {
+      id: "cons-big-bag",
+      groupKey: "big_bag",
+      name: "Consolidado — Big Bag",
+      metricMode: "tonelada",
+    });
+
+    expect(consolidated.budget_2027).toBe(15_000_000);
+    expect(consolidated.budget_2026).toBe(12_000_000);
+    expect(consolidated.depreciation_2027).toBe(1_500_000);
+    expect(consolidated.volume_kg_2027).toBe(6_000_000);
+    expect(consolidated.volume_kg_2026).toBe(5_000_000);
+
+    const m = computeExecutiveCardMetrics(consolidated, "total");
+    expect(m.costPerKg.v2027).toBeCloseTo(2.5, 4);
+    expect(m.costPerKg.v2026).toBeCloseTo(2.4, 4);
+  });
+
+  it("interpreta corretamente valores PT-BR, EN-US e blocos TSV colados do Excel", () => {
+    expect(parsePtBrClipboardNumber("R$ 25.352.751,29")).toBe(25_352_751.29);
+    expect(parsePtBrClipboardNumber("12.498.744 kg")).toBe(12_498_744);
+    expect(parsePtBrClipboardNumber("25352751.29")).toBe(25_352_751.29);
+    expect(parsePtBrClipboardNumber("-")).toBe(0);
+
+    const block = parseExcelTabBlock(
+      "R$ 10.000.000,50\tR$ 8.500.000,00\t500.000,00\nR$ 5.200.000,00\tR$ 4.800.000,00\t250.000,00"
+    );
+    expect(block).toEqual([
+      [10_000_000.5, 8_500_000, 500_000],
+      [5_200_000, 4_800_000, 250_000],
+    ]);
+  });
+});

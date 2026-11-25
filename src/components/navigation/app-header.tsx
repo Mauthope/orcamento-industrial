@@ -8,6 +8,7 @@ import {
   BarChart3,
   FileSpreadsheet,
   KeyRound,
+  LayoutGrid,
   LogOut,
   Menu,
   Plus,
@@ -80,6 +81,17 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
 
           {/* Navegação Desktop (Cápsulas Glossy 3D) */}
           <nav className="hidden md:flex items-center gap-2 shrink-0" aria-label="Navegação Principal">
+            <Link
+              href="/resumo"
+              className={cn(
+                "glossy-pill px-4 py-2 text-xs gap-1.5 min-h-[44px]",
+                pathname.startsWith("/resumo") ? "glossy-pill-navy" : "glossy-pill-white"
+              )}
+            >
+              <LayoutGrid className="w-4 h-4 shrink-0" />
+              <span>Resumo Diretoria</span>
+            </Link>
+
             {isDirector && (
               <Link
                 href="/"
@@ -89,7 +101,7 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
                 )}
               >
                 <BarChart3 className="w-4 h-4 shrink-0" />
-                <span>Dashboard Diretoria</span>
+                <span>Dashboard Mensal</span>
               </Link>
             )}
 
@@ -174,6 +186,18 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
               </div>
             </div>
 
+            <Link
+              href="/resumo"
+              onClick={() => setMobileMenuOpen(false)}
+              className={cn(
+                "glossy-pill w-full py-2.5 px-4 text-xs gap-2 min-h-[44px]",
+                pathname.startsWith("/resumo") ? "glossy-pill-navy" : "glossy-pill-white"
+              )}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              <span>Resumo Diretoria</span>
+            </Link>
+
             {isDirector && (
               <Link
                 href="/"
@@ -184,7 +208,7 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
                 )}
               >
                 <BarChart3 className="w-4 h-4" />
-                <span>Dashboard Diretoria</span>
+                <span>Dashboard Mensal</span>
               </Link>
             )}
 
