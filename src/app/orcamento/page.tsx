@@ -1,4 +1,5 @@
 import React from "react";
+import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { dbListBudgets, dbListEntities, dbListLineAllocations } from "@/lib/supabase/server";
 import { getEquivalentBaseline, getSemesterMonths } from "@/lib/budget/calculations";
@@ -30,6 +31,9 @@ function defaultMonth(entityId: string, year: number, month: number): MonthlyBud
 
 export default async function OrcamentoPage() {
   const user = await requireSession();
+  if (user.role === "director") {
+    redirect("/resumo");
+  }
   const targetYear = 2026;
   const targetSemester: 1 | 2 = 2;
   const eq = getEquivalentBaseline(targetYear, targetSemester);

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage() {
   const session = await getCurrentSession();
   if (session) {
-    redirect(session.role === "director" ? "/" : "/orcamento");
+    redirect(session.role === "director" ? "/resumo" : "/orcamento");
   }
 
   return (

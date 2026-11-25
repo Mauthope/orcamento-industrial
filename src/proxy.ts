@@ -93,7 +93,7 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === "/login") {
     if (session) {
-      const target = session.role === "director" ? "/" : "/orcamento";
+      const target = session.role === "director" ? "/resumo" : "/orcamento";
       return NextResponse.redirect(new URL(target, request.url));
     }
     return NextResponse.next();
@@ -101,6 +101,14 @@ export async function proxy(request: NextRequest) {
 
   if (!session) {
     return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // Trava para o perfil Diretor: somente /resumo liberado no momento para evitar erros de preenchimento
+  if (
+    session.role === "director" &&
+    (pathname === "/" || pathname.startsWith("/orcamento") || pathname.startsWith("/usuarios"))
+  ) {
+    return NextResponse.redirect(new URL("/resumo", request.url));
   }
 
   // Bloqueio estrito do Dashboard principal e gestão de usuários para quem não é Diretor Industrial

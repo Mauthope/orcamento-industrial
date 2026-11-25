@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   KeyRound,
   LayoutGrid,
+  Lock,
   LogOut,
   Menu,
   Plus,
@@ -50,7 +51,7 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           {/* Logo e Identidade Visual Studio Lighting */}
           <Link
-            href={isDirector ? "/" : "/orcamento"}
+            href={isDirector ? "/resumo" : "/orcamento"}
             className="flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0"
           >
             <div className="w-10 h-10 rounded-2xl glossy-pill-blue flex items-center justify-center text-white shadow-md shadow-sky-500/25 shrink-0">
@@ -92,29 +93,44 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
               <span>Resumo Diretoria</span>
             </Link>
 
-            {isDirector && (
+            {isDirector ? (
+              <>
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="Tela bloqueada temporariamente para evitar erros de preenchimento"
+                  className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100/90 text-slate-400 px-3.5 py-2 text-xs font-extrabold gap-1.5 min-h-[44px] opacity-65 cursor-not-allowed select-none"
+                >
+                  <BarChart3 className="w-4 h-4 shrink-0" />
+                  <span>Dashboard Mensal</span>
+                  <Lock className="w-3 h-3 shrink-0 text-slate-400" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="Tela bloqueada temporariamente para evitar erros de preenchimento"
+                  className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100/90 text-slate-400 px-3.5 py-2 text-xs font-extrabold gap-1.5 min-h-[44px] opacity-65 cursor-not-allowed select-none"
+                >
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  <span>Orçamento</span>
+                  <Lock className="w-3 h-3 shrink-0 text-slate-400" />
+                </button>
+              </>
+            ) : (
               <Link
-                href="/"
+                href="/orcamento"
                 className={cn(
                   "glossy-pill px-4 py-2 text-xs gap-1.5 min-h-[44px]",
-                  pathname === "/" ? "glossy-pill-navy" : "glossy-pill-white"
+                  pathname.startsWith("/orcamento") ? "glossy-pill-blue" : "glossy-pill-white"
                 )}
               >
-                <BarChart3 className="w-4 h-4 shrink-0" />
-                <span>Dashboard Mensal</span>
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>Orçamento</span>
               </Link>
             )}
-
-            <Link
-              href="/orcamento"
-              className={cn(
-                "glossy-pill px-4 py-2 text-xs gap-1.5 min-h-[44px]",
-                pathname.startsWith("/orcamento") ? "glossy-pill-blue" : "glossy-pill-white"
-              )}
-            >
-              <FileSpreadsheet className="w-4 h-4 shrink-0" />
-              <span>Orçamento</span>
-            </Link>
 
             {onOpenNewEntity && (
               <button
@@ -198,31 +214,49 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
               <span>Resumo Diretoria</span>
             </Link>
 
-            {isDirector && (
+            {isDirector ? (
+              <>
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="Tela bloqueada temporariamente para evitar erros de preenchimento"
+                  className="inline-flex items-center justify-between w-full py-2.5 px-4 rounded-full border border-slate-200 bg-slate-100/90 text-slate-400 text-xs font-extrabold min-h-[44px] opacity-65 cursor-not-allowed select-none"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4" />
+                    <span>Dashboard Mensal</span>
+                  </span>
+                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="Tela bloqueada temporariamente para evitar erros de preenchimento"
+                  className="inline-flex items-center justify-between w-full py-2.5 px-4 rounded-full border border-slate-200 bg-slate-100/90 text-slate-400 text-xs font-extrabold min-h-[44px] opacity-65 cursor-not-allowed select-none"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FileSpreadsheet className="w-4 h-4" />
+                    <span>Alimentar Orçamento</span>
+                  </span>
+                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+              </>
+            ) : (
               <Link
-                href="/"
+                href="/orcamento"
                 onClick={() => setMobileMenuOpen(false)}
                 className={cn(
                   "glossy-pill w-full py-2.5 px-4 text-xs gap-2 min-h-[44px]",
-                  pathname === "/" ? "glossy-pill-navy" : "glossy-pill-white"
+                  pathname.startsWith("/orcamento") ? "glossy-pill-blue" : "glossy-pill-white"
                 )}
               >
-                <BarChart3 className="w-4 h-4" />
-                <span>Dashboard Mensal</span>
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>Alimentar Orçamento</span>
               </Link>
             )}
-
-            <Link
-              href="/orcamento"
-              onClick={() => setMobileMenuOpen(false)}
-              className={cn(
-                "glossy-pill w-full py-2.5 px-4 text-xs gap-2 min-h-[44px]",
-                pathname.startsWith("/orcamento") ? "glossy-pill-blue" : "glossy-pill-white"
-              )}
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>Alimentar Orçamento</span>
-            </Link>
 
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button

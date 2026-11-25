@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
     });
     const response = NextResponse.json({
       user: sessionUser,
-      redirectTo: user.role === "director" ? "/" : "/orcamento",
+      redirectTo: user.role === "director" ? "/resumo" : "/orcamento",
     });
 
     response.cookies.set(buildSessionCookieConfig(token));
