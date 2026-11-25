@@ -123,6 +123,10 @@ export interface SemesterSummary {
   isProjected?: boolean;
   volumeKg: number;
   totalExpense: number;
+  realizedExpense?: number;
+  realizedExpenseExclDep?: number;
+  projectedExpense?: number;
+  projectedExpenseExclDep?: number;
   budgetedReferenceExpense?: number;
   depreciationExpense: number;
   rentExpense: number;

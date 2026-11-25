@@ -75,6 +75,10 @@ export function createEmptySemesterSummary(year: number, semester: 1 | 2): Semes
     budgetedMonthsCount: 0,
     volumeKg: 0,
     totalExpense: 0,
+    realizedExpense: 0,
+    realizedExpenseExclDep: 0,
+    projectedExpense: 0,
+    projectedExpenseExclDep: 0,
     budgetedReferenceExpense: 0,
     depreciationExpense: 0,
     rentExpense: 0,
@@ -106,6 +110,10 @@ export function aggregateSemesterMetrics(
 
   let volumeKg = 0;
   let totalExpense = 0;
+  let realizedExpense = 0;
+  let realizedExpenseExclDep = 0;
+  let projectedExpense = 0;
+  let projectedExpenseExclDep = 0;
   let budgetedReferenceExpense = 0;
   let depreciationExpense = 0;
   let rentExpense = 0;
@@ -134,8 +142,12 @@ export function aggregateSemesterMetrics(
       budgetedMonthsCount += 1;
     } else if (m.entryKind === "projected") {
       projectedMonthsCount += 1;
+      projectedExpense += m.totalExpense;
+      projectedExpenseExclDep += m.expenseExclDep;
     } else {
       realizedMonthsCount += 1;
+      realizedExpense += m.totalExpense;
+      realizedExpenseExclDep += m.expenseExclDep;
     }
   }
 
@@ -162,6 +174,10 @@ export function aggregateSemesterMetrics(
     budgetedMonthsCount,
     volumeKg,
     totalExpense,
+    realizedExpense,
+    realizedExpenseExclDep,
+    projectedExpense,
+    projectedExpenseExclDep,
     budgetedReferenceExpense,
     depreciationExpense,
     rentExpense,

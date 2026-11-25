@@ -321,6 +321,8 @@ describe("Motor de cálculos de orçamento industrial", () => {
     expect(closing2026.equivalent.shortLabel).toBe("Orç. 2026");
     expect(closing2026.consolidatedOverviewRow.current.realizedMonthsCount).toBe(10);
     expect(closing2026.consolidatedOverviewRow.current.projectedMonthsCount).toBe(2);
+    expect(closing2026.consolidatedOverviewRow.current.realizedExpense).toBeCloseTo(50_000_000, 2);
+    expect(closing2026.consolidatedOverviewRow.current.projectedExpense).toBeCloseTo(10_000_000, 2);
     expect(closing2026.consolidatedOverviewRow.current.totalExpense).toBeCloseTo(60_000_000, 2);
     expect(closing2026.consolidatedOverviewRow.equivalent.totalExpense).toBeCloseTo(62_400_000, 2);
     expect(closing2026.kpis.totalExpense.delta.sentiment).toBe("positive");

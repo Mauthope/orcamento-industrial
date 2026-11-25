@@ -270,6 +270,12 @@ function combineSemestersToAnnual(
   const budgetedMonthsCount = (s1.budgetedMonthsCount ?? 0) + (s2.budgetedMonthsCount ?? 0);
   const volumeKg = s1.volumeKg + s2.volumeKg;
   const totalExpense = s1.totalExpense + s2.totalExpense;
+  const realizedExpense = (s1.realizedExpense ?? 0) + (s2.realizedExpense ?? 0);
+  const realizedExpenseExclDep =
+    (s1.realizedExpenseExclDep ?? 0) + (s2.realizedExpenseExclDep ?? 0);
+  const projectedExpense = (s1.projectedExpense ?? 0) + (s2.projectedExpense ?? 0);
+  const projectedExpenseExclDep =
+    (s1.projectedExpenseExclDep ?? 0) + (s2.projectedExpenseExclDep ?? 0);
   const budgetedReferenceExpense =
     (s1.budgetedReferenceExpense ?? 0) + (s2.budgetedReferenceExpense ?? 0);
   const depreciationExpense = s1.depreciationExpense + s2.depreciationExpense;
@@ -313,6 +319,10 @@ function combineSemestersToAnnual(
     isProjected,
     volumeKg,
     totalExpense,
+    realizedExpense,
+    realizedExpenseExclDep,
+    projectedExpense,
+    projectedExpenseExclDep,
     budgetedReferenceExpense,
     depreciationExpense,
     rentExpense,
@@ -491,6 +501,16 @@ function buildGroupConsolidationRow(params: {
     }
 
     const totalExpense = rows.reduce((s, r) => s + pick(r).totalExpense, 0);
+    const realizedExpense = rows.reduce((s, r) => s + (pick(r).realizedExpense ?? 0), 0);
+    const realizedExpenseExclDep = rows.reduce(
+      (s, r) => s + (pick(r).realizedExpenseExclDep ?? 0),
+      0
+    );
+    const projectedExpense = rows.reduce((s, r) => s + (pick(r).projectedExpense ?? 0), 0);
+    const projectedExpenseExclDep = rows.reduce(
+      (s, r) => s + (pick(r).projectedExpenseExclDep ?? 0),
+      0
+    );
     const budgetedReferenceExpense = rows.reduce(
       (s, r) => s + (pick(r).budgetedReferenceExpense ?? 0),
       0
@@ -551,6 +571,10 @@ function buildGroupConsolidationRow(params: {
       isProjected,
       volumeKg,
       totalExpense,
+      realizedExpense,
+      realizedExpenseExclDep,
+      projectedExpense,
+      projectedExpenseExclDep,
       budgetedReferenceExpense,
       depreciationExpense: dep,
       rentExpense: rent,
