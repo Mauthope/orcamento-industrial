@@ -37,6 +37,7 @@ export function computeMonthMetrics(
   const expenseExclDepAndRent = row.total_expense - row.depreciation_expense - row.rent_expense;
   const pisCofinsDiscount = row.industrialization_cost * pisCofinsRate;
   const netIndustrialization = row.industrialization_cost - pisCofinsDiscount;
+  const budgetedReferenceExpense = row.budgeted_reference_expense ?? 0;
 
   return {
     month: row.month,
@@ -59,6 +60,7 @@ export function computeMonthMetrics(
     industrializationPerUnit: safeDivide(row.industrialization_cost, row.units_produced),
     pisCofinsDiscount,
     netIndustrialization,
+    budgetedReferenceExpense,
   };
 }
 
@@ -68,8 +70,12 @@ export function createEmptySemesterSummary(year: number, semester: 1 | 2): Semes
     semester,
     entryKind: "realized",
     monthsCount: 0,
+    realizedMonthsCount: 0,
+    projectedMonthsCount: 0,
+    budgetedMonthsCount: 0,
     volumeKg: 0,
     totalExpense: 0,
+    budgetedReferenceExpense: 0,
     depreciationExpense: 0,
     rentExpense: 0,
     investmentExpense: 0,
@@ -100,6 +106,7 @@ export function aggregateSemesterMetrics(
 
   let volumeKg = 0;
   let totalExpense = 0;
+  let budgetedReferenceExpense = 0;
   let depreciationExpense = 0;
   let rentExpense = 0;
   let investmentExpense = 0;
@@ -107,11 +114,14 @@ export function aggregateSemesterMetrics(
   let unitsProduced = 0;
   let industrializationCost = 0;
   let pisCofinsDiscount = 0;
-  let hasBudgeted = false;
+  let realizedMonthsCount = 0;
+  let projectedMonthsCount = 0;
+  let budgetedMonthsCount = 0;
 
   for (const m of months) {
     volumeKg += m.volumeKg;
     totalExpense += m.totalExpense;
+    budgetedReferenceExpense += m.budgetedReferenceExpense;
     depreciationExpense += m.depreciationExpense;
     rentExpense += m.rentExpense;
     investmentExpense += m.investmentExpense;
@@ -119,21 +129,40 @@ export function aggregateSemesterMetrics(
     unitsProduced += m.unitsProduced;
     industrializationCost += m.industrializationCost;
     pisCofinsDiscount += m.pisCofinsDiscount;
-    if (m.entryKind === "budgeted") hasBudgeted = true;
+
+    if (m.entryKind === "budgeted") {
+      budgetedMonthsCount += 1;
+    } else if (m.entryKind === "projected") {
+      projectedMonthsCount += 1;
+    } else {
+      realizedMonthsCount += 1;
+    }
   }
 
   const expenseExclDep = totalExpense - depreciationExpense;
   const expenseExclRent = totalExpense - rentExpense;
   const expenseExclDepAndRent = totalExpense - depreciationExpense - rentExpense;
-  const entryKind: EntryKind = hasBudgeted ? "budgeted" : "realized";
+
+  let entryKind: EntryKind = "realized";
+  if (budgetedMonthsCount > 0 && realizedMonthsCount === 0 && projectedMonthsCount === 0) {
+    entryKind = "budgeted";
+  } else if (projectedMonthsCount > 0 && realizedMonthsCount === 0 && budgetedMonthsCount === 0) {
+    entryKind = "projected";
+  } else if (budgetedMonthsCount > 0 && realizedMonthsCount === 0) {
+    entryKind = "budgeted";
+  }
 
   return {
     year,
     semester,
     entryKind,
     monthsCount: months.length,
+    realizedMonthsCount,
+    projectedMonthsCount,
+    budgetedMonthsCount,
     volumeKg,
     totalExpense,
+    budgetedReferenceExpense,
     depreciationExpense,
     rentExpense,
     investmentExpense,

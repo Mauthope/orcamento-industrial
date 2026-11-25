@@ -54,8 +54,39 @@ function DeltaPill({
 }
 
 function PeriodBadge({ summary }: { summary: EntityComparisonRow["current"] }) {
+  const expected = summary.expectedMonths ?? 6;
+  const projCount = summary.projectedMonthsCount ?? 0;
+  const realCount = summary.realizedMonthsCount ?? 0;
+
+  if (summary.isProjected) {
+    return (
+      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-violet-800">
+        Projeção • {summary.monthsCount}/{expected}m
+      </span>
+    );
+  }
+
+  if (projCount > 0 && realCount > 0) {
+    return (
+      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 flex-wrap">
+        <span>{realCount}m Real.</span>
+        <span className="px-1.5 py-0.2 rounded bg-violet-100 text-violet-900 border border-violet-300 font-black">
+          +{projCount}m Proj.
+        </span>
+      </span>
+    );
+  }
+
+  if (projCount > 0) {
+    return (
+      <span className="inline-flex items-center gap-1 text-[10px] font-black text-violet-800">
+        Projetado • {projCount}/{expected}m
+      </span>
+    );
+  }
+
   const kind = summary.entryKind === "budgeted" ? "Orçado" : "Realizado";
-  const detail = summary.isConsolidatedOnly ? "Consolidado" : `${summary.monthsCount}/6 meses`;
+  const detail = summary.isConsolidatedOnly ? "Consolidado" : `${summary.monthsCount}/${expected} meses`;
   return (
     <span className="text-[10px] font-semibold text-slate-500">
       {kind} • {detail}

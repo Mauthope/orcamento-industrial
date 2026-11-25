@@ -123,7 +123,15 @@ function EntitySummaryCard({
 }) {
   const expectedMonths = periodScope === 0 ? 12 : 6;
   const isTargetProjected = Boolean(row.current.isProjected);
+  const targetProjMonths = row.current.projectedMonthsCount ?? 0;
+  const targetRealMonths = row.current.realizedMonthsCount ?? 0;
+  const hasSavedTargetProj = !isTargetProjected && targetProjMonths > 0;
+
   const isEqProjected = Boolean(row.equivalent.isProjected);
+  const eqProjMonths = row.equivalent.projectedMonthsCount ?? 0;
+  const eqRealMonths = row.equivalent.realizedMonthsCount ?? 0;
+  const hasSavedEqProj = !isEqProjected && eqProjMonths > 0;
+
   const hasNoData = row.current.monthsCount === 0 && row.equivalent.monthsCount === 0;
 
   const currExp =
@@ -209,6 +217,20 @@ function EntitySummaryCard({
               <Sparkles className="w-3 h-3" />
               {targetShortLabel}: PROJEÇÃO ({row.current.monthsCount}/{expectedMonths}m)
             </span>
+          ) : hasSavedTargetProj ? (
+            <>
+              {targetRealMonths > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-200 text-slate-900 border border-slate-300">
+                  {targetShortLabel}: {targetRealMonths}m Real.
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-violet-600 text-white shadow-xs">
+                <Sparkles className="w-3 h-3" />
+                {targetRealMonths > 0
+                  ? `+ ${targetProjMonths}m Projetado`
+                  : `${targetShortLabel}: ${targetProjMonths}m Projetado`}
+              </span>
+            </>
           ) : (
             <span
               className={cn(
@@ -220,6 +242,13 @@ function EntitySummaryCard({
             >
               {targetShortLabel}: {row.current.entryKind === "budgeted" ? "Orçado" : "Realizado"} (
               {row.current.monthsCount}/{expectedMonths}m)
+            </span>
+          )}
+
+          {hasSavedEqProj && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-violet-100 text-violet-950 border border-violet-300">
+              <Sparkles className="w-2.5 h-2.5 text-violet-700" />
+              {equivalentShortLabel}: {eqRealMonths}m Real. + {eqProjMonths}m Proj.
             </span>
           )}
 
@@ -251,14 +280,28 @@ function EntitySummaryCard({
                     Projetado
                   </span>
                 )}
+                {hasSavedTargetProj && (
+                  <span className="block text-[9px] font-extrabold text-violet-700 normal-case tracking-normal">
+                    {targetRealMonths > 0
+                      ? `${targetRealMonths}m Real. + ${targetProjMonths}m Proj.`
+                      : "Valor Projetado"}
+                  </span>
+                )}
               </th>
               <th
                 className={cn(
                   "py-2.5 px-3 text-right w-[22%]",
-                  isEqProjected && "bg-violet-50 text-violet-900"
+                  (isEqProjected || hasSavedEqProj) && "bg-violet-50/70 text-violet-950"
                 )}
               >
                 {equivalentShortLabel}
+                {hasSavedEqProj && (
+                  <span className="block text-[9px] font-extrabold text-violet-700 normal-case tracking-normal">
+                    {eqRealMonths > 0
+                      ? `${eqRealMonths}m Real. + ${eqProjMonths}m Proj.`
+                      : "Valor Projetado"}
+                  </span>
+                )}
               </th>
               <th className="py-2.5 px-3 text-right w-[20%]">DIFERENÇA</th>
               <th className="py-2.5 px-2.5 text-center w-[12%]">%</th>

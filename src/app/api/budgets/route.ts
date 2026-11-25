@@ -13,19 +13,19 @@ import {
 import { getEquivalentBaseline, getSemesterMonths } from "@/lib/budget/calculations";
 import { defaultForecastProvider } from "@/lib/budget/forecasting";
 import { assertSameOrigin, getClientIpHash, safeErrorLog } from "@/lib/security/http";
-import { LineAllocationRecord, MonthlyBudgetRecord } from "@/types/budget";
+import { EntryKind, LineAllocationRecord, MonthlyBudgetRecord } from "@/types/budget";
 
 const nonNegativeAmount = z.coerce.number().finite().min(0).max(999_999_999_999);
 
 const getSchema = z.object({
   entityId: z.string().uuid(),
-  year: z.coerce.number().int().min(2020).max(2100).default(2026),
+  year: z.coerce.number().int().min(2026).max(2100).default(2026),
   semester: z.coerce.number().int().min(1).max(2).default(2),
 });
 
 const monthRowSchema = z.object({
   month: z.coerce.number().int().min(1).max(12),
-  entry_kind: z.enum(["realized", "budgeted"]),
+  entry_kind: z.enum(["realized", "projected", "budgeted"]),
   volume_kg: nonNegativeAmount,
   total_expense: nonNegativeAmount,
   depreciation_expense: nonNegativeAmount.default(0),
@@ -34,6 +34,7 @@ const monthRowSchema = z.object({
   improvement_expense: nonNegativeAmount.default(0),
   units_produced: nonNegativeAmount.default(0),
   industrialization_cost: nonNegativeAmount.default(0),
+  budgeted_reference_expense: nonNegativeAmount.optional(),
   notes: z.string().max(400).nullable().optional(),
 });
 
@@ -46,7 +47,7 @@ const allocationSchema = z.object({
 
 const putSchema = z.object({
   entityId: z.string().uuid(),
-  year: z.coerce.number().int().min(2020).max(2100),
+  year: z.coerce.number().int().min(2026).max(2100),
   semester: z.coerce.number().int().min(1).max(2),
   rows: z.array(monthRowSchema).length(6),
   allocations: z.array(allocationSchema).max(2).optional(),
@@ -56,13 +57,14 @@ function createDefaultMonth(
   entityId: string,
   year: number,
   month: number,
-  entryKind: "realized" | "budgeted"
+  entryKind: EntryKind
 ): MonthlyBudgetRecord {
   return {
     entity_id: entityId,
     year,
     month,
     entry_kind: entryKind,
+    is_projected: entryKind === "projected",
     volume_kg: 0,
     total_expense: 0,
     depreciation_expense: 0,
@@ -71,6 +73,7 @@ function createDefaultMonth(
     improvement_expense: 0,
     units_produced: 0,
     industrialization_cost: 0,
+    budgeted_reference_expense: 0,
     notes: null,
   };
 }
@@ -109,17 +112,35 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Entidade não encontrada." }, { status: 404 });
     }
 
-    const defaultKind = year > 2026 || (year === 2026 && sem === 2) ? "budgeted" : "realized";
+    const defaultKind: EntryKind = year > 2026 ? "budgeted" : "realized";
 
     const currentRows = months.map((m) => {
       const found = budgets.find((b) => b.entity_id === entityId && b.year === year && b.month === m);
       return found ?? createDefaultMonth(entityId, year, m, defaultKind);
     });
 
+    const hasPriorYear = budgets.some((b) => b.entity_id === entityId && b.year === eq.year);
+    const useSameYearBudgetRef =
+      year === 2026 &&
+      !hasPriorYear &&
+      currentRows.some((r) => (r.budgeted_reference_expense ?? 0) > 0);
+
     const equivalentRows = months.map((m) => {
+      if (useSameYearBudgetRef) {
+        const curr = currentRows.find((r) => r.month === m);
+        return {
+          ...(curr ?? createDefaultMonth(entityId, year, m, "budgeted")),
+          entry_kind: "budgeted" as const,
+          is_projected: false,
+          total_expense: curr?.budgeted_reference_expense ?? 0,
+        };
+      }
       const found = budgets.find((b) => b.entity_id === entityId && b.year === eq.year && b.month === m);
       return found ?? createDefaultMonth(entityId, eq.year, m, "realized");
     });
+
+    const effectiveEqYear = useSameYearBudgetRef ? year : eq.year;
+    const equivalentCustomLabel = useSameYearBudgetRef ? `Orç. ${sem}º/26` : undefined;
 
     const suggestion = defaultForecastProvider.generateSemesterSuggestion({
       entity,
@@ -153,7 +174,10 @@ export async function GET(request: NextRequest) {
           (b) => b.entity_id === entity.volume_source_entity_id && b.year === year && b.month === m
         );
         const srcEq = budgets.find(
-          (b) => b.entity_id === entity.volume_source_entity_id && b.year === eq.year && b.month === m
+          (b) =>
+            b.entity_id === entity.volume_source_entity_id &&
+            b.year === effectiveEqYear &&
+            b.month === m
         );
         const srcSug = sourceSuggestedRows?.find((r) => r.month === m)?.volume_kg ?? 0;
         resolvedVolumeCurrent[m] = srcCurr?.volume_kg ?? 0;
@@ -175,8 +199,9 @@ export async function GET(request: NextRequest) {
       volumeSourceEntity,
       year,
       semester: sem,
-      equivalentYear: eq.year,
+      equivalentYear: effectiveEqYear,
       equivalentSemester: eq.semester,
+      equivalentCustomLabel,
       currentRows,
       equivalentRows,
       resolvedVolumeCurrent,
@@ -263,6 +288,7 @@ export async function PUT(request: NextRequest) {
       year,
       month: r.month,
       entry_kind: r.entry_kind,
+      is_projected: r.entry_kind === "projected",
       volume_kg: r.volume_kg,
       total_expense: r.total_expense,
       depreciation_expense: r.depreciation_expense,
@@ -271,6 +297,9 @@ export async function PUT(request: NextRequest) {
       improvement_expense: r.improvement_expense,
       units_produced: r.units_produced,
       industrialization_cost: r.industrialization_cost,
+      ...(r.budgeted_reference_expense !== undefined
+        ? { budgeted_reference_expense: r.budgeted_reference_expense }
+        : {}),
       notes: r.notes ?? null,
     }));
 
@@ -278,14 +307,15 @@ export async function PUT(request: NextRequest) {
 
     let savedAllocations: LineAllocationRecord[] = [];
     if (allocations && allocations.length > 0) {
-      const entryKind = rows[0]?.entry_kind ?? "realized";
+      const rawKind = rows[0]?.entry_kind ?? "realized";
+      const allocKind = rawKind === "realized" ? "realized" : "budgeted";
       savedAllocations = await dbUpsertLineAllocations(
         allocations.map((a) => ({
           entity_id: entityId,
           year,
           semester: sem,
           product_line: a.product_line,
-          entry_kind: entryKind,
+          entry_kind: allocKind,
           volume_kg: a.volume_kg,
           total_expense: a.total_expense,
           units_produced: a.units_produced,

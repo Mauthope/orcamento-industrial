@@ -19,8 +19,8 @@ export default async function DashboardPage() {
     entities,
     budgets,
     allocations,
-    targetYear: 2026,
-    targetSemester: 2,
+    targetYear: 2027,
+    targetSemester: 0,
     entityFilter: "all",
     costBasis: "total",
   });

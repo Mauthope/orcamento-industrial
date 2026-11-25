@@ -259,11 +259,70 @@ describe("Motor de cálculos de orçamento industrial", () => {
 
     expect(payload.target.label).toBe("1º Sem 2026");
     expect(payload.equivalent.label).toBe("1º Sem 2025");
-    expect(payload.availableYears).toEqual([2026, 2025]);
+    expect(payload.availableYears).toEqual([2027, 2026]);
     expect(payload.activeFilter).toBe("bb-1");
     expect(payload.entities[0]?.equivalent.isConsolidatedOnly).toBe(true);
     expect(payload.entities[0]?.equivalent.costPerKg).toBeCloseTo(3.5, 6);
     expect(payload.entities[0]?.current.costPerKg).toBeCloseTo(3.0, 6);
     expect(payload.kpis.avgCostPerKg.delta.sentiment).toBe("positive");
+  });
+
+  it("opera ciclo exclusivo 2026/2027 com meses projetados (Nov/Dez) e comparativo vs Orçado 2026", () => {
+    const entities: EntityRecord[] = [
+      {
+        id: "fac-cur",
+        slug: "fabrica-curitiba",
+        name: "Fábrica Curitiba",
+        entity_type: "factory",
+        product_line: "geral",
+        volume_source_entity_id: null,
+        tracks_units: false,
+        tracks_industrialization: false,
+        industrialization_label: "Industrialização",
+        pis_cofins_rate: 0.0925,
+        tracks_rent: false,
+        tracks_investment: true,
+        sort_order: 10,
+        is_active: true,
+      },
+    ];
+
+    const budgets: MonthlyBudgetRecord[] = [];
+    for (let m = 1; m <= 12; m++) {
+      const isProj = m >= 11;
+      budgets.push({
+        entity_id: "fac-cur",
+        year: 2026,
+        month: m,
+        entry_kind: isProj ? "projected" : "realized",
+        is_projected: isProj,
+        volume_kg: 0,
+        total_expense: 5_000_000,
+        depreciation_expense: 0,
+        rent_expense: 0,
+        investment_expense: 0,
+        improvement_expense: 0,
+        units_produced: 0,
+        industrialization_cost: 0,
+        budgeted_reference_expense: 5_200_000,
+      });
+    }
+
+    const closing2026 = buildDashboardPayload({
+      entities,
+      budgets,
+      allocations: [],
+      targetYear: 2026,
+      targetSemester: 0,
+    });
+
+    expect(closing2026.comparisonMode).toBe("closing_vs_budget");
+    expect(closing2026.target.shortLabel).toBe("2026");
+    expect(closing2026.equivalent.shortLabel).toBe("Orç. 2026");
+    expect(closing2026.consolidatedOverviewRow.current.realizedMonthsCount).toBe(10);
+    expect(closing2026.consolidatedOverviewRow.current.projectedMonthsCount).toBe(2);
+    expect(closing2026.consolidatedOverviewRow.current.totalExpense).toBeCloseTo(60_000_000, 2);
+    expect(closing2026.consolidatedOverviewRow.equivalent.totalExpense).toBeCloseTo(62_400_000, 2);
+    expect(closing2026.kpis.totalExpense.delta.sentiment).toBe("positive");
   });
 });

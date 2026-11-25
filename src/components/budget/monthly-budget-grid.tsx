@@ -31,6 +31,7 @@ export interface MonthDraft {
   improvement_expense: string;
   units_produced: string;
   industrialization_cost: string;
+  budgeted_reference_expense?: number;
   notes: string;
 }
 
@@ -40,13 +41,14 @@ interface MonthlyBudgetGridProps {
   year: number;
   semester: 1 | 2;
   equivalentYear: number;
+  equivalentCustomLabel?: string;
   drafts: MonthDraft[];
   projectedMonths: number[];
   equivalentRows: MonthlyBudgetRecord[];
   resolvedVolumeCurrent: Record<number, number>;
   resolvedVolumeEquivalent: Record<number, number>;
   saving: boolean;
-  onDraftChange: (month: number, field: keyof Omit<MonthDraft, "month" | "entry_kind">, value: string) => void;
+  onDraftChange: (month: number, field: keyof Omit<MonthDraft, "month" | "entry_kind" | "budgeted_reference_expense">, value: string) => void;
   onToggleMonthKind: (month: number) => void;
   onReplicatePreviousMonth: (targetMonth: number) => void;
   onDistributeExpense: (totalAnnualOrSem: number) => void;
@@ -63,6 +65,7 @@ export function draftsToMonthlyRecords(
     year,
     month: d.month,
     entry_kind: d.entry_kind,
+    is_projected: d.entry_kind === "projected",
     volume_kg: Math.max(0, parseLocaleNumber(d.volume_kg)),
     total_expense: Math.max(0, parseLocaleNumber(d.total_expense)),
     depreciation_expense: Math.max(0, parseLocaleNumber(d.depreciation_expense)),
@@ -71,6 +74,9 @@ export function draftsToMonthlyRecords(
     improvement_expense: Math.max(0, parseLocaleNumber(d.improvement_expense)),
     units_produced: Math.max(0, parseLocaleNumber(d.units_produced)),
     industrialization_cost: Math.max(0, parseLocaleNumber(d.industrialization_cost)),
+    ...(d.budgeted_reference_expense !== undefined
+      ? { budgeted_reference_expense: d.budgeted_reference_expense }
+      : {}),
     notes: d.notes.trim() || null,
   }));
 }
@@ -81,6 +87,7 @@ export function MonthlyBudgetGrid({
   year,
   semester,
   equivalentYear,
+  equivalentCustomLabel,
   drafts,
   projectedMonths,
   equivalentRows,
@@ -96,8 +103,15 @@ export function MonthlyBudgetGrid({
   const [activeMobileMonth, setActiveMobileMonth] = useState<number>(drafts[0]?.month ?? 7);
   const [distributeInput, setDistributeInput] = useState("");
 
-  const projectedSet = useMemo(() => new Set(projectedMonths), [projectedMonths]);
-  const hasAnyProjected = projectedMonths.length > 0;
+  const projectedSet = useMemo(() => {
+    const s = new Set<number>(projectedMonths);
+    for (const d of drafts) {
+      if (d.entry_kind === "projected") s.add(d.month);
+    }
+    return s;
+  }, [drafts, projectedMonths]);
+  const hasAnyProjected = projectedSet.size > 0;
+  const hasUnsavedAutoPrefill = projectedMonths.length > 0;
   const hasLinkedVolume = Boolean(entity.volume_source_entity_id);
 
   // Mantém o mês mobile sincronizado ao trocar de 1º Sem (1..6) para 2º Sem (7..12)
@@ -188,14 +202,14 @@ export function MonthlyBudgetGrid({
             </h2>
             {hasAnyProjected && (
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-violet-600 text-white border border-violet-400 shadow-xs">
-                {projectedMonths.length}/6 MESES EM PROJEÇÃO SUGERIDA
+                {projectedSet.size}/6 MESES MARCADOS COMO PROJETADO
               </span>
             )}
           </div>
           <p className="text-xs text-slate-600 font-semibold mt-0.5">
             {hasLinkedVolume && volumeSourceEntity
-              ? `Volume (kg) sincronizado com ${volumeSourceEntity.name}. Clique no selo REAL./ORÇ. de cada mês para alternar fechamento parcial.`
-              : "Clique no selo REAL./ORÇ. de cada mês para marcar meses já realizados; células violetas indicam projeção estatística."}
+              ? `Volume (kg) sincronizado com ${volumeSourceEntity.name}. Clique no selo de cada mês para alternar Realizado, Projetado ou Orçado.`
+              : "Clique no selo de cada mês para alternar Realizado, Projetado (violeta) ou Orçado."}
           </p>
         </div>
 
@@ -226,14 +240,14 @@ export function MonthlyBudgetGrid({
             disabled={saving}
             className={cn(
               "glossy-pill px-5 py-2.5 text-xs gap-1.5 min-h-[44px]",
-              hasAnyProjected ? "glossy-pill-violet" : "glossy-pill-blue"
+              hasUnsavedAutoPrefill ? "glossy-pill-violet" : "glossy-pill-blue"
             )}
           >
             <Save className="w-4 h-4" />
             <span>
               {saving
                 ? "Salvando..."
-                : hasAnyProjected
+                : hasUnsavedAutoPrefill
                   ? "Confirmar e Salvar Projeção"
                   : "Salvar Semestre"}
             </span>
@@ -292,7 +306,7 @@ export function MonthlyBudgetGrid({
                       <button
                         type="button"
                         onClick={() => onToggleMonthKind(d.month)}
-                        title="Alternar mês entre Realizado e Orçado"
+                        title="Alternar mês entre Realizado, Projetado e Orçado"
                         className={cn(
                           "px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wide border cursor-pointer transition-colors",
                           isProj
@@ -302,7 +316,13 @@ export function MonthlyBudgetGrid({
                               : "bg-sky-100 text-sky-950 border-sky-300"
                         )}
                       >
-                        {isProj ? "PROJEÇÃO" : d.entry_kind === "realized" ? "REALIZADO" : "ORÇADO"}
+                        {d.entry_kind === "projected"
+                          ? "PROJETADO"
+                          : isProj
+                            ? "PROJEÇÃO"
+                            : d.entry_kind === "realized"
+                              ? "REALIZADO"
+                              : "ORÇADO"}
                       </button>
                     </div>
                   </th>
@@ -319,7 +339,7 @@ export function MonthlyBudgetGrid({
                 TOTAL {semester}º/{String(year).slice(-2)}
               </th>
               <th className="py-2.5 px-3 text-center bg-slate-100 min-w-[100px]">
-                vs {semester}º/{String(equivalentYear).slice(-2)}
+                vs {equivalentCustomLabel ?? `${semester}º/${String(equivalentYear).slice(-2)}`}
               </th>
             </tr>
           </thead>
@@ -399,6 +419,26 @@ export function MonthlyBudgetGrid({
                 {formatDeltaPct(deltaExpense.delta)}
               </td>
             </tr>
+
+            {/* Referência secundária do Orçado 2026 (quando presente) */}
+            {(currSummary.budgetedReferenceExpense ?? 0) > 0 && (
+              <tr className="bg-slate-50/50">
+                <td className="py-1.5 px-3 font-bold text-slate-600 sticky left-0 bg-slate-50">
+                  Ref. Orçado {year} (R$)
+                </td>
+                {computedMonths.map((c) => (
+                  <td key={c.month} className="py-1.5 px-2 text-right font-semibold text-slate-600">
+                    {formatCurrency(c.budgetedReferenceExpense)}
+                  </td>
+                ))}
+                <td className="py-1.5 px-3 text-right font-extrabold bg-slate-100 text-slate-800">
+                  {formatCurrency(currSummary.budgetedReferenceExpense ?? 0)}
+                </td>
+                <td className="py-1.5 px-3 text-center bg-slate-50 text-[11px] font-bold text-slate-500">
+                  Ref.
+                </td>
+              </tr>
+            )}
 
             {/* R$/KG calculado */}
             <tr className={cn(hasAnyProjected ? "bg-violet-50/70" : "bg-slate-50/80")}>

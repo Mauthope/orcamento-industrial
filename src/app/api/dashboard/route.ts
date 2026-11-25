@@ -19,8 +19,8 @@ const entityFilterSchema = z.union([
 ]);
 
 const querySchema = z.object({
-  year: z.coerce.number().int().min(2020).max(2100).default(2026),
-  semester: z.coerce.number().int().min(0).max(2).default(2),
+  year: z.coerce.number().int().min(2026).max(2100).default(2027),
+  semester: z.coerce.number().int().min(0).max(2).default(0),
   entityId: entityFilterSchema.default("all"),
   costBasis: z.enum(["total", "excl_depreciation"]).default("total"),
 });

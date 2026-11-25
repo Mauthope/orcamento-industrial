@@ -13,7 +13,8 @@ function defaultMonth(entityId: string, year: number, month: number): MonthlyBud
     entity_id: entityId,
     year,
     month,
-    entry_kind: "budgeted",
+    entry_kind: year > 2026 ? "budgeted" : "realized",
+    is_projected: false,
     volume_kg: 0,
     total_expense: 0,
     depreciation_expense: 0,
@@ -22,6 +23,7 @@ function defaultMonth(entityId: string, year: number, month: number): MonthlyBud
     improvement_expense: 0,
     units_produced: 0,
     industrialization_cost: 0,
+    budgeted_reference_expense: 0,
     notes: null,
   };
 }
@@ -48,11 +50,31 @@ export default async function OrcamentoPage() {
         budgets.find((b) => b.entity_id === firstEntity.id && b.year === targetYear && b.month === m) ??
         defaultMonth(firstEntity.id, targetYear, m)
     );
-    const equivalentRows = months.map(
-      (m) =>
+
+    const hasPriorYear = budgets.some((b) => b.entity_id === firstEntity.id && b.year === eq.year);
+    const useSameYearBudgetRef =
+      targetYear === 2026 &&
+      !hasPriorYear &&
+      currentRows.some((r) => (r.budgeted_reference_expense ?? 0) > 0);
+
+    const equivalentRows = months.map((m) => {
+      if (useSameYearBudgetRef) {
+        const curr = currentRows.find((r) => r.month === m);
+        return {
+          ...(curr ?? defaultMonth(firstEntity.id, targetYear, m)),
+          entry_kind: "budgeted" as const,
+          is_projected: false,
+          total_expense: curr?.budgeted_reference_expense ?? 0,
+        };
+      }
+      return (
         budgets.find((b) => b.entity_id === firstEntity.id && b.year === eq.year && b.month === m) ??
         defaultMonth(firstEntity.id, eq.year, m)
-    );
+      );
+    });
+
+    const effectiveEqYear = useSameYearBudgetRef ? targetYear : eq.year;
+    const equivalentCustomLabel = useSameYearBudgetRef ? `Orç. ${targetSemester}º/26` : undefined;
 
     const suggestion = defaultForecastProvider.generateSemesterSuggestion({
       entity: firstEntity,
@@ -94,7 +116,7 @@ export default async function OrcamentoPage() {
           budgets.find(
             (b) =>
               b.entity_id === firstEntity.volume_source_entity_id &&
-              b.year === eq.year &&
+              b.year === effectiveEqYear &&
               b.month === m
           )?.volume_kg ?? 0;
         const srcSug = sourceSuggestedRows?.find((r) => r.month === m)?.volume_kg ?? 0;
@@ -112,7 +134,8 @@ export default async function OrcamentoPage() {
       volumeSourceEntity,
       year: targetYear,
       semester: targetSemester,
-      equivalentYear: eq.year,
+      equivalentYear: effectiveEqYear,
+      equivalentCustomLabel,
       currentRows,
       equivalentRows,
       resolvedVolumeCurrent,

@@ -46,13 +46,22 @@ function normalizeEntity(raw: Record<string, unknown>): EntityRecord {
 }
 
 function normalizeBudget(raw: Record<string, unknown>): MonthlyBudgetRecord {
+  const rawKind = String(raw.entry_kind ?? "realized");
+  const isProjected = Boolean(raw.is_projected) || rawKind === "projected";
+  const entryKind: MonthlyBudgetRecord["entry_kind"] = isProjected
+    ? "projected"
+    : rawKind === "budgeted"
+      ? "budgeted"
+      : "realized";
+
   return {
     id: raw.id ? String(raw.id) : undefined,
     entity_id: String(raw.entity_id),
     year: Number(raw.year),
     month: Number(raw.month),
     semester: raw.semester !== undefined ? Number(raw.semester) : undefined,
-    entry_kind: raw.entry_kind === "budgeted" ? "budgeted" : "realized",
+    entry_kind: entryKind,
+    is_projected: isProjected,
     volume_kg: Number(raw.volume_kg ?? 0),
     total_expense: Number(raw.total_expense ?? 0),
     depreciation_expense: Number(raw.depreciation_expense ?? 0),
@@ -61,18 +70,23 @@ function normalizeBudget(raw: Record<string, unknown>): MonthlyBudgetRecord {
     improvement_expense: Number(raw.improvement_expense ?? 0),
     units_produced: Number(raw.units_produced ?? 0),
     industrialization_cost: Number(raw.industrialization_cost ?? 0),
+    budgeted_reference_expense: Number(raw.budgeted_reference_expense ?? 0),
     notes: raw.notes ? String(raw.notes) : null,
   };
 }
 
 function normalizeAllocation(raw: Record<string, unknown>): LineAllocationRecord {
+  const rawKind = String(raw.entry_kind ?? "realized");
+  const entryKind: LineAllocationRecord["entry_kind"] =
+    rawKind === "projected" ? "projected" : rawKind === "budgeted" ? "budgeted" : "realized";
+
   return {
     id: raw.id ? String(raw.id) : undefined,
     entity_id: String(raw.entity_id),
     year: Number(raw.year),
     semester: Number(raw.semester) === 1 ? 1 : 2,
     product_line: raw.product_line === "bb_especial" ? "bb_especial" : "bb_fertilizante",
-    entry_kind: raw.entry_kind === "budgeted" ? "budgeted" : "realized",
+    entry_kind: entryKind,
     volume_kg: Number(raw.volume_kg ?? 0),
     total_expense: Number(raw.total_expense ?? 0),
     units_produced: Number(raw.units_produced ?? 0),

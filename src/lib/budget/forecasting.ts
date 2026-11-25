@@ -187,7 +187,9 @@ export class StatisticalForecastProvider implements ForecastProvider {
       )
       .sort((a, b) => ymIndex(a.year, a.month) - ymIndex(b.year, b.month));
 
-    const realizedHistory = entityHistory.filter((b) => b.entry_kind === "realized");
+    const realizedHistory = entityHistory.filter(
+      (b) => b.entry_kind === "realized" || b.entry_kind === "projected"
+    );
     const primaryHistory = realizedHistory.length >= 6 ? realizedHistory : entityHistory;
 
     const sourceEntityId = entity.volume_source_entity_id;
@@ -532,7 +534,12 @@ export function buildDashboardForecasting(params: {
         dbRow && (dbRow.total_expense > 0 || resolveRawVol(entity, targetYear, m) > 0)
       );
       const isRealized = Boolean(dbRow && dbRow.entry_kind === "realized" && hasValue);
-      const isBudgeted = Boolean(dbRow && dbRow.entry_kind === "budgeted" && hasValue);
+      const isSavedProjected = Boolean(dbRow && dbRow.entry_kind === "projected" && hasValue);
+      const isBudgeted = Boolean(
+        dbRow &&
+          ((dbRow.entry_kind === "budgeted" && hasValue) ||
+            (dbRow.budgeted_reference_expense ?? 0) > 0)
+      );
       if (isRealized) {
         realizedMonthsCount += 1;
         realizedExpSum += dbRow ? pickRowExpense(dbRow) : 0;
@@ -540,7 +547,15 @@ export function buildDashboardForecasting(params: {
       } else if (isBudgeted) {
         budgetedMonthsCount += 1;
       }
-      return { month: m, dbRow, hasValue, isRealized, isBudgeted, expected: expectedMonthly[idx] };
+      return {
+        month: m,
+        dbRow,
+        hasValue,
+        isRealized,
+        isSavedProjected,
+        isBudgeted,
+        expected: expectedMonthly[idx],
+      };
     });
 
     const runRateRatio =
@@ -549,17 +564,32 @@ export function buildDashboardForecasting(params: {
         : 1;
 
     const monthlyForecast: MonthForecastPoint[] = rawMonthEntries.map((item) => {
-      const projExp = item.isRealized
-        ? item.dbRow
-          ? pickRowExpense(item.dbRow)
-          : 0
-        : round2(item.expected.exp * runRateRatio);
-      const projVol = item.isRealized
-        ? resolveRawVol(entity, targetYear, item.month)
-        : round2(item.expected.vol);
+      const projExp =
+        item.isRealized || item.isSavedProjected
+          ? item.dbRow
+            ? pickRowExpense(item.dbRow)
+            : 0
+          : round2(item.expected.exp * runRateRatio);
+      const projVol =
+        item.isRealized || item.isSavedProjected
+          ? resolveRawVol(entity, targetYear, item.month)
+          : round2(item.expected.vol);
 
-      // Se o período ainda não foi lançado no banco, usa a referência esperada
-      const actualExp = item.dbRow ? pickRowExpense(item.dbRow) : projExp;
+      // Quando o mês possui budgeted_reference_expense (ex.: Orçado 2026 salvo), usa como referência orçada
+      const hasRefBudget = Boolean(item.dbRow && (item.dbRow.budgeted_reference_expense ?? 0) > 0);
+      const refBudgetExp =
+        hasRefBudget && item.dbRow
+          ? costBasis === "excl_depreciation"
+            ? Math.max(0, (item.dbRow.budgeted_reference_expense ?? 0) - item.dbRow.depreciation_expense)
+            : item.dbRow.budgeted_reference_expense ?? 0
+          : null;
+
+      const actualExp =
+        refBudgetExp !== null
+          ? refBudgetExp
+          : item.dbRow && !item.isSavedProjected
+            ? pickRowExpense(item.dbRow)
+            : projExp;
       const actualVol = item.hasValue ? resolveRawVol(entity, targetYear, item.month) : projVol;
 
       return {

@@ -42,6 +42,7 @@ export interface BudgetApiPayload {
   year: number;
   semester: 1 | 2;
   equivalentYear: number;
+  equivalentCustomLabel?: string;
   currentRows: MonthlyBudgetRecord[];
   equivalentRows: MonthlyBudgetRecord[];
   resolvedVolumeCurrent: Record<number, number>;
@@ -77,6 +78,7 @@ function toDrafts(rows: MonthlyBudgetRecord[]): MonthDraft[] {
     improvement_expense: String(r.improvement_expense),
     units_produced: String(r.units_produced),
     industrialization_cost: String(r.industrialization_cost),
+    budgeted_reference_expense: r.budgeted_reference_expense,
     notes: r.notes ?? "",
   }));
 }
@@ -119,7 +121,7 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
   const [entities, setEntities] = useState<EntityRecord[]>(initialEntities);
   const [selectedEntityId, setSelectedEntityId] = useState<string>(initialEntities[0]?.id ?? "");
   const [searchTerm, setSearchTerm] = useState("");
-  const [years, setYears] = useState<number[]>([2025, 2026, 2027]);
+  const [years, setYears] = useState<number[]>([2026, 2027]);
   const [year, setYear] = useState<number>(initialBudget?.year ?? 2026);
   const [semester, setSemester] = useState<1 | 2>(initialBudget?.semester ?? 2);
   const [bulkEntryKind, setBulkEntryKind] = useState<EntryKind>(
@@ -133,7 +135,10 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
   const [volumeSourceEntity, setVolumeSourceEntity] = useState<EntityRecord | null>(
     initialBudget?.volumeSourceEntity ?? null
   );
-  const [equivalentYear, setEquivalentYear] = useState<number>(initialBudget?.equivalentYear ?? 2025);
+  const [equivalentYear, setEquivalentYear] = useState<number>(initialBudget?.equivalentYear ?? 2026);
+  const [equivalentCustomLabel, setEquivalentCustomLabel] = useState<string | undefined>(
+    initialBudget?.equivalentCustomLabel
+  );
   const [drafts, setDrafts] = useState<MonthDraft[]>(initialResolved.drafts);
   const [projectedMonths, setProjectedMonths] = useState<number[]>(initialResolved.projectedMonths);
   const [suggestedRows, setSuggestedRows] = useState<MonthlyBudgetRecord[]>(
@@ -189,6 +194,7 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
 
         setVolumeSourceEntity(json.volumeSourceEntity);
         setEquivalentYear(json.equivalentYear);
+        setEquivalentCustomLabel(json.equivalentCustomLabel);
         setDrafts(resolved.drafts);
         setProjectedMonths(resolved.projectedMonths);
         setSuggestedRows(json.suggestedRows);
@@ -274,18 +280,24 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
   };
 
   const handleToggleMonthKind = (month: number) => {
+    const nextCycle = (curr: EntryKind): EntryKind =>
+      curr === "realized" ? "projected" : curr === "projected" ? "budgeted" : "realized";
+
     setDrafts((prev) =>
       prev.map((d) =>
-        d.month === month
-          ? { ...d, entry_kind: d.entry_kind === "realized" ? "budgeted" : "realized" }
-          : d
+        d.month === month ? { ...d, entry_kind: nextCycle(d.entry_kind) } : d
       )
     );
     setProjectedMonths((prev) => prev.filter((m) => m !== month));
   };
 
   const handleToggleBulkKind = () => {
-    const nextKind: EntryKind = bulkEntryKind === "budgeted" ? "realized" : "budgeted";
+    const nextKind: EntryKind =
+      bulkEntryKind === "realized"
+        ? "projected"
+        : bulkEntryKind === "projected"
+          ? "budgeted"
+          : "realized";
     setBulkEntryKind(nextKind);
     setDrafts((prev) => prev.map((d) => ({ ...d, entry_kind: nextKind })));
     setProjectedMonths([]);
@@ -551,11 +563,19 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
                   onClick={handleToggleBulkKind}
                   className={cn(
                     "glossy-pill px-2 py-2 text-[11px] min-h-[44px]",
-                    bulkEntryKind === "budgeted" ? "glossy-pill-amber" : "glossy-pill-navy"
+                    bulkEntryKind === "budgeted"
+                      ? "glossy-pill-amber"
+                      : bulkEntryKind === "projected"
+                        ? "glossy-pill-violet"
+                        : "glossy-pill-navy"
                   )}
-                  title="Marcar todos os 6 meses como Orçado ou Realizado"
+                  title="Alternar todos os 6 meses entre Realizado, Projetado e Orçado"
                 >
-                  {bulkEntryKind === "budgeted" ? "6m Orç." : "6m Real."}
+                  {bulkEntryKind === "budgeted"
+                    ? "6m Orç."
+                    : bulkEntryKind === "projected"
+                      ? "6m Proj."
+                      : "6m Real."}
                 </button>
               </div>
             </div>
@@ -639,6 +659,7 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
               year={year}
               semester={semester}
               equivalentYear={equivalentYear}
+              equivalentCustomLabel={equivalentCustomLabel}
               drafts={drafts}
               projectedMonths={projectedMonths}
               equivalentRows={equivalentRows}

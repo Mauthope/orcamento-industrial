@@ -22,3 +22,20 @@ Construção de plataforma web 100% responsiva para gestão mensal de orçamento
 
 ### Painel de Tempo & Escopo Inicial
 - **Setup inicial, modelagem, APIs, RBAC, UI responsiva, testes e documentação:** 4.0h.
+
+---
+
+## Entrada #002 — Ciclo Exclusivo 2026/2027 & Base Oficial Painel Rafitec (2026-11-24)
+
+### Contexto da Evolução
+Substituição da base inicial preliminar pela estrutura oficial do **Painel Rafitec** (`historico/data.csv`), operando exclusivamente com **2026 e 2027** e preservando integralmente o layout executivo *Studio Lighting + Cápsulas Glossy + Destaque Violeta*.
+
+### Entregas Realizadas
+1. **Banco & RPCs (`0004_cycle_2026_2027_rafitec.sql`):**
+   - Suporte persistido a meses com valor projetado (`is_projected` / `entry_kind = 'projected'`) e preservação do Orçado 2026 em `budgeted_reference_expense`.
+   - Ativação atômica das **16 entidades consolidadas** por Centro de Custo Pai e RPC `rpc_bulk_import_monthly_budgets` pronta para receber o Orçamento 2027 e Volumes (`kg`).
+2. **Carga Reconciliada de 2026 (`scripts/import-2026-rafitec.ts`):**
+   - `Jan–Out/2026` gravados como `realized` (`R$ 283.514.582,52`).
+   - `Nov–Dez/2026` calculados pela média dos meses ativos (`> R$ 1`) de cada unidade e gravados com marcação `projected` em destaque violeta (`R$ 340.507.277,59` no fechamento `10R + 2P`, frente a `R$ 343.848.279,14` de referência orçada 2026).
+3. **Dashboard & Grade Mensal:**
+   - Comparativos ajustados para `2027 vs 2026` e `2026 (Real+Proj vs Orç. 2026)`, sem dependência de `2025`, com selos compostos de meses projetados em violeta.

@@ -10,7 +10,9 @@ export type ProductLine =
   | "logistica"
   | "clicheria";
 
-export type EntryKind = "realized" | "budgeted";
+export type EntryKind = "realized" | "projected" | "budgeted";
+
+export type ComparisonMode = "year_over_year" | "closing_vs_budget";
 
 export type PeriodScope = 0 | 1 | 2; // 0 = Ano Completo (12m), 1 = 1º Semestre, 2 = 2º Semestre
 
@@ -67,6 +69,8 @@ export interface MonthlyBudgetRecord {
   improvement_expense: number;
   units_produced: number;
   industrialization_cost: number;
+  budgeted_reference_expense?: number;
+  is_projected?: boolean;
   notes?: string | null;
 }
 
@@ -103,6 +107,7 @@ export interface ComputedMonthMetrics {
   industrializationPerUnit: number | null;
   pisCofinsDiscount: number;
   netIndustrialization: number;
+  budgetedReferenceExpense: number;
 }
 
 export interface SemesterSummary {
@@ -110,11 +115,15 @@ export interface SemesterSummary {
   semester: PeriodScope;
   entryKind: EntryKind;
   monthsCount: number;
+  realizedMonthsCount?: number;
+  projectedMonthsCount?: number;
+  budgetedMonthsCount?: number;
   expectedMonths?: number;
   isConsolidatedOnly?: boolean;
   isProjected?: boolean;
   volumeKg: number;
   totalExpense: number;
+  budgetedReferenceExpense?: number;
   depreciationExpense: number;
   rentExpense: number;
   investmentExpense: number;
@@ -184,6 +193,9 @@ export interface MonthlyPairedPoint {
   currentUnits: number;
   equivalentUnits: number;
   costPerKgDeltaPct: number | null;
+  expenseDeltaPct?: number | null;
+  currentStatus?: EntryKind;
+  equivalentStatus?: EntryKind;
 }
 
 export interface ProductLineSummary {
@@ -365,6 +377,7 @@ export interface ScenarioSimulationResult {
 }
 
 export interface DashboardResponse {
+  comparisonMode?: ComparisonMode;
   target: { year: number; semester: PeriodScope; label: string; shortLabel: string };
   equivalent: { year: number; semester: PeriodScope; label: string; shortLabel: string };
   previous: { year: number; semester: PeriodScope; label: string; shortLabel: string };

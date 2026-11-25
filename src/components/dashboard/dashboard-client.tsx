@@ -101,18 +101,21 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
       (e) => e.entityType === "factory" || e.entityType === "big_bag"
     );
     const supportEntities = data.entities.filter((e) => e.entityType === "support");
-    const supportAll = [data.logisticsConsolidated, ...supportEntities];
+    const logisticsCount = supportEntities.filter((e) => e.productLine === "logistica").length;
+    const supportAll =
+      logisticsCount > 1 ? [data.logisticsConsolidated, ...supportEntities] : supportEntities;
     const allProfiles = data.forecasting.entityProfiles;
 
     if (entityFilter === "all") {
       return {
         filteredFactoryRows: factoryAll,
         filteredSupportRows: supportAll,
-        chartRows: [...factoryAll, data.logisticsConsolidated],
+        chartRows:
+          logisticsCount > 1
+            ? [...factoryAll, data.logisticsConsolidated]
+            : [...factoryAll, ...supportEntities],
         filteredProductLines: data.productLines,
-        scopedForecastProfiles: allProfiles.filter(
-          (p) => p.entityType === "factory" || p.entityType === "big_bag"
-        ),
+        scopedForecastProfiles: allProfiles,
       };
     }
 
@@ -158,10 +161,9 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
     }
 
     if (entityFilter === "group:logistica") {
-      const rows = [
-        data.logisticsConsolidated,
-        ...supportEntities.filter((e) => e.productLine === "logistica"),
-      ];
+      const logEntities = supportEntities.filter((e) => e.productLine === "logistica");
+      const rows =
+        logEntities.length > 1 ? [data.logisticsConsolidated, ...logEntities] : logEntities;
       return {
         filteredFactoryRows: [],
         filteredSupportRows: rows,
@@ -193,16 +195,22 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
   }, [data, entityFilter]);
 
   const selectableYears = useMemo(() => {
-    const set = new Set<number>([...data.availableYears, 2027]);
+    const set = new Set<number>(
+      [...data.availableYears, 2026, 2027].filter((y) => y >= 2026)
+    );
     return Array.from(set).sort((a, b) => b - a);
   }, [data.availableYears]);
 
   const costBasisLabel = costBasis === "excl_depreciation" ? "S/ Depreciação" : "Gasto Total";
   const hasSecondaryFilter = entityFilter !== "all" || costBasis !== "total";
+  const pairLabel =
+    data.comparisonMode === "closing_vs_budget"
+      ? `${data.target.shortLabel} vs ${data.equivalent.shortLabel}`
+      : `${data.target.year} vs ${data.equivalent.year}`;
   const periodModeTitle =
     semester === 0
-      ? `Comparativo Anual (${data.target.year} vs ${data.equivalent.year})`
-      : `Comparativo ${semester}º Semestre (${data.target.year} vs ${data.equivalent.year})`;
+      ? `Comparativo Anual (${pairLabel})`
+      : `Comparativo ${semester}º Semestre (${pairLabel})`;
 
   return (
     <div className="min-h-screen flex flex-col justify-between">
@@ -302,7 +310,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
                 htmlFor="dash-year"
                 className="block text-[11px] uppercase tracking-wider font-extrabold text-slate-600 mb-1"
               >
-                Ano ({year} vs {year - 1})
+                {year === 2026 ? "Ciclo (2026 vs Orç.)" : `Ano (${year} vs ${year - 1})`}
               </label>
               <select
                 id="dash-year"
@@ -312,7 +320,7 @@ export function DashboardClient({ user, initialData }: DashboardClientProps) {
               >
                 {selectableYears.map((y) => (
                   <option key={y} value={y}>
-                    {y} vs {y - 1}
+                    {y === 2026 ? "2026 vs Orç. 2026" : `${y} vs ${y - 1}`}
                   </option>
                 ))}
               </select>

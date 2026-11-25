@@ -1,0 +1,61 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  decodeCsvBuffer,
+  parseRafitec2026Csv,
+  resolveRafitecEntitySlug,
+} from "../src/lib/budget/rafitec-import";
+
+describe("Importador e Reconciliação Painel Rafitec 2026 (historico/data.csv)", () => {
+  const csvPath = path.resolve(process.cwd(), "historico", "data.csv");
+  const csvContent = decodeCsvBuffer(fs.readFileSync(csvPath));
+  const parsed = parseRafitec2026Csv(csvContent);
+
+  it("consolida exatamente as 16 entidades oficiais e 192 lançamentos mensais (16 x 12)", () => {
+    expect(parsed.entities).toHaveLength(16);
+    expect(parsed.budgets).toHaveLength(192);
+
+    const realizedRows = parsed.budgets.filter((b) => b.entry_kind === "realized");
+    const projectedRows = parsed.budgets.filter((b) => b.entry_kind === "projected");
+    expect(realizedRows).toHaveLength(160);
+    expect(projectedRows).toHaveLength(32);
+    expect(projectedRows.every((r) => (r.month === 11 || r.month === 12) && r.is_projected)).toBe(
+      true
+    );
+  });
+
+  it("reconcilia ao centavo o Total Geral de Jan–Out/2026 e o Orçado 2026 da planilha", () => {
+    expect(parsed.totals.realizedJanOct).toBeCloseTo(283_514_582.52, 2);
+    expect(parsed.totals.budgeted2026).toBeCloseTo(343_848_279.14, 2);
+    expect(parsed.totals.closing2026).toBeCloseTo(340_507_277.59, 2);
+  });
+
+  it("aplica a média apenas dos meses ativos (> R$ 1) para Big Bag Paraná, Piraquara e Manaus", () => {
+    const bbParana = parsed.summaries.find((s) => s.slug === "fabrica-big-bag-parana")!;
+    expect(bbParana.activeMonthsCount).toBe(5);
+    expect(bbParana.projectedMonthlyAvg).toBeCloseTo(149_148.18, 2);
+
+    const piraquara = parsed.summaries.find((s) => s.slug === "piraquara")!;
+    expect(piraquara.activeMonthsCount).toBe(4);
+    expect(piraquara.projectedMonthlyAvg).toBeCloseTo(117_191.99, 2);
+
+    const manaus = parsed.summaries.find((s) => s.slug === "fabrica-implamerica")!;
+    expect(manaus.activeMonthsCount).toBe(10);
+    expect(manaus.projectedMonthlyAvg).toBeCloseTo(1_787_589.38, 2);
+
+    const manausNov = parsed.budgets.find(
+      (b) => b.entity_slug === "fabrica-implamerica" && b.month === 11
+    )!;
+    expect(manausNov.entry_kind).toBe("projected");
+    expect(manausNov.total_expense).toBeCloseTo(1_787_589.38, 2);
+  });
+
+  it("resolve apelidos e variações de nomes para importação futura do orçamento 2027", () => {
+    expect(resolveRafitecEntitySlug("FÁBRICA 01")).toBe("fabrica-1");
+    expect(resolveRafitecEntitySlug("Fábrica Beltrão")).toBe("fabrica-beltrao");
+    expect(resolveRafitecEntitySlug("PCP / CLICHERIA")).toBe("pcp-clicheria");
+    expect(resolveRafitecEntitySlug("PCP/CLICHERIA")).toBe("pcp-clicheria");
+    expect(resolveRafitecEntitySlug("Clicheria")).toBe("pcp-clicheria");
+  });
+});
