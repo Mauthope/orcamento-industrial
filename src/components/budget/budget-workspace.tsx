@@ -78,6 +78,7 @@ function toDrafts(rows: MonthlyBudgetRecord[]): MonthDraft[] {
     improvement_expense: String(r.improvement_expense),
     units_produced: String(r.units_produced),
     industrialization_cost: String(r.industrialization_cost),
+    employee_cost: String(r.employee_cost ?? 0),
     budgeted_reference_expense: r.budgeted_reference_expense,
     notes: r.notes ?? "",
   }));
@@ -272,7 +273,7 @@ export function BudgetWorkspace({ user, initialEntities, initialBudget }: Budget
 
   const handleDraftChange = (
     month: number,
-    field: keyof Omit<MonthDraft, "month" | "entry_kind">,
+    field: keyof Omit<MonthDraft, "month" | "entry_kind" | "budgeted_reference_expense">,
     value: string
   ) => {
     setDrafts((prev) => prev.map((d) => (d.month === month ? { ...d, [field]: value } : d)));

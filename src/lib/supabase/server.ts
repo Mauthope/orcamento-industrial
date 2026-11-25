@@ -38,6 +38,7 @@ function normalizeEntity(raw: Record<string, unknown>): EntityRecord {
     pis_cofins_rate: Number(raw.pis_cofins_rate ?? 0.0925),
     tracks_rent: Boolean(raw.tracks_rent),
     tracks_investment: Boolean(raw.tracks_investment),
+    tracks_employee_cost: Boolean(raw.tracks_employee_cost),
     sort_order: Number(raw.sort_order ?? 100),
     is_active: Boolean(raw.is_active ?? true),
     created_at: raw.created_at ? String(raw.created_at) : undefined,
@@ -71,6 +72,9 @@ function normalizeBudget(raw: Record<string, unknown>): MonthlyBudgetRecord {
     units_produced: Number(raw.units_produced ?? 0),
     industrialization_cost: Number(raw.industrialization_cost ?? 0),
     budgeted_reference_expense: Number(raw.budgeted_reference_expense ?? 0),
+    budgeted_reference_volume_kg: Number(raw.budgeted_reference_volume_kg ?? 0),
+    employee_cost: Number(raw.employee_cost ?? 0),
+    budgeted_reference_employee_cost: Number(raw.budgeted_reference_employee_cost ?? 0),
     notes: raw.notes ? String(raw.notes) : null,
   };
 }

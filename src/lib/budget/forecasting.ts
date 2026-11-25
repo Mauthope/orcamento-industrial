@@ -233,6 +233,9 @@ export class StatisticalForecastProvider implements ForecastProvider {
     const recentExpAvg = weightedRecentAverage(entityHistory.map((r) => r.total_expense));
     const recentUnitsAvg = weightedRecentAverage(entityHistory.map((r) => r.units_produced));
     const recentIndAvg = weightedRecentAverage(entityHistory.map((r) => r.industrialization_cost));
+    const recentEmpAvg = weightedRecentAverage(
+      entityHistory.map((r) => r.employee_cost ?? 0).filter((v) => v > 0)
+    );
 
     // Contas fixas (depreciação e aluguel) herdam o patamar mensal recente
     const lastDep =
@@ -251,13 +254,15 @@ export class StatisticalForecastProvider implements ForecastProvider {
         entityHistory.find((r) => r.year === targetYear - 1 && r.month === month) ??
         entityHistory.find((r) => r.year === targetYear - 2 && r.month === month);
 
-      const baseVol = entity.volume_source_entity_id
-        ? 0
-        : eqRow && eqRow.volume_kg > 0
-          ? eqRow.volume_kg
-          : eqAllocMonthlyVol > 0
-            ? eqAllocMonthlyVol
-            : recentVolAvg;
+      // Se o mês equivalente histórico teve despesa mas produção nula (anulada), mantém volume 0
+      const baseVol =
+        entity.volume_source_entity_id || entity.tracks_employee_cost
+          ? 0
+          : eqRow
+            ? eqRow.volume_kg
+            : eqAllocMonthlyVol > 0
+              ? eqAllocMonthlyVol
+              : recentVolAvg;
 
       const baseExp =
         eqRow && eqRow.total_expense > 0
@@ -280,12 +285,21 @@ export class StatisticalForecastProvider implements ForecastProvider {
           : recentIndAvg
         : 0;
 
+      const baseEmp = entity.tracks_employee_cost
+        ? eqRow && (eqRow.employee_cost ?? 0) > 0
+          ? (eqRow.employee_cost ?? 0)
+          : recentEmpAvg
+        : 0;
+
       return {
         entity_id: entity.id,
         year: targetYear,
         month,
         entry_kind: "budgeted",
-        volume_kg: entity.volume_source_entity_id ? 0 : round2(baseVol * volumeMultiplier),
+        volume_kg:
+          entity.volume_source_entity_id || entity.tracks_employee_cost
+            ? 0
+            : round2(baseVol * volumeMultiplier),
         total_expense: round2(baseExp * expenseMultiplier),
         depreciation_expense: round2(eqRow?.depreciation_expense || lastDep),
         rent_expense: entity.tracks_rent ? round2(eqRow?.rent_expense || lastRent) : 0,
@@ -295,6 +309,7 @@ export class StatisticalForecastProvider implements ForecastProvider {
         industrialization_cost: entity.tracks_industrialization
           ? round2(baseInd * expenseMultiplier)
           : 0,
+        employee_cost: entity.tracks_employee_cost ? round2(baseEmp * expenseMultiplier) : 0,
         notes: null,
       };
     });

@@ -38,6 +38,9 @@ export function computeMonthMetrics(
   const pisCofinsDiscount = row.industrialization_cost * pisCofinsRate;
   const netIndustrialization = row.industrialization_cost - pisCofinsDiscount;
   const budgetedReferenceExpense = row.budgeted_reference_expense ?? 0;
+  const budgetedReferenceVolumeKg = row.budgeted_reference_volume_kg ?? 0;
+  const employeeCost = row.employee_cost ?? 0;
+  const budgetedReferenceEmployeeCost = row.budgeted_reference_employee_cost ?? 0;
 
   return {
     month: row.month,
@@ -61,6 +64,9 @@ export function computeMonthMetrics(
     pisCofinsDiscount,
     netIndustrialization,
     budgetedReferenceExpense,
+    budgetedReferenceVolumeKg,
+    employeeCost,
+    budgetedReferenceEmployeeCost,
   };
 }
 
@@ -70,16 +76,21 @@ export function createEmptySemesterSummary(year: number, semester: 1 | 2): Semes
     semester,
     entryKind: "realized",
     monthsCount: 0,
+    monthsWithVolumeCount: 0,
     realizedMonthsCount: 0,
     projectedMonthsCount: 0,
     budgetedMonthsCount: 0,
     volumeKg: 0,
     totalExpense: 0,
+    expenseWithVolume: 0,
+    expenseExclDepWithVolume: 0,
     realizedExpense: 0,
     realizedExpenseExclDep: 0,
     projectedExpense: 0,
     projectedExpenseExclDep: 0,
     budgetedReferenceExpense: 0,
+    employeeCostAvg: null,
+    employeeCostMonthsCount: 0,
     depreciationExpense: 0,
     rentExpense: 0,
     investmentExpense: 0,
@@ -109,12 +120,18 @@ export function aggregateSemesterMetrics(
   }
 
   let volumeKg = 0;
+  let monthsWithVolumeCount = 0;
   let totalExpense = 0;
+  let expenseWithVolume = 0;
+  let expenseExclDepWithVolume = 0;
+  let expenseExclDepAndRentWithVolume = 0;
   let realizedExpense = 0;
   let realizedExpenseExclDep = 0;
   let projectedExpense = 0;
   let projectedExpenseExclDep = 0;
   let budgetedReferenceExpense = 0;
+  let employeeCostSum = 0;
+  let employeeCostMonthsCount = 0;
   let depreciationExpense = 0;
   let rentExpense = 0;
   let investmentExpense = 0;
@@ -137,6 +154,18 @@ export function aggregateSemesterMetrics(
     unitsProduced += m.unitsProduced;
     industrializationCost += m.industrializationCost;
     pisCofinsDiscount += m.pisCofinsDiscount;
+
+    if (m.volumeKg > 0) {
+      monthsWithVolumeCount += 1;
+      expenseWithVolume += m.totalExpense;
+      expenseExclDepWithVolume += m.expenseExclDep;
+      expenseExclDepAndRentWithVolume += m.expenseExclDepAndRent;
+    }
+
+    if (m.employeeCost > 0) {
+      employeeCostSum += m.employeeCost;
+      employeeCostMonthsCount += 1;
+    }
 
     if (m.entryKind === "budgeted") {
       budgetedMonthsCount += 1;
@@ -169,16 +198,21 @@ export function aggregateSemesterMetrics(
     semester,
     entryKind,
     monthsCount: months.length,
+    monthsWithVolumeCount,
     realizedMonthsCount,
     projectedMonthsCount,
     budgetedMonthsCount,
     volumeKg,
     totalExpense,
+    expenseWithVolume,
+    expenseExclDepWithVolume,
     realizedExpense,
     realizedExpenseExclDep,
     projectedExpense,
     projectedExpenseExclDep,
     budgetedReferenceExpense,
+    employeeCostAvg: safeDivide(employeeCostSum, employeeCostMonthsCount),
+    employeeCostMonthsCount,
     depreciationExpense,
     rentExpense,
     investmentExpense,
@@ -190,9 +224,10 @@ export function aggregateSemesterMetrics(
     industrializationCost,
     pisCofinsDiscount,
     netIndustrialization: industrializationCost - pisCofinsDiscount,
-    costPerKg: safeDivide(totalExpense, volumeKg),
-    costPerKgExclDep: safeDivide(expenseExclDep, volumeKg),
-    costPerKgExclDepAndRent: safeDivide(expenseExclDepAndRent, volumeKg),
+    // Desconsidera meses com volume nulo (anulado) no cálculo de R$/kg para evitar distorção
+    costPerKg: safeDivide(expenseWithVolume, volumeKg),
+    costPerKgExclDep: safeDivide(expenseExclDepWithVolume, volumeKg),
+    costPerKgExclDepAndRent: safeDivide(expenseExclDepAndRentWithVolume, volumeKg),
     costPerUnit: safeDivide(totalExpense, unitsProduced),
     industrializationPerUnit: safeDivide(industrializationCost, unitsProduced),
   };

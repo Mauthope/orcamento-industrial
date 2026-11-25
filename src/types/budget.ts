@@ -48,6 +48,7 @@ export interface EntityRecord {
   pis_cofins_rate: number;
   tracks_rent: boolean;
   tracks_investment: boolean;
+  tracks_employee_cost?: boolean;
   sort_order: number;
   is_active: boolean;
   created_at?: string;
@@ -70,6 +71,9 @@ export interface MonthlyBudgetRecord {
   units_produced: number;
   industrialization_cost: number;
   budgeted_reference_expense?: number;
+  budgeted_reference_volume_kg?: number;
+  employee_cost?: number;
+  budgeted_reference_employee_cost?: number;
   is_projected?: boolean;
   notes?: string | null;
 }
@@ -108,6 +112,9 @@ export interface ComputedMonthMetrics {
   pisCofinsDiscount: number;
   netIndustrialization: number;
   budgetedReferenceExpense: number;
+  budgetedReferenceVolumeKg: number;
+  employeeCost: number;
+  budgetedReferenceEmployeeCost: number;
 }
 
 export interface SemesterSummary {
@@ -115,6 +122,7 @@ export interface SemesterSummary {
   semester: PeriodScope;
   entryKind: EntryKind;
   monthsCount: number;
+  monthsWithVolumeCount?: number;
   realizedMonthsCount?: number;
   projectedMonthsCount?: number;
   budgetedMonthsCount?: number;
@@ -123,11 +131,15 @@ export interface SemesterSummary {
   isProjected?: boolean;
   volumeKg: number;
   totalExpense: number;
+  expenseWithVolume?: number;
+  expenseExclDepWithVolume?: number;
   realizedExpense?: number;
   realizedExpenseExclDep?: number;
   projectedExpense?: number;
   projectedExpenseExclDep?: number;
   budgetedReferenceExpense?: number;
+  employeeCostAvg?: number | null;
+  employeeCostMonthsCount?: number;
   depreciationExpense: number;
   rentExpense: number;
   investmentExpense: number;
@@ -161,6 +173,7 @@ export interface EntityComparisonRow {
   tracksIndustrialization: boolean;
   industrializationLabel: string;
   tracksRent: boolean;
+  tracksEmployeeCost?: boolean;
   isVirtualConsolidation?: boolean;
   current: SemesterSummary;
   equivalent: SemesterSummary;
@@ -173,6 +186,7 @@ export interface EntityComparisonRow {
     costPerKgExclDep: DeltaMetric;
     unitsProduced: DeltaMetric;
     costPerUnit: DeltaMetric;
+    employeeCost?: DeltaMetric;
   };
   deltasVsPrevious: {
     volumeKg: DeltaMetric;

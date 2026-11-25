@@ -10,6 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   formatCompactCurrency,
+  formatCurrency,
   formatDeltaPct,
   formatTons,
   formatUnitCurrency,
@@ -279,7 +280,7 @@ export function EntityExecutiveTable({
                 </span>
               </th>
               <th className="py-3 px-3 text-right">
-                R$/kg
+                {iconKind === "support" ? "R$/kg ou Custo/Func." : "R$/kg"}
                 <span className="block text-[10px] font-semibold text-slate-500 normal-case tracking-normal">
                   {targetLabel} vs {equivalentLabel}
                 </span>
@@ -316,21 +317,25 @@ export function EntityExecutiveTable({
                     </div>
                   </td>
                   <td className="py-3 px-3 text-right">
-                    <ComparisonCell
-                      currentText={formatTons(row.current.volumeKg)}
-                      equivalentText={formatTons(row.equivalent.volumeKg)}
-                      equivalentLabel={equivalentLabel}
-                      delta={row.deltasVsEquivalent.volumeKg}
-                      actualNumeric={
-                        fp && !fp.volumeSourceEntityId ? row.current.volumeKg : null
-                      }
-                      band={showFp && fp && !fp.volumeSourceEntityId ? fp.bands.volumeKg : undefined}
-                      formattedP50={
-                        showFp && fp && !fp.volumeSourceEntityId
-                          ? formatTons(fp.bands.volumeKg.p50)
-                          : undefined
-                      }
-                    />
+                    {row.tracksEmployeeCost ? (
+                      <span className="text-slate-400 font-semibold">-</span>
+                    ) : (
+                      <ComparisonCell
+                        currentText={row.current.volumeKg > 0 ? formatTons(row.current.volumeKg) : "-"}
+                        equivalentText={row.equivalent.volumeKg > 0 ? formatTons(row.equivalent.volumeKg) : "-"}
+                        equivalentLabel={equivalentLabel}
+                        delta={row.deltasVsEquivalent.volumeKg}
+                        actualNumeric={
+                          fp && !fp.volumeSourceEntityId ? row.current.volumeKg : null
+                        }
+                        band={showFp && fp && !fp.volumeSourceEntityId ? fp.bands.volumeKg : undefined}
+                        formattedP50={
+                          showFp && fp && !fp.volumeSourceEntityId && fp.bands.volumeKg.p50 > 0
+                            ? formatTons(fp.bands.volumeKg.p50)
+                            : undefined
+                        }
+                      />
+                    )}
                   </td>
                   <td className="py-3 px-3 text-right">
                     <ComparisonCell
@@ -346,18 +351,43 @@ export function EntityExecutiveTable({
                     />
                   </td>
                   <td className="py-3 px-3 text-right">
-                    <ComparisonCell
-                      currentText={formatUnitCurrency(getCostKg(row, "current"), "kg")}
-                      equivalentText={formatUnitCurrency(getCostKg(row, "equivalent"), "kg")}
-                      equivalentLabel={equivalentLabel}
-                      delta={getDeltaCostKg(row)}
-                      actualNumeric={getCostKg(row, "current")}
-                      band={showFp && fp ? fp.bands.costPerKg : undefined}
-                      formattedP50={
-                        showFp && fp ? formatUnitCurrency(fp.bands.costPerKg.p50, "kg") : undefined
-                      }
-                      emphasize
-                    />
+                    {row.tracksEmployeeCost ? (
+                      <ComparisonCell
+                        currentText={
+                          row.current.employeeCostAvg != null
+                            ? `${formatCurrency(row.current.employeeCostAvg, 2)}/func`
+                            : "-"
+                        }
+                        equivalentText={
+                          row.equivalent.employeeCostAvg != null
+                            ? `${formatCurrency(row.equivalent.employeeCostAvg, 2)}/func`
+                            : "-"
+                        }
+                        equivalentLabel={equivalentLabel}
+                        delta={
+                          row.deltasVsEquivalent.employeeCost ?? {
+                            delta: null,
+                            sentiment: "neutral",
+                          }
+                        }
+                        emphasize
+                      />
+                    ) : (
+                      <ComparisonCell
+                        currentText={formatUnitCurrency(getCostKg(row, "current"), "kg")}
+                        equivalentText={formatUnitCurrency(getCostKg(row, "equivalent"), "kg")}
+                        equivalentLabel={equivalentLabel}
+                        delta={getDeltaCostKg(row)}
+                        actualNumeric={getCostKg(row, "current")}
+                        band={showFp && fp ? fp.bands.costPerKg : undefined}
+                        formattedP50={
+                          showFp && fp && fp.bands.costPerKg.p50 > 0
+                            ? formatUnitCurrency(fp.bands.costPerKg.p50, "kg")
+                            : undefined
+                        }
+                        emphasize
+                      />
+                    )}
                   </td>
                   {iconKind === "factory" && (
                     <td className="py-3 px-3 text-right">
@@ -403,21 +433,50 @@ export function EntityExecutiveTable({
                   <h3 className="font-heading font-black text-sm text-slate-950">{row.name}</h3>
                   <PeriodBadge summary={row.current} />
                 </div>
-                <DeltaPill metric={getDeltaCostKg(row)} />
+                <DeltaPill
+                  metric={
+                    row.tracksEmployeeCost
+                      ? (row.deltasVsEquivalent.employeeCost ?? { delta: null, sentiment: "neutral" })
+                      : getDeltaCostKg(row)
+                  }
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <MobileMetricTile
-                  label={`R$/kg (${targetLabel})`}
-                  currentText={formatUnitCurrency(getCostKg(row, "current"), "kg")}
-                  equivalentText={formatUnitCurrency(getCostKg(row, "equivalent"), "kg")}
-                  equivalentLabel={equivalentLabel}
-                  delta={getDeltaCostKg(row)}
-                  formattedP50={
-                    showFp && fp ? formatUnitCurrency(fp.bands.costPerKg.p50, "kg") : undefined
-                  }
-                  emphasize
-                />
+                {row.tracksEmployeeCost ? (
+                  <MobileMetricTile
+                    label={`Custo/Func. (${targetLabel})`}
+                    currentText={
+                      row.current.employeeCostAvg != null
+                        ? `${formatCurrency(row.current.employeeCostAvg, 2)}/func`
+                        : "-"
+                    }
+                    equivalentText={
+                      row.equivalent.employeeCostAvg != null
+                        ? `${formatCurrency(row.equivalent.employeeCostAvg, 2)}/func`
+                        : "-"
+                    }
+                    equivalentLabel={equivalentLabel}
+                    delta={
+                      row.deltasVsEquivalent.employeeCost ?? { delta: null, sentiment: "neutral" }
+                    }
+                    emphasize
+                  />
+                ) : (
+                  <MobileMetricTile
+                    label={`R$/kg (${targetLabel})`}
+                    currentText={formatUnitCurrency(getCostKg(row, "current"), "kg")}
+                    equivalentText={formatUnitCurrency(getCostKg(row, "equivalent"), "kg")}
+                    equivalentLabel={equivalentLabel}
+                    delta={getDeltaCostKg(row)}
+                    formattedP50={
+                      showFp && fp && fp.bands.costPerKg.p50 > 0
+                        ? formatUnitCurrency(fp.bands.costPerKg.p50, "kg")
+                        : undefined
+                    }
+                    emphasize
+                  />
+                )}
                 <MobileMetricTile
                   label={`${expenseLabel} (${targetLabel})`}
                   currentText={formatCompactCurrency(getExpense(row, "current"))}
@@ -428,18 +487,22 @@ export function EntityExecutiveTable({
                     showFp && fp ? formatCompactCurrency(fp.bands.totalExpense.p50) : undefined
                   }
                 />
-                <MobileMetricTile
-                  label={`Volume (${targetLabel})`}
-                  currentText={formatTons(row.current.volumeKg)}
-                  equivalentText={formatTons(row.equivalent.volumeKg)}
-                  equivalentLabel={equivalentLabel}
-                  delta={row.deltasVsEquivalent.volumeKg}
-                  formattedP50={
-                    showFp && fp && !fp.volumeSourceEntityId
-                      ? formatTons(fp.bands.volumeKg.p50)
-                      : undefined
-                  }
-                />
+                {!row.tracksEmployeeCost && (
+                  <MobileMetricTile
+                    label={`Volume (${targetLabel})`}
+                    currentText={row.current.volumeKg > 0 ? formatTons(row.current.volumeKg) : "-"}
+                    equivalentText={
+                      row.equivalent.volumeKg > 0 ? formatTons(row.equivalent.volumeKg) : "-"
+                    }
+                    equivalentLabel={equivalentLabel}
+                    delta={row.deltasVsEquivalent.volumeKg}
+                    formattedP50={
+                      showFp && fp && !fp.volumeSourceEntityId && fp.bands.volumeKg.p50 > 0
+                        ? formatTons(fp.bands.volumeKg.p50)
+                        : undefined
+                    }
+                  />
+                )}
                 {row.tracksUnits ? (
                   <MobileMetricTile
                     label={`R$/un (${targetLabel})`}

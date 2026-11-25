@@ -31,6 +31,7 @@ export interface MonthDraft {
   improvement_expense: string;
   units_produced: string;
   industrialization_cost: string;
+  employee_cost?: string;
   budgeted_reference_expense?: number;
   notes: string;
 }
@@ -74,6 +75,9 @@ export function draftsToMonthlyRecords(
     improvement_expense: Math.max(0, parseLocaleNumber(d.improvement_expense)),
     units_produced: Math.max(0, parseLocaleNumber(d.units_produced)),
     industrialization_cost: Math.max(0, parseLocaleNumber(d.industrialization_cost)),
+    ...(d.employee_cost !== undefined
+      ? { employee_cost: Math.max(0, parseLocaleNumber(d.employee_cost)) }
+      : {}),
     ...(d.budgeted_reference_expense !== undefined
       ? { budgeted_reference_expense: d.budgeted_reference_expense }
       : {}),
@@ -345,48 +349,89 @@ export function MonthlyBudgetGrid({
           </thead>
 
           <tbody className="divide-y divide-slate-200">
-            {/* Volume (kg) */}
-            <tr>
-              <td className="py-2 px-3 font-extrabold text-slate-900 sticky left-0 bg-white">
-                {hasLinkedVolume ? "Volume Herdado (kg)" : "Volume Produzido/Proj. (kg)"}
-              </td>
-              {drafts.map((d, i) => (
-                <td
-                  key={d.month}
-                  className={cn("py-1.5 px-1.5 text-right", projectedSet.has(d.month) && "bg-violet-50/35")}
-                >
-                  {hasLinkedVolume ? (
-                    <span
-                      className={cn(
-                        "font-semibold px-2",
-                        projectedSet.has(d.month) ? "text-violet-900 font-bold" : "text-slate-600"
-                      )}
-                    >
-                      {formatWeightKg(computedMonths[i]?.volumeKg ?? 0)}
-                    </span>
-                  ) : (
+            {/* Volume (kg) ou Custo Funcionário */}
+            {entity.tracks_employee_cost ? (
+              <tr>
+                <td className="py-2 px-3 font-extrabold text-slate-900 sticky left-0 bg-white">
+                  Custo Funcionário (R$/func)
+                </td>
+                {drafts.map((d) => (
+                  <td
+                    key={d.month}
+                    className={cn("py-1.5 px-1.5", projectedSet.has(d.month) && "bg-violet-50/35")}
+                  >
                     <input
                       type="text"
                       inputMode="decimal"
-                      value={d.volume_kg}
-                      onChange={(e) => onDraftChange(d.month, "volume_kg", e.target.value)}
+                      value={d.employee_cost ?? "0"}
+                      onChange={(e) => onDraftChange(d.month, "employee_cost", e.target.value)}
                       className={inputStyle(d.month)}
                     />
+                  </td>
+                ))}
+                <td
+                  className={cn(
+                    "py-2 px-3 text-right font-black",
+                    hasAnyProjected ? "bg-violet-50 text-violet-950" : "bg-sky-50/40 text-slate-950"
+                  )}
+                >
+                  {currSummary.employeeCostAvg != null
+                    ? formatCurrency(currSummary.employeeCostAvg, 2)
+                    : "-"}
+                </td>
+                <td className="py-2 px-3 text-center bg-slate-50 font-black">
+                  {formatDeltaPct(
+                    classifyDelta(
+                      currSummary.employeeCostAvg ?? null,
+                      eqSummary.employeeCostAvg ?? null,
+                      false
+                    ).delta
                   )}
                 </td>
-              ))}
-              <td
-                className={cn(
-                  "py-2 px-3 text-right font-black",
-                  hasAnyProjected ? "bg-violet-50 text-violet-950" : "bg-sky-50/40 text-slate-950"
-                )}
-              >
-                {formatWeightKg(currSummary.volumeKg)}
-              </td>
-              <td className="py-2 px-3 text-center bg-slate-50 font-black">
-                {formatDeltaPct(deltaVolume.delta)}
-              </td>
-            </tr>
+              </tr>
+            ) : (
+              <tr>
+                <td className="py-2 px-3 font-extrabold text-slate-900 sticky left-0 bg-white">
+                  {hasLinkedVolume ? "Volume Herdado (kg)" : "Volume Produzido/Proj. (kg)"}
+                </td>
+                {drafts.map((d, i) => (
+                  <td
+                    key={d.month}
+                    className={cn("py-1.5 px-1.5 text-right", projectedSet.has(d.month) && "bg-violet-50/35")}
+                  >
+                    {hasLinkedVolume ? (
+                      <span
+                        className={cn(
+                          "font-semibold px-2",
+                          projectedSet.has(d.month) ? "text-violet-900 font-bold" : "text-slate-600"
+                        )}
+                      >
+                        {formatWeightKg(computedMonths[i]?.volumeKg ?? 0)}
+                      </span>
+                    ) : (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={d.volume_kg}
+                        onChange={(e) => onDraftChange(d.month, "volume_kg", e.target.value)}
+                        className={inputStyle(d.month)}
+                      />
+                    )}
+                  </td>
+                ))}
+                <td
+                  className={cn(
+                    "py-2 px-3 text-right font-black",
+                    hasAnyProjected ? "bg-violet-50 text-violet-950" : "bg-sky-50/40 text-slate-950"
+                  )}
+                >
+                  {formatWeightKg(currSummary.volumeKg)}
+                </td>
+                <td className="py-2 px-3 text-center bg-slate-50 font-black">
+                  {formatDeltaPct(deltaVolume.delta)}
+                </td>
+              </tr>
+            )}
 
             {/* Gastos Total */}
             <tr>
@@ -440,7 +485,8 @@ export function MonthlyBudgetGrid({
               </tr>
             )}
 
-            {/* R$/KG calculado */}
+            {/* R$/KG calculado (oculto para áreas de apoio com Custo Funcionário) */}
+            {!entity.tracks_employee_cost && (
             <tr className={cn(hasAnyProjected ? "bg-violet-50/70" : "bg-slate-50/80")}>
               <td
                 className={cn(
@@ -482,6 +528,7 @@ export function MonthlyBudgetGrid({
                 {formatDeltaPct(deltaCostKg.delta)}
               </td>
             </tr>
+            )}
 
             {/* Depreciação */}
             <tr>

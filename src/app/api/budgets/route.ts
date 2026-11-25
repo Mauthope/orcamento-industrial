@@ -34,6 +34,7 @@ const monthRowSchema = z.object({
   improvement_expense: nonNegativeAmount.default(0),
   units_produced: nonNegativeAmount.default(0),
   industrialization_cost: nonNegativeAmount.default(0),
+  employee_cost: nonNegativeAmount.optional(),
   budgeted_reference_expense: nonNegativeAmount.optional(),
   notes: z.string().max(400).nullable().optional(),
 });
@@ -297,6 +298,7 @@ export async function PUT(request: NextRequest) {
       improvement_expense: r.improvement_expense,
       units_produced: r.units_produced,
       industrialization_cost: r.industrialization_cost,
+      ...(r.employee_cost !== undefined ? { employee_cost: r.employee_cost } : {}),
       ...(r.budgeted_reference_expense !== undefined
         ? { budgeted_reference_expense: r.budgeted_reference_expense }
         : {}),

@@ -12,6 +12,7 @@ export interface RafitecEntitySeed {
   pis_cofins_rate: number;
   tracks_rent: boolean;
   tracks_investment: boolean;
+  tracks_employee_cost?: boolean;
   sort_order: number;
 }
 
@@ -255,6 +256,7 @@ export const RAFITEC_ENTITIES_CONFIG: RafitecEntitySeed[] = [
     pis_cofins_rate: 0.0925,
     tracks_rent: true,
     tracks_investment: false,
+    tracks_employee_cost: true,
     sort_order: 130,
   },
   {
@@ -269,6 +271,7 @@ export const RAFITEC_ENTITIES_CONFIG: RafitecEntitySeed[] = [
     pis_cofins_rate: 0.0925,
     tracks_rent: true,
     tracks_investment: false,
+    tracks_employee_cost: false,
     sort_order: 140,
   },
   {
@@ -283,6 +286,7 @@ export const RAFITEC_ENTITIES_CONFIG: RafitecEntitySeed[] = [
     pis_cofins_rate: 0.0925,
     tracks_rent: true,
     tracks_investment: false,
+    tracks_employee_cost: true,
     sort_order: 150,
   },
   {
@@ -297,6 +301,7 @@ export const RAFITEC_ENTITIES_CONFIG: RafitecEntitySeed[] = [
     pis_cofins_rate: 0.0925,
     tracks_rent: false,
     tracks_investment: false,
+    tracks_employee_cost: true,
     sort_order: 160,
   },
 ];
@@ -305,6 +310,7 @@ const ALIAS_TO_SLUG: Record<string, string> = {
   "FABRICA 01": "fabrica-1",
   "FABRICA 02": "fabrica-2",
   "FABRICA 03": "fabrica-3",
+  "FARBICA AGRO": "fabrica-agro",
   "BELTRAO": "fabrica-beltrao",
   "ESPLANADA": "fabrica-esplanada",
   "IMPLAMERICA": "fabrica-implamerica",
@@ -482,5 +488,158 @@ export function parseRafitec2026Csv(csvContent: string): ParsedRafitec2026Result
       closing2026: Number((totalRealizedJanOct + totalProjectedNovDec).toFixed(2)),
       budgeted2026: Number(totalBudgeted2026.toFixed(2)),
     },
+  };
+}
+
+export interface RafitecProductionPatchRow {
+  entity_slug: string;
+  year: number;
+  month: number;
+  tracks_employee_cost: boolean;
+  volume_kg: number;
+  budgeted_reference_volume_kg: number;
+  employee_cost: number;
+  budgeted_reference_employee_cost: number;
+}
+
+export interface ParsedRafitecProductionResult {
+  rows: RafitecProductionPatchRow[];
+  entitiesProcessed: string[];
+  employeeCostSlugs: string[];
+  productionSlugs: string[];
+}
+
+export function parseRafitec2026ProductionCsv(csvContent: string): ParsedRafitecProductionResult {
+  const lines = csvContent.split(/\r?\n/);
+
+  const buckets = new Map<
+    string,
+    {
+      hasProduction: boolean;
+      hasEmployeeCost: boolean;
+      realProd: (number | null)[];
+      orcProd: (number | null)[];
+      realEmp: (number | null)[];
+      orcEmp: (number | null)[];
+    }
+  >();
+
+  let currentSlug: string | null = null;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const cols = line.split(",");
+    const c0 = (cols[0] ?? "").trim();
+    const c1 = (cols[1] ?? "").trim();
+    const c2 = (cols[2] ?? "").trim();
+
+    // Linha de cabeçalho de entidade: "FÁBRICA 01,,"
+    if (c0 && c1 === "" && c2 === "") {
+      const slug = resolveRafitecEntitySlug(c0);
+      if (!slug) {
+        throw new Error(`Entidade não mapeada no CSV de produção: "${c0}"`);
+      }
+      currentSlug = slug;
+      if (!buckets.has(slug)) {
+        buckets.set(slug, {
+          hasProduction: false,
+          hasEmployeeCost: false,
+          realProd: Array(12).fill(null),
+          orcProd: Array(12).fill(null),
+          realEmp: Array(12).fill(null),
+          orcEmp: Array(12).fill(null),
+        });
+      }
+      continue;
+    }
+
+    if (c0.toUpperCase() === "TIPO" || !currentSlug) continue;
+
+    const tipoNorm = normalizeCcKey(c0);
+    const match = c1.match(/^(\d{2})\/(\d{4})-(.+)$/);
+    if (!match) continue;
+    const month = Number(match[1]);
+    const year = Number(match[2]);
+    const kindStr = normalizeCcKey(match[3]);
+    if (year !== 2026 || month < 1 || month > 12) continue;
+
+    const val =
+      !c2 || c2.toLowerCase().includes("em branco")
+        ? null
+        : Number(c2.replace(",", "."));
+    const numericVal = val !== null && Number.isFinite(val) ? round4(Math.max(0, val)) : null;
+
+    const bucket = buckets.get(currentSlug)!;
+    if (tipoNorm === "PRODUCAO") {
+      bucket.hasProduction = true;
+      if (kindStr === "REALIZADO") bucket.realProd[month - 1] = numericVal;
+      else if (kindStr === "ORCADO") bucket.orcProd[month - 1] = numericVal;
+    } else if (tipoNorm === "CUSTO FUNCIONARIO") {
+      bucket.hasEmployeeCost = true;
+      if (kindStr === "REALIZADO") bucket.realEmp[month - 1] = numericVal;
+      else if (kindStr === "ORCADO") bucket.orcEmp[month - 1] = numericVal;
+    }
+  }
+
+  const rows: RafitecProductionPatchRow[] = [];
+  const employeeCostSlugs: string[] = [];
+  const productionSlugs: string[] = [];
+
+  for (const [slug, b] of buckets.entries()) {
+    const isEmployeeEntity = b.hasEmployeeCost && !b.hasProduction;
+    if (isEmployeeEntity) employeeCostSlugs.push(slug);
+    else if (b.hasProduction) productionSlugs.push(slug);
+
+    // Calcula média dos meses ativos (Jan–Out) para projetar Nov e Dez/2026 mantendo consistência com os gastos
+    const activeProd = b.realProd
+      .slice(0, 10)
+      .filter((v): v is number => v !== null && v > 0);
+    const avgProjProd =
+      activeProd.length > 0
+        ? round4(activeProd.reduce((s, v) => s + v, 0) / activeProd.length)
+        : 0;
+
+    const activeEmp = b.realEmp
+      .slice(0, 10)
+      .filter((v): v is number => v !== null && v > 0);
+    const avgProjEmp =
+      activeEmp.length > 0
+        ? round4(activeEmp.reduce((s, v) => s + v, 0) / activeEmp.length)
+        : 0;
+
+    for (let m = 1; m <= 12; m++) {
+      const isNovDec = m >= 11;
+      const vol = isEmployeeEntity
+        ? 0
+        : isNovDec
+          ? avgProjProd
+          : (b.realProd[m - 1] ?? 0);
+      const refVol = isEmployeeEntity ? 0 : (b.orcProd[m - 1] ?? 0);
+      const emp = isEmployeeEntity
+        ? isNovDec
+          ? avgProjEmp
+          : (b.realEmp[m - 1] ?? 0)
+        : 0;
+      const refEmp = isEmployeeEntity ? (b.orcEmp[m - 1] ?? 0) : 0;
+
+      rows.push({
+        entity_slug: slug,
+        year: 2026,
+        month: m,
+        tracks_employee_cost: isEmployeeEntity,
+        volume_kg: vol,
+        budgeted_reference_volume_kg: refVol,
+        employee_cost: emp,
+        budgeted_reference_employee_cost: refEmp,
+      });
+    }
+  }
+
+  return {
+    rows,
+    entitiesProcessed: Array.from(buckets.keys()),
+    employeeCostSlugs,
+    productionSlugs,
   };
 }

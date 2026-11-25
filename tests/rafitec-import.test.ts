@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   decodeCsvBuffer,
   parseRafitec2026Csv,
+  parseRafitec2026ProductionCsv,
   resolveRafitecEntitySlug,
 } from "../src/lib/budget/rafitec-import";
 
@@ -54,8 +55,34 @@ describe("Importador e Reconciliação Painel Rafitec 2026 (historico/data.csv)"
   it("resolve apelidos e variações de nomes para importação futura do orçamento 2027", () => {
     expect(resolveRafitecEntitySlug("FÁBRICA 01")).toBe("fabrica-1");
     expect(resolveRafitecEntitySlug("Fábrica Beltrão")).toBe("fabrica-beltrao");
+    expect(resolveRafitecEntitySlug("FÁRBICA AGRO")).toBe("fabrica-agro");
     expect(resolveRafitecEntitySlug("PCP / CLICHERIA")).toBe("pcp-clicheria");
     expect(resolveRafitecEntitySlug("PCP/CLICHERIA")).toBe("pcp-clicheria");
     expect(resolveRafitecEntitySlug("Clicheria")).toBe("pcp-clicheria");
+  });
+
+  it("importa produção (kg) e custo funcionário de 2026 anulando meses em branco e projetando Nov/Dez", () => {
+    const prodPath = path.resolve(process.cwd(), "historico", "producao_custo_2026.csv");
+    const prodText = decodeCsvBuffer(fs.readFileSync(prodPath));
+    const res = parseRafitec2026ProductionCsv(prodText);
+
+    expect(res.entitiesProcessed).toHaveLength(13);
+    expect(res.productionSlugs).toHaveLength(10);
+    expect(res.employeeCostSlugs).toEqual(["comite-lean", "logistica", "pcp-clicheria"]);
+    expect(res.rows).toHaveLength(13 * 12);
+
+    // Fábrica Agro: Jan–Jun anulados (0), Jul preenchido, Nov/Dez = média de Jul–Out (4m)
+    const agroJan = res.rows.find((r) => r.entity_slug === "fabrica-agro" && r.month === 1)!;
+    const agroJul = res.rows.find((r) => r.entity_slug === "fabrica-agro" && r.month === 7)!;
+    const agroNov = res.rows.find((r) => r.entity_slug === "fabrica-agro" && r.month === 11)!;
+    expect(agroJan.volume_kg).toBe(0);
+    expect(agroJul.volume_kg).toBeCloseTo(376_663.82, 2);
+    expect(agroNov.volume_kg).toBeCloseTo((376663.82 + 292356.99 + 355431 + 502318) / 4, 2);
+
+    // Logística: tracks_employee_cost = true, volume_kg = 0, employee_cost preenchido
+    const logOut = res.rows.find((r) => r.entity_slug === "logistica" && r.month === 10)!;
+    expect(logOut.tracks_employee_cost).toBe(true);
+    expect(logOut.volume_kg).toBe(0);
+    expect(logOut.employee_cost).toBeCloseTo(8506.48, 2);
   });
 });

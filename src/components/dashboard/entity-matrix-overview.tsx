@@ -165,6 +165,24 @@ function EntitySummaryCard({
       ? row.deltasVsEquivalent.costPerKgExclDep
       : row.deltasVsEquivalent.costPerKg;
 
+  const isEmployeeCostCard = Boolean(row.tracksEmployeeCost) && !isHero;
+  const currEmpCost = row.current.employeeCostAvg ?? null;
+  const eqEmpCost = row.equivalent.employeeCostAvg ?? null;
+  const deltaEmpCost = row.deltasVsEquivalent.employeeCost ?? {
+    delta: null,
+    sentiment: "neutral" as const,
+  };
+
+  const currVolMonths = row.current.monthsWithVolumeCount ?? 0;
+  const eqVolMonths = row.equivalent.monthsWithVolumeCount ?? 0;
+  const hasPartialVolNote =
+    !isHero &&
+    !isEmployeeCostCard &&
+    ((currVolMonths > 0 && currVolMonths < row.current.monthsCount) ||
+      (eqVolMonths > 0 && eqVolMonths < row.equivalent.monthsCount));
+  const partialVolMonths =
+    eqVolMonths > 0 && eqVolMonths < row.equivalent.monthsCount ? eqVolMonths : currVolMonths;
+
   const periodWord = periodScope === 0 ? "ANO" : "PERÍODO";
   const budgetRowLabel =
     costBasis === "excl_depreciation" ? "ORÇAMENTO (S/ DEP.)" : "ORÇAMENTO";
@@ -341,67 +359,107 @@ function EntitySummaryCard({
               </td>
             </tr>
 
-            {/* Linha 2: TONELADA / VOLUME */}
-            <tr className="hover:bg-slate-50/70">
-              <td className="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">
-                {volumeRowLabel}
-              </td>
-              <td
-                className={cn(
-                  "py-2.5 px-3 text-right font-black whitespace-nowrap",
-                  isTargetProjected
-                    ? "bg-violet-50/75 text-violet-950"
-                    : "bg-sky-50/35 text-slate-950"
-                )}
-              >
-                {row.current.monthsCount > 0
-                  ? showTons
-                    ? formatTons(currVol)
-                    : formatWeightKg(currVol)
-                  : "-"}
-              </td>
-              <td className="py-2.5 px-3 text-right font-semibold text-slate-700 whitespace-nowrap">
-                {row.equivalent.monthsCount > 0
-                  ? showTons
-                    ? formatTons(eqVol)
-                    : formatWeightKg(eqVol)
-                  : "-"}
-              </td>
-              <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
-                {row.current.monthsCount > 0 && row.equivalent.monthsCount > 0
-                  ? formatSignedKg(currVol - eqVol, showTons)
-                  : "-"}
-              </td>
-              <td className="py-2.5 px-2.5 text-center">
-                <PctBadge metric={deltaVol} decimals={1} />
-              </td>
-            </tr>
+            {isEmployeeCostCard ? (
+              /* Áreas de apoio com indicador de Custo Funcionário (sem Tonelada e sem R$/kg) */
+              <tr className="bg-slate-50/60 hover:bg-slate-100/60">
+                <td className="py-2.5 px-3 font-black text-slate-950 whitespace-nowrap">
+                  CUSTO FUNCIONÁRIO
+                  <span className="block text-[9px] font-semibold text-slate-500">
+                    Média mensal (R$/func.)
+                  </span>
+                </td>
+                <td
+                  className={cn(
+                    "py-2.5 px-3 text-right font-heading font-black text-sm whitespace-nowrap",
+                    isTargetProjected
+                      ? "bg-violet-100/85 text-violet-950"
+                      : "bg-sky-100/55 text-slate-950"
+                  )}
+                >
+                  {currEmpCost !== null ? formatCurrency(currEmpCost, 2) : "-"}
+                </td>
+                <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
+                  {eqEmpCost !== null ? formatCurrency(eqEmpCost, 2) : "-"}
+                </td>
+                <td className="py-2.5 px-3 text-right font-bold text-slate-700 whitespace-nowrap">
+                  {currEmpCost !== null && eqEmpCost !== null
+                    ? formatSignedCurrency(currEmpCost - eqEmpCost)
+                    : "-"}
+                </td>
+                <td className="py-2.5 px-2.5 text-center">
+                  <PctBadge metric={deltaEmpCost} decimals={2} />
+                </td>
+              </tr>
+            ) : (
+              <>
+                {/* Linha 2: TONELADA / VOLUME */}
+                <tr className="hover:bg-slate-50/70">
+                  <td className="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">
+                    {volumeRowLabel}
+                  </td>
+                  <td
+                    className={cn(
+                      "py-2.5 px-3 text-right font-black whitespace-nowrap",
+                      isTargetProjected
+                        ? "bg-violet-50/75 text-violet-950"
+                        : "bg-sky-50/35 text-slate-950"
+                    )}
+                  >
+                    {currVol > 0
+                      ? showTons
+                        ? formatTons(currVol)
+                        : formatWeightKg(currVol)
+                      : "-"}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-semibold text-slate-700 whitespace-nowrap">
+                    {eqVol > 0
+                      ? showTons
+                        ? formatTons(eqVol)
+                        : formatWeightKg(eqVol)
+                      : "-"}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
+                    {currVol > 0 && eqVol > 0
+                      ? formatSignedKg(currVol - eqVol, showTons)
+                      : "-"}
+                  </td>
+                  <td className="py-2.5 px-2.5 text-center">
+                    <PctBadge metric={deltaVol} decimals={1} />
+                  </td>
+                </tr>
 
-            {/* Linha 3: R$ / KG */}
-            <tr className="bg-slate-50/60 hover:bg-slate-100/60">
-              <td className="py-2.5 px-3 font-black text-slate-950 whitespace-nowrap">
-                R$ / KG
-              </td>
-              <td
-                className={cn(
-                  "py-2.5 px-3 text-right font-heading font-black text-sm whitespace-nowrap",
-                  isTargetProjected
-                    ? "bg-violet-100/85 text-violet-950"
-                    : "bg-sky-100/55 text-slate-950"
-                )}
-              >
-                {formatCostRate(currCostKg)}
-              </td>
-              <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
-                {formatCostRate(eqCostKg)}
-              </td>
-              <td className="py-2.5 px-3 text-right font-bold text-slate-700 whitespace-nowrap">
-                {formatSignedCostRate(currCostKg, eqCostKg)}
-              </td>
-              <td className="py-2.5 px-2.5 text-center">
-                <PctBadge metric={deltaCostKg} decimals={2} />
-              </td>
-            </tr>
+                {/* Linha 3: R$ / KG */}
+                <tr className="bg-slate-50/60 hover:bg-slate-100/60">
+                  <td className="py-2.5 px-3 font-black text-slate-950 whitespace-nowrap">
+                    R$ / KG
+                    {hasPartialVolNote && (
+                      <span className="block text-[9px] font-semibold text-amber-800">
+                        Base: {partialVolMonths}m c/ prod.
+                      </span>
+                    )}
+                  </td>
+                  <td
+                    className={cn(
+                      "py-2.5 px-3 text-right font-heading font-black text-sm whitespace-nowrap",
+                      isTargetProjected
+                        ? "bg-violet-100/85 text-violet-950"
+                        : "bg-sky-100/55 text-slate-950"
+                    )}
+                  >
+                    {formatCostRate(currCostKg)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-slate-800 whitespace-nowrap">
+                    {formatCostRate(eqCostKg)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-slate-700 whitespace-nowrap">
+                    {formatSignedCostRate(currCostKg, eqCostKg)}
+                  </td>
+                  <td className="py-2.5 px-2.5 text-center">
+                    <PctBadge metric={deltaCostKg} decimals={2} />
+                  </td>
+                </tr>
+              </>
+            )}
 
             {/* Linha 4 opcional: R$ / UN para unidades Big Bag que controlam peças */}
             {row.tracksUnits && !isHero && (

@@ -170,18 +170,20 @@ function computeEntitySingleSemester(
     const effectiveExpense = useBudgetReference
       ? row.budgeted_reference_expense ?? 0
       : row.total_expense;
+    const effectiveVolume = useBudgetReference
+      ? row.budgeted_reference_volume_kg ?? 0
+      : resolveEntityVolumeForMonth(entity, year, month, lookup);
+    const effectiveEmpCost = useBudgetReference
+      ? row.budgeted_reference_employee_cost ?? 0
+      : row.employee_cost ?? 0;
 
     if (
       effectiveExpense === 0 &&
-      row.volume_kg === 0 &&
+      effectiveVolume === 0 &&
       row.units_produced === 0 &&
+      effectiveEmpCost === 0 &&
       !entity.volume_source_entity_id
     ) {
-      continue;
-    }
-
-    const resolvedVolume = resolveEntityVolumeForMonth(entity, year, month, lookup);
-    if (effectiveExpense === 0 && resolvedVolume === 0 && row.units_produced === 0) {
       continue;
     }
 
@@ -190,10 +192,12 @@ function computeEntitySingleSemester(
           ...row,
           entry_kind: "budgeted",
           total_expense: effectiveExpense,
+          volume_kg: effectiveVolume,
+          employee_cost: effectiveEmpCost,
         }
       : row;
 
-    computed.push(computeMonthMetrics(effectiveRow, resolvedVolume, entity.pis_cofins_rate));
+    computed.push(computeMonthMetrics(effectiveRow, effectiveVolume, entity.pis_cofins_rate));
   }
 
   if (computed.length > 0) {
@@ -265,11 +269,15 @@ function combineSemestersToAnnual(
   s2: SemesterSummary
 ): SemesterSummary {
   const monthsCount = s1.monthsCount + s2.monthsCount;
+  const monthsWithVolumeCount = (s1.monthsWithVolumeCount ?? 0) + (s2.monthsWithVolumeCount ?? 0);
   const realizedMonthsCount = (s1.realizedMonthsCount ?? 0) + (s2.realizedMonthsCount ?? 0);
   const projectedMonthsCount = (s1.projectedMonthsCount ?? 0) + (s2.projectedMonthsCount ?? 0);
   const budgetedMonthsCount = (s1.budgetedMonthsCount ?? 0) + (s2.budgetedMonthsCount ?? 0);
   const volumeKg = s1.volumeKg + s2.volumeKg;
   const totalExpense = s1.totalExpense + s2.totalExpense;
+  const expenseWithVolume = (s1.expenseWithVolume ?? 0) + (s2.expenseWithVolume ?? 0);
+  const expenseExclDepWithVolume =
+    (s1.expenseExclDepWithVolume ?? 0) + (s2.expenseExclDepWithVolume ?? 0);
   const realizedExpense = (s1.realizedExpense ?? 0) + (s2.realizedExpense ?? 0);
   const realizedExpenseExclDep =
     (s1.realizedExpenseExclDep ?? 0) + (s2.realizedExpenseExclDep ?? 0);
@@ -278,6 +286,12 @@ function combineSemestersToAnnual(
     (s1.projectedExpenseExclDep ?? 0) + (s2.projectedExpenseExclDep ?? 0);
   const budgetedReferenceExpense =
     (s1.budgetedReferenceExpense ?? 0) + (s2.budgetedReferenceExpense ?? 0);
+  const empMonths1 = s1.employeeCostMonthsCount ?? 0;
+  const empMonths2 = s2.employeeCostMonthsCount ?? 0;
+  const employeeCostMonthsCount = empMonths1 + empMonths2;
+  const empSum =
+    (s1.employeeCostAvg ?? 0) * empMonths1 + (s2.employeeCostAvg ?? 0) * empMonths2;
+  const employeeCostAvg = safeDivide(empSum, employeeCostMonthsCount);
   const depreciationExpense = s1.depreciationExpense + s2.depreciationExpense;
   const rentExpense = s1.rentExpense + s2.rentExpense;
   const investmentExpense = s1.investmentExpense + s2.investmentExpense;
@@ -311,6 +325,7 @@ function combineSemestersToAnnual(
     semester: 0,
     entryKind,
     monthsCount,
+    monthsWithVolumeCount,
     realizedMonthsCount,
     projectedMonthsCount,
     budgetedMonthsCount,
@@ -319,11 +334,15 @@ function combineSemestersToAnnual(
     isProjected,
     volumeKg,
     totalExpense,
+    expenseWithVolume,
+    expenseExclDepWithVolume,
     realizedExpense,
     realizedExpenseExclDep,
     projectedExpense,
     projectedExpenseExclDep,
     budgetedReferenceExpense,
+    employeeCostAvg,
+    employeeCostMonthsCount,
     depreciationExpense,
     rentExpense,
     investmentExpense,
@@ -335,8 +354,11 @@ function combineSemestersToAnnual(
     industrializationCost,
     pisCofinsDiscount,
     netIndustrialization,
-    costPerKg: safeDivide(totalExpense, volumeKg),
-    costPerKgExclDep: safeDivide(expenseExclDep, volumeKg),
+    costPerKg: safeDivide(expenseWithVolume > 0 ? expenseWithVolume : totalExpense, volumeKg),
+    costPerKgExclDep: safeDivide(
+      expenseExclDepWithVolume > 0 ? expenseExclDepWithVolume : expenseExclDep,
+      volumeKg
+    ),
     costPerKgExclDepAndRent: safeDivide(expenseExclDepAndRent, volumeKg),
     costPerUnit: safeDivide(totalExpense, unitsProduced),
     industrializationPerUnit: safeDivide(industrializationCost, unitsProduced),
@@ -432,6 +454,7 @@ function buildComparisonRow(
     tracksIndustrialization: entity.tracks_industrialization,
     industrializationLabel: entity.industrialization_label,
     tracksRent: entity.tracks_rent,
+    tracksEmployeeCost: Boolean(entity.tracks_employee_cost),
     current: curr,
     equivalent: eq,
     previous: prev,
@@ -443,6 +466,7 @@ function buildComparisonRow(
       costPerKgExclDep: classifyDelta(curr.costPerKgExclDep, eq.costPerKgExclDep, false),
       unitsProduced: classifyDelta(curr.unitsProduced, eq.unitsProduced, true),
       costPerUnit: classifyDelta(curr.costPerUnit, eq.costPerUnit, false),
+      employeeCost: classifyDelta(curr.employeeCostAvg ?? null, eq.employeeCostAvg ?? null, false),
     },
     deltasVsPrevious: {
       volumeKg: classifyDelta(curr.volumeKg, prev.volumeKg, true),
@@ -965,7 +989,7 @@ function buildMonthlySeries(
               ? Math.max(0, baseRef - eqRow.depreciation_expense)
               : baseRef;
           eqExp += exp;
-          eqVol += resolveEntityVolumeForMonth(entity, equivalent.year, month, lookup);
+          eqVol += eqRow.budgeted_reference_volume_kg ?? 0;
           eqUnits += eqRow.units_produced;
         } else {
           const exp =
