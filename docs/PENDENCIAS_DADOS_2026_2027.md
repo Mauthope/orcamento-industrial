@@ -8,9 +8,10 @@ Este documento reúne todas as informações faltantes ou pontos de atenção id
 
 ## 1. Prioridade Alta — Dados Faltantes para o Ciclo 2027
 
-- [ ] **Orçamento 2027 (Gastos `R$`, Produção `kg` e/ou Custo Funcionário):**
-  - **O que falta:** tabela oficial de `01/2027` a `12/2027` para todas as 16 entidades (atualmente exibido como projeção estatística em violeta sobre 2026).
-  - **Onde entrar:** importação em lote via [import-2027-template.ts](file:///c:/temp/Adilso%20orçamento/scripts/import-2027-template.ts) ou lançamento manual em `/orcamento`.
+- [x] **Fábrica Implamerica (`historico/orcamento_2027/implamerica.xlsx`):** importada (`R$ 29.702.981,24`, `14.963.889,60 kg` incluindo Recuperadora, `R$ 1,98/kg`, Depreciação `R$ 4.075.419,48`, Aluguéis `R$ 406.602,00`).
+- [ ] **Demais 15 entidades — Orçamento 2027 (Gastos `R$`, Produção `kg` e/ou Custo Funcionário):**
+  - **O que falta:** planilhas oficiais de `01/2027` a `12/2027` para as demais 15 entidades (atualmente exibidas como projeção estatística em violeta sobre 2026).
+  - **Onde entrar:** salvar os `.xlsx` na pasta `historico/orcamento_2027/` e rodar [import-2027-folder.ts](file:///c:/temp/Adilso%20orçamento/scripts/import-2027-folder.ts).
 
 ---
 

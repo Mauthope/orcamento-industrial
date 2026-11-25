@@ -7,6 +7,7 @@ import {
   parseRafitec2026ProductionCsv,
   resolveRafitecEntitySlug,
 } from "../src/lib/budget/rafitec-import";
+import { parseRafitec2027Xlsx } from "../src/lib/budget/xlsx-2027-parser";
 
 describe("Importador e Reconciliação Painel Rafitec 2026 (historico/data.csv)", () => {
   const csvPath = path.resolve(process.cwd(), "historico", "data.csv");
@@ -84,5 +85,22 @@ describe("Importador e Reconciliação Painel Rafitec 2026 (historico/data.csv)"
     expect(logOut.tracks_employee_cost).toBe(true);
     expect(logOut.volume_kg).toBe(0);
     expect(logOut.employee_cost).toBeCloseTo(8506.48, 2);
+  });
+
+  it("extrai corretamente os 12 meses do Orçamento 2027 de implamerica.xlsx (incluindo Recuperadora e todos os CCs)", () => {
+    const xlsxPath = path.resolve(process.cwd(), "historico", "orcamento_2027", "implamerica.xlsx");
+    const parsed2027 = parseRafitec2027Xlsx(fs.readFileSync(xlsxPath), "implamerica.xlsx");
+
+    expect(parsed2027.entitySlug).toBe("fabrica-implamerica");
+    expect(parsed2027.costCentersCount).toBe(18);
+    expect(parsed2027.rows).toHaveLength(12);
+    expect(parsed2027.rows.every((r) => r.year === 2027 && r.entry_kind === "budgeted" && !r.is_projected)).toBe(
+      true
+    );
+    expect(parsed2027.totals.totalExpense).toBeCloseTo(29_702_981.24, 2);
+    expect(parsed2027.totals.depreciationExpense).toBeCloseTo(4_075_419.48, 2);
+    expect(parsed2027.totals.rentExpense).toBeCloseTo(406_602.0, 2);
+    expect(parsed2027.totals.volumeKg).toBeCloseTo(14_963_889.6, 2);
+    expect(parsed2027.totals.costPerKg!).toBeCloseTo(1.985, 3);
   });
 });
