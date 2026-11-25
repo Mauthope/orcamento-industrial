@@ -11,6 +11,7 @@ import {
   UserRole,
 } from "@/types/budget";
 import {
+  ExecutiveCardScope,
   ExecutiveGroupKey,
   ExecutiveManualCardRecord,
   ExecutiveManualCardUpsertInput,
@@ -347,13 +348,18 @@ function normalizeExecutiveCard(raw: Record<string, unknown>): ExecutiveManualCa
   const rawMode = String(raw.metric_mode ?? "tonelada");
   const metricMode: ExecutiveMetricMode =
     rawMode === "funcionario" ? "funcionario" : rawMode === "none" ? "none" : "tonelada";
+  const slug = String(raw.slug);
+  const rawScope = String(raw.card_scope ?? "");
+  const cardScope: ExecutiveCardScope =
+    rawScope === "global" || slug === "consolidado-geral" ? "global" : "unit";
 
   return {
     id: String(raw.id),
     group_key: String(raw.group_key) as ExecutiveGroupKey,
-    slug: String(raw.slug),
+    slug,
     name: String(raw.name),
     metric_mode: metricMode,
+    card_scope: cardScope,
     budget_2027: Number(raw.budget_2027 ?? 0),
     budget_2026: Number(raw.budget_2026 ?? 0),
     depreciation_2027: Number(raw.depreciation_2027 ?? 0),

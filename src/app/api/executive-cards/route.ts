@@ -18,6 +18,7 @@ const cardUpsertSchema = z.object({
   slug: z.string().trim().min(1).max(80).optional(),
   name: z.string().trim().min(1).max(80),
   metric_mode: z.enum(["tonelada", "funcionario", "none"]).default("tonelada"),
+  card_scope: z.enum(["unit", "global"]).optional(),
   budget_2027: nonNegativeAmount.default(0),
   budget_2026: nonNegativeAmount.default(0),
   depreciation_2027: nonNegativeAmount.default(0),

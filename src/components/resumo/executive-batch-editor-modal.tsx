@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Check, ClipboardPaste, Loader2, Plus, Save, Table2, X } from "lucide-react";
 import {
   EXECUTIVE_GROUPS,
+  ExecutiveCardScope,
   ExecutiveGroupKey,
   ExecutiveManualCardRecord,
   ExecutiveManualCardUpsertInput,
@@ -29,6 +30,7 @@ interface DraftRow {
   id?: string;
   slug?: string;
   group_key: ExecutiveGroupKey;
+  card_scope: ExecutiveCardScope;
   name: string;
   metric_mode: ExecutiveMetricMode;
   budget_2027: string;
@@ -75,6 +77,7 @@ function toDraftRows(cards: ExecutiveManualCardRecord[]): DraftRow[] {
     id: c.id,
     slug: c.slug,
     group_key: c.group_key,
+    card_scope: c.card_scope === "global" || c.slug === "consolidado-geral" ? "global" : "unit",
     name: c.name,
     metric_mode: c.metric_mode,
     budget_2027: fmtInput(c.budget_2027),
@@ -117,7 +120,7 @@ export function ExecutiveBatchEditorModal({
   const visibleIndices = useMemo(() => {
     const list: number[] = [];
     rows.forEach((r, idx) => {
-      if (scope === "all" || r.group_key === activeGroup) {
+      if (scope === "all" || (r.card_scope !== "global" && r.group_key === activeGroup)) {
         list.push(idx);
       }
     });
@@ -183,6 +186,7 @@ export function ExecutiveBatchEditorModal({
     const newRow: DraftRow = {
       key: `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       group_key: newGroup,
+      card_scope: "unit",
       name: trimmed,
       metric_mode: newMode,
       budget_2027: "",
@@ -216,16 +220,18 @@ export function ExecutiveBatchEditorModal({
       const payloads: ExecutiveManualCardUpsertInput[] = toSave.map((r) => {
         const isEmp = r.metric_mode === "funcionario";
         const isTon = r.metric_mode === "tonelada";
+        const isSup = r.group_key === "areas_apoio";
         return {
           id: r.id,
           slug: r.slug,
           group_key: r.group_key,
+          card_scope: r.card_scope,
           name: r.name.trim() || "Sem nome",
           metric_mode: r.metric_mode,
           budget_2027: parsePtBrClipboardNumber(r.budget_2027),
           budget_2026: parsePtBrClipboardNumber(r.budget_2026),
-          depreciation_2027: parsePtBrClipboardNumber(r.depreciation_2027),
-          depreciation_2026: parsePtBrClipboardNumber(r.depreciation_2026),
+          depreciation_2027: isSup || isEmp ? 0 : parsePtBrClipboardNumber(r.depreciation_2027),
+          depreciation_2026: isSup || isEmp ? 0 : parsePtBrClipboardNumber(r.depreciation_2026),
           volume_kg_2027: isTon ? parsePtBrClipboardNumber(r.metric_2027) : 0,
           volume_kg_2026: isTon ? parsePtBrClipboardNumber(r.metric_2026) : 0,
           employee_cost_2027: isEmp ? parsePtBrClipboardNumber(r.metric_2027) : 0,
@@ -350,8 +356,11 @@ export function ExecutiveBatchEditorModal({
             <tbody className="divide-y divide-slate-200">
               {visibleIndices.map((rowIdx, visiblePos) => {
                 const r = rows[rowIdx];
+                const isSupport = r.group_key === "areas_apoio" || r.metric_mode === "funcionario";
                 const groupLabel =
-                  EXECUTIVE_GROUPS.find((g) => g.key === r.group_key)?.label ?? r.group_key;
+                  r.card_scope === "global"
+                    ? "Consolidado Geral"
+                    : EXECUTIVE_GROUPS.find((g) => g.key === r.group_key)?.label ?? r.group_key;
                 const liveMetrics = computeExecutiveCardMetrics(
                   {
                     budget_2027: parsePtBrClipboardNumber(r.budget_2027),
@@ -409,8 +418,10 @@ export function ExecutiveBatchEditorModal({
                           inputMode="decimal"
                           value={r[colKey]}
                           disabled={
-                            r.metric_mode === "none" &&
-                            (colKey === "metric_2027" || colKey === "metric_2026")
+                            (r.metric_mode === "none" &&
+                              (colKey === "metric_2027" || colKey === "metric_2026")) ||
+                            (isSupport &&
+                              (colKey === "depreciation_2027" || colKey === "depreciation_2026"))
                           }
                           onChange={(e) => updateCell(rowIdx, colKey, e.target.value)}
                           onPaste={(e) => handleExcelPaste(e, visiblePos, colKey)}

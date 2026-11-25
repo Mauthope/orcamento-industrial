@@ -51,6 +51,9 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
     expect(withDep.volumeKg.pct! * 100).toBeCloseTo(28.0, 1);
     expect(withDep.costPerKg.v2027!).toBeCloseTo(2.3765, 3);
     expect(withDep.costPerKg.v2026!).toBeCloseTo(2.1969, 3);
+    expect(withDep.costPerKgExclDep.v2027!).toBeCloseTo(2.0504, 3);
+    expect(withDep.costPerKgExclDep.v2026!).toBeCloseTo(2.1969, 3);
+    expect(withDep.costPerKgExclDep.sentiment).toBe("positive");
 
     const noDep = computeExecutiveCardMetrics(impl, "excl_depreciation");
     expect(noDep.budget.v2027).toBeCloseTo(25_627_561.76, 2);

@@ -11,6 +11,7 @@ import {
   Maximize2,
   Minimize2,
   Package,
+  RefreshCw,
   Scale,
   Sprout,
   Table2,
@@ -83,9 +84,25 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
   const [showTons, setShowTons] = useState<boolean>(false);
   const [showGlobalConsolidated, setShowGlobalConsolidated] = useState<boolean>(true);
   const [batchOpen, setBatchOpen] = useState<boolean>(false);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const refreshLatestCards = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/executive-cards", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as { cards?: ExecutiveManualCardRecord[] };
+        if (data.cards) {
+          setCards(data.cards);
+        }
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -122,6 +139,11 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     }
   };
 
+  const unitCards = useMemo(
+    () => cards.filter((c) => c.card_scope !== "global" && c.slug !== "consolidado-geral"),
+    [cards]
+  );
+
   const cardsByGroup = useMemo(() => {
     const map: Record<ExecutiveGroupKey, ExecutiveManualCardRecord[]> = {
       big_bag: [],
@@ -130,13 +152,13 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       xaxim: [],
       areas_apoio: [],
     };
-    for (const c of cards) {
+    for (const c of unitCards) {
       if (map[c.group_key]) {
         map[c.group_key].push(c);
       }
     }
     return map;
-  }, [cards]);
+  }, [unitCards]);
 
   const activeGroupMeta = useMemo(
     () => EXECUTIVE_GROUPS.find((g) => g.key === selectedGroup) ?? EXECUTIVE_GROUPS[0],
@@ -162,27 +184,42 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     });
   }, [activeGroupCards, activeGroupMeta.label, selectedGroup]);
 
-  const globalConsolidated = useMemo(
-    () =>
-      aggregateExecutiveCards(cards, {
-        id: "consolidated-global",
-        groupKey: "implamerica",
-        name: "Consolidado Geral (Todos os 5 Grupos)",
-        metricMode: "tonelada",
-        badge2027: `2027: ${cards.length} quadros`,
-        badge2026: "2026: Consolidado",
-      }),
-    [cards]
-  );
+  const globalCard = useMemo<ExecutiveManualCardRecord>(() => {
+    const found = cards.find(
+      (c) => c.card_scope === "global" || c.slug === "consolidado-geral"
+    );
+    if (found) return found;
+    return {
+      id: "",
+      group_key: "implamerica",
+      slug: "consolidado-geral",
+      name: "Consolidado Geral (Todos os 5 Grupos)",
+      metric_mode: "tonelada",
+      card_scope: "global",
+      budget_2027: 0,
+      budget_2026: 0,
+      depreciation_2027: 0,
+      depreciation_2026: 0,
+      volume_kg_2027: 0,
+      volume_kg_2026: 0,
+      employee_cost_2027: 0,
+      employee_cost_2026: 0,
+      badge_2027: "2027: Orçado",
+      badge_2026: "2026: Real. + Proj.",
+      notes: null,
+      sort_order: 1,
+      is_active: true,
+    };
+  }, [cards]);
 
   const globalMetrics = useMemo(
-    () => computeExecutiveCardMetrics(globalConsolidated, costBasis),
-    [globalConsolidated, costBasis]
+    () => computeExecutiveCardMetrics(globalCard, costBasis),
+    [globalCard, costBasis]
   );
 
   const globalNoDepMetrics = useMemo(
-    () => computeExecutiveCardMetrics(globalConsolidated, "excl_depreciation"),
-    [globalConsolidated]
+    () => computeExecutiveCardMetrics(globalCard, "excl_depreciation"),
+    [globalCard]
   );
 
   const costBasisLabel =
@@ -310,11 +347,28 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
             {/* Planilha Rápida */}
             <button
               type="button"
-              onClick={() => setBatchOpen(true)}
+              onClick={async () => {
+                await refreshLatestCards();
+                setBatchOpen(true);
+              }}
               className="glossy-pill glossy-pill-amber px-4 py-2 text-xs gap-1.5 cursor-pointer"
             >
               <Table2 className="w-4 h-4" />
               <span>Planilha Rápida</span>
+            </button>
+
+            {/* Atualizar Dados */}
+            <button
+              type="button"
+              onClick={() => {
+                void refreshLatestCards();
+              }}
+              disabled={refreshing}
+              className="glossy-pill glossy-pill-white px-3 py-2 text-xs gap-1.5 cursor-pointer disabled:opacity-60"
+              title="Sincronizar últimos dados salvos pelos usuários"
+            >
+              <RefreshCw className={cn("w-3.5 h-3.5 text-slate-700", refreshing && "animate-spin")} />
+              <span className="hidden sm:inline">Atualizar</span>
             </button>
 
             {/* Tela Cheia (Modo Apresentação) */}
@@ -345,65 +399,107 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
           </div>
         </section>
 
-        {/* KPIs Executivos + Consolidado Geral */}
+        {/* KPIs Executivos + Consolidado Geral (editável manualmente) */}
         {showGlobalConsolidated && (
           <section className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
               <MetricCard
                 title="Custo Médio (R$/kg)"
-                value={formatUnitCurrency(globalMetrics.costPerKg.v2027, "kg")}
+                value={
+                  globalMetrics.costPerKg.v2027 !== null
+                    ? formatUnitCurrency(globalMetrics.costPerKg.v2027, "kg")
+                    : "-"
+                }
                 icon={Scale}
                 accentColor="cyan"
                 trend={{
                   value: `${formatDeltaPct(globalMetrics.costPerKg.pct)} vs Ano 2026`,
                   sentiment: globalMetrics.costPerKg.sentiment,
                 }}
-                subtitle={`${costBasisLabel} • Base: ${formatUnitCurrency(globalMetrics.costPerKg.v2026, "kg")}`}
+                subtitle={`${costBasisLabel} • Base: ${
+                  globalMetrics.costPerKg.v2026 !== null
+                    ? formatUnitCurrency(globalMetrics.costPerKg.v2026, "kg")
+                    : "-"
+                }`}
               />
 
               <MetricCard
                 title="Gasto Consolidado"
-                value={formatCompactCurrency(globalMetrics.budget.v2027)}
+                value={
+                  globalMetrics.budget.v2027 > 0
+                    ? formatCompactCurrency(globalMetrics.budget.v2027)
+                    : "-"
+                }
                 icon={DollarSign}
                 accentColor="violet"
                 trend={{
                   value: `${formatDeltaPct(globalMetrics.budget.pct)} vs Ano 2026`,
                   sentiment: globalMetrics.budget.sentiment,
                 }}
-                subtitle={`${formatCurrency(globalMetrics.budget.v2027)} (${costBasisLabel})`}
+                subtitle={
+                  globalMetrics.budget.v2027 > 0
+                    ? `${formatCurrency(globalMetrics.budget.v2027)} (${costBasisLabel})`
+                    : `Base 2026: ${globalMetrics.budget.v2026 > 0 ? formatCurrency(globalMetrics.budget.v2026) : "-"}`
+                }
               />
 
               <MetricCard
                 title="Volume do Escopo"
-                value={formatWeightKg(globalMetrics.volumeKg.v2027)}
+                value={
+                  globalMetrics.volumeKg.v2027 > 0
+                    ? formatWeightKg(globalMetrics.volumeKg.v2027)
+                    : "-"
+                }
                 icon={Layers}
                 accentColor="emerald"
                 trend={{
                   value: `${formatDeltaPct(globalMetrics.volumeKg.pct)} vs Ano 2026`,
                   sentiment: globalMetrics.volumeKg.sentiment,
                 }}
-                subtitle={`${formatTons(globalMetrics.volumeKg.v2027)} • Base: ${formatTons(globalMetrics.volumeKg.v2026)}`}
+                subtitle={
+                  globalMetrics.volumeKg.v2027 > 0 || globalMetrics.volumeKg.v2026 > 0
+                    ? `${formatTons(globalMetrics.volumeKg.v2027)} • Base: ${formatTons(globalMetrics.volumeKg.v2026)}`
+                    : "Aguardando preenchimento"
+                }
               />
 
               <MetricCard
                 title="Custo S/ Depreciação"
-                value={formatUnitCurrency(globalNoDepMetrics.costPerKg.v2027, "kg")}
+                value={
+                  globalNoDepMetrics.costPerKg.v2027 !== null
+                    ? formatUnitCurrency(globalNoDepMetrics.costPerKg.v2027, "kg")
+                    : "-"
+                }
                 icon={Package}
                 accentColor="amber"
                 trend={{
                   value: `${formatDeltaPct(globalNoDepMetrics.costPerKg.pct)} vs Ano 2026`,
                   sentiment: globalNoDepMetrics.costPerKg.sentiment,
                 }}
-                subtitle={`Base Ano 2026: ${formatUnitCurrency(globalNoDepMetrics.costPerKg.v2026, "kg")}`}
+                subtitle={`Base Ano 2026: ${
+                  globalNoDepMetrics.costPerKg.v2026 !== null
+                    ? formatUnitCurrency(globalNoDepMetrics.costPerKg.v2026, "kg")
+                    : "-"
+                }`}
               />
             </div>
 
             <ExecutiveManualCard
-              card={globalConsolidated}
+              card={globalCard}
               costBasis={costBasis}
               showTons={showTons}
               isHero
-              editable={false}
+              editable
+              onSaveCard={async (payload) =>
+                persistCards([
+                  {
+                    ...payload,
+                    id: globalCard.id || undefined,
+                    slug: "consolidado-geral",
+                    card_scope: "global",
+                  },
+                ])
+              }
             />
           </section>
         )}

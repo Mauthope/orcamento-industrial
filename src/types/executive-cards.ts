@@ -7,12 +7,15 @@ export type ExecutiveGroupKey =
 
 export type ExecutiveMetricMode = "tonelada" | "funcionario" | "none";
 
+export type ExecutiveCardScope = "unit" | "global";
+
 export interface ExecutiveManualCardRecord {
   id: string;
   group_key: ExecutiveGroupKey;
   slug: string;
   name: string;
   metric_mode: ExecutiveMetricMode;
+  card_scope?: ExecutiveCardScope;
   budget_2027: number;
   budget_2026: number;
   depreciation_2027: number;
@@ -37,6 +40,7 @@ export interface ExecutiveManualCardUpsertInput {
   slug?: string;
   name: string;
   metric_mode: ExecutiveMetricMode;
+  card_scope?: ExecutiveCardScope;
   budget_2027: number;
   budget_2026: number;
   depreciation_2027: number;
@@ -74,6 +78,7 @@ export interface ExecutiveCardComputedMetrics {
   volumeKg: ExecutiveDeltaPair;
   employeeCost: ExecutiveDeltaPair;
   costPerKg: ExecutiveRatePair;
+  costPerKgExclDep: ExecutiveRatePair;
   hasAnyData: boolean;
 }
 
@@ -117,7 +122,7 @@ export const EXECUTIVE_GROUPS: ExecutiveGroupMeta[] = [
   {
     key: "areas_apoio",
     label: "Áreas de apoio",
-    shortSubtitle: "Logística · Expedição · Apontamento · PCP · Clicheria",
+    shortSubtitle: "Logística · Expedição · Apontamento · PCP · Clicheria · Comitê Lean",
     accent: "violet",
     defaultMetricMode: "funcionario",
   },

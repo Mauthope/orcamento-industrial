@@ -91,6 +91,16 @@ export function computeExecutiveCardMetrics(
   const cpk2026 = safeRatio(effBudget2026, card.volume_kg_2026);
   const costPerKg = buildRatePair(cpk2027, cpk2026);
 
+  const cpkExclDep2027 = safeRatio(
+    Math.max(0, card.budget_2027 - card.depreciation_2027),
+    card.volume_kg_2027
+  );
+  const cpkExclDep2026 = safeRatio(
+    Math.max(0, card.budget_2026 - card.depreciation_2026),
+    card.volume_kg_2026
+  );
+  const costPerKgExclDep = buildRatePair(cpkExclDep2027, cpkExclDep2026);
+
   const hasAnyData =
     card.budget_2027 > 0 ||
     card.budget_2026 > 0 ||
@@ -107,6 +117,7 @@ export function computeExecutiveCardMetrics(
     volumeKg,
     employeeCost,
     costPerKg,
+    costPerKgExclDep,
     hasAnyData,
   };
 }
@@ -175,6 +186,7 @@ export function aggregateExecutiveCards(
     badge_2026: options.badge2026 ?? "2026: Consolidado",
     notes: null,
     sort_order: 0,
+    card_scope: "unit",
     is_active: true,
   };
 }
