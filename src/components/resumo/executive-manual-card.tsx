@@ -249,7 +249,9 @@ export function ExecutiveManualCard({
   const hasDepreciationValues =
     metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0;
   const showCostPerKgExclDepRow =
-    activeMode === "tonelada" && showDepreciationRow && hasDepreciationValues;
+    activeMode === "tonelada" &&
+    showDepreciationRow &&
+    (card.card_scope === "global" || hasDepreciationValues);
   const currencyDecimals = card.card_scope === "global" ? 0 : 2;
 
   return (
