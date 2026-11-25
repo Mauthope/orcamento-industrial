@@ -184,11 +184,24 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     });
   }, [activeGroupCards, activeGroupMeta.label, selectedGroup]);
 
+  const autoUnitBudget2027 = useMemo(
+    () =>
+      Math.round(
+        unitCards.reduce((sum, c) => sum + (c.is_active ? c.budget_2027 : 0), 0) * 100
+      ) / 100,
+    [unitCards]
+  );
+
   const globalCard = useMemo<ExecutiveManualCardRecord>(() => {
     const found = cards.find(
       (c) => c.card_scope === "global" || c.slug === "consolidado-geral"
     );
-    if (found) return found;
+    if (found) {
+      return {
+        ...found,
+        budget_2027: autoUnitBudget2027,
+      };
+    }
     return {
       id: "",
       group_key: "implamerica",
@@ -196,7 +209,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       name: "Consolidado Geral (Todos os 5 Grupos)",
       metric_mode: "tonelada",
       card_scope: "global",
-      budget_2027: 0,
+      budget_2027: autoUnitBudget2027,
       budget_2026: 0,
       depreciation_2027: 0,
       depreciation_2026: 0,
@@ -210,7 +223,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       sort_order: 1,
       is_active: true,
     };
-  }, [cards]);
+  }, [cards, autoUnitBudget2027]);
 
   const globalMetrics = useMemo(
     () => computeExecutiveCardMetrics(globalCard, costBasis),
@@ -490,6 +503,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               showTons={showTons}
               isHero
               editable
+              lockedBudget2027
               onSaveCard={async (payload) =>
                 persistCards([
                   {
@@ -497,6 +511,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                     id: globalCard.id || undefined,
                     slug: "consolidado-geral",
                     card_scope: "global",
+                    budget_2027: autoUnitBudget2027,
                   },
                 ])
               }

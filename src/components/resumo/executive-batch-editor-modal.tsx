@@ -129,6 +129,16 @@ export function ExecutiveBatchEditorModal({
 
   const dirtyCount = useMemo(() => rows.filter((r) => r.dirty).length, [rows]);
 
+  const autoGlobalBudget2027 = useMemo(
+    () =>
+      Math.round(
+        rows
+          .filter((r) => r.card_scope !== "global")
+          .reduce((sum, r) => sum + parsePtBrClipboardNumber(r.budget_2027), 0) * 100
+      ) / 100,
+    [rows]
+  );
+
   if (!open) return null;
 
   const updateCell = (rowIndex: number, field: keyof DraftRow, value: string) => {
@@ -163,6 +173,7 @@ export function ExecutiveBatchEditorModal({
         for (let cOffset = 0; cOffset < matrix[rOffset].length; cOffset++) {
           const targetCol = NUMERIC_COLUMNS[startCol + cOffset];
           if (!targetCol) break;
+          if (rowCopy.card_scope === "global" && targetCol === "budget_2027") continue;
           rowCopy[targetCol] = fmtInput(matrix[rOffset][cOffset]);
           cellsFilled += 1;
         }
@@ -228,7 +239,10 @@ export function ExecutiveBatchEditorModal({
           card_scope: r.card_scope,
           name: r.name.trim() || "Sem nome",
           metric_mode: r.metric_mode,
-          budget_2027: parsePtBrClipboardNumber(r.budget_2027),
+          budget_2027:
+            r.card_scope === "global"
+              ? autoGlobalBudget2027
+              : parsePtBrClipboardNumber(r.budget_2027),
           budget_2026: parsePtBrClipboardNumber(r.budget_2026),
           depreciation_2027: isSup || isEmp ? 0 : parsePtBrClipboardNumber(r.depreciation_2027),
           depreciation_2026: isSup || isEmp ? 0 : parsePtBrClipboardNumber(r.depreciation_2026),
@@ -363,7 +377,10 @@ export function ExecutiveBatchEditorModal({
                     : EXECUTIVE_GROUPS.find((g) => g.key === r.group_key)?.label ?? r.group_key;
                 const liveMetrics = computeExecutiveCardMetrics(
                   {
-                    budget_2027: parsePtBrClipboardNumber(r.budget_2027),
+                    budget_2027:
+            r.card_scope === "global"
+              ? autoGlobalBudget2027
+              : parsePtBrClipboardNumber(r.budget_2027),
                     budget_2026: parsePtBrClipboardNumber(r.budget_2026),
                     depreciation_2027: parsePtBrClipboardNumber(r.depreciation_2027),
                     depreciation_2026: parsePtBrClipboardNumber(r.depreciation_2026),
@@ -411,32 +428,45 @@ export function ExecutiveBatchEditorModal({
                         <option value="none">Só Orç.</option>
                       </select>
                     </td>
-                    {NUMERIC_COLUMNS.map((colKey) => (
-                      <td key={colKey} className="py-1.5 px-1">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={r[colKey]}
-                          disabled={
-                            (r.metric_mode === "none" &&
-                              (colKey === "metric_2027" || colKey === "metric_2026")) ||
-                            (isSupport &&
-                              (colKey === "depreciation_2027" || colKey === "depreciation_2026"))
-                          }
-                          onChange={(e) => updateCell(rowIdx, colKey, e.target.value)}
-                          onPaste={(e) => handleExcelPaste(e, visiblePos, colKey)}
-                          placeholder="0,00"
-                          className={cn(
-                            "w-28 text-right font-semibold tabular-nums bg-white border rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:bg-slate-100 disabled:text-slate-400",
-                            colKey.startsWith("depreciation")
-                              ? "border-amber-200"
-                              : colKey.endsWith("2027")
-                                ? "border-sky-200"
-                                : "border-slate-300"
-                          )}
-                        />
-                      </td>
-                    ))}
+                    {NUMERIC_COLUMNS.map((colKey) => {
+                      const isLockedGlobalBudget =
+                        r.card_scope === "global" && colKey === "budget_2027";
+                      const cellValue = isLockedGlobalBudget
+                        ? fmtInput(autoGlobalBudget2027)
+                        : r[colKey];
+                      return (
+                        <td key={colKey} className="py-1.5 px-1">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={cellValue}
+                            disabled={
+                              isLockedGlobalBudget ||
+                              (r.metric_mode === "none" &&
+                                (colKey === "metric_2027" || colKey === "metric_2026")) ||
+                              (isSupport &&
+                                (colKey === "depreciation_2027" || colKey === "depreciation_2026"))
+                            }
+                            title={
+                              isLockedGlobalBudget
+                                ? "Orçamento 2027 somado automaticamente dos 5 grupos"
+                                : undefined
+                            }
+                            onChange={(e) => updateCell(rowIdx, colKey, e.target.value)}
+                            onPaste={(e) => handleExcelPaste(e, visiblePos, colKey)}
+                            placeholder={isLockedGlobalBudget ? "Auto" : "0,00"}
+                            className={cn(
+                              "w-28 text-right font-semibold tabular-nums bg-white border rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:bg-slate-100 disabled:text-slate-500",
+                              colKey.startsWith("depreciation")
+                                ? "border-amber-200"
+                                : colKey.endsWith("2027")
+                                  ? "border-sky-200"
+                                  : "border-slate-300"
+                            )}
+                          />
+                        </td>
+                      );
+                    })}
                     <td className="py-1.5 px-2 text-right font-black text-slate-900 tabular-nums bg-slate-50">
                       {r.metric_mode === "tonelada" && liveMetrics.costPerKg.v2027 !== null
                         ? liveMetrics.costPerKg.v2027.toFixed(2).replace(".", ",")

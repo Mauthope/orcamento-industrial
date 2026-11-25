@@ -29,6 +29,7 @@ interface ExecutiveManualCardProps {
   showTons: boolean;
   isHero?: boolean;
   editable?: boolean;
+  lockedBudget2027?: boolean;
   onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
 }
 
@@ -115,6 +116,7 @@ export function ExecutiveManualCard({
   showTons,
   isHero = false,
   editable = true,
+  lockedBudget2027 = false,
   onSaveCard,
 }: ExecutiveManualCardProps) {
   const [editing, setEditing] = useState(false);
@@ -155,7 +157,9 @@ export function ExecutiveManualCard({
       ...card,
       name: draftName.trim() || card.name,
       metric_mode: draftMode,
-      budget_2027: parsePtBrClipboardNumber(draftBudget2027),
+      budget_2027: lockedBudget2027
+        ? card.budget_2027
+        : parsePtBrClipboardNumber(draftBudget2027),
       budget_2026: parsePtBrClipboardNumber(draftBudget2026),
       depreciation_2027: parsePtBrClipboardNumber(draftDep2027),
       depreciation_2026: parsePtBrClipboardNumber(draftDep2026),
@@ -167,6 +171,7 @@ export function ExecutiveManualCard({
     };
   }, [
     editing,
+    lockedBudget2027,
     card,
     draftName,
     draftMode,
@@ -198,7 +203,9 @@ export function ExecutiveManualCard({
         name: draftName.trim() || card.name,
         metric_mode: draftMode,
         card_scope: card.card_scope ?? "unit",
-        budget_2027: parsePtBrClipboardNumber(draftBudget2027),
+        budget_2027: lockedBudget2027
+          ? card.budget_2027
+          : parsePtBrClipboardNumber(draftBudget2027),
         budget_2026: parsePtBrClipboardNumber(draftBudget2026),
         depreciation_2027: parsePtBrClipboardNumber(draftDep2027),
         depreciation_2026: parsePtBrClipboardNumber(draftDep2026),
@@ -355,15 +362,29 @@ export function ExecutiveManualCard({
               </td>
               <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
                 {editing ? (
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={draftBudget2027}
-                    onChange={(e) => setDraftBudget2027(e.target.value)}
-                    placeholder="0,00"
-                    className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                    aria-label="Orçamento 2027"
-                  />
+                  lockedBudget2027 ? (
+                    <div
+                      className="text-right px-2 py-1 rounded-md bg-slate-100 border border-slate-300 text-slate-700"
+                      title="Valor somado automaticamente de todos os cards dos 5 grupos"
+                    >
+                      <span className="block font-black text-xs">
+                        {formatCurrency(card.budget_2027, 2)}
+                      </span>
+                      <span className="block text-[9.5px] font-extrabold text-sky-700">
+                        Automático (5 grupos)
+                      </span>
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftBudget2027}
+                      onChange={(e) => setDraftBudget2027(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      aria-label="Orçamento 2027"
+                    />
+                  )
                 ) : metrics.budget.v2027 > 0 ? (
                   formatCurrency(metrics.budget.v2027, 2)
                 ) : (
