@@ -103,7 +103,7 @@ export const EXECUTIVE_GROUPS: ExecutiveGroupMeta[] = [
   {
     key: "curitiba",
     label: "Curitiba",
-    shortSubtitle: "Grass · Agro",
+    shortSubtitle: "Grass · Agro · Tecido",
     accent: "emerald",
     defaultMetricMode: "tonelada",
   },

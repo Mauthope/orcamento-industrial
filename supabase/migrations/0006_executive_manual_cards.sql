@@ -217,6 +217,7 @@ values
   ('implamerica', 'implamerica', 'Implamerica', 'tonelada', 29702981.24, 21451072.57, 4075419.48, 0, 12498744.00, 9764063.00, 0, 0, '2027: Orçado (12/12m)', '2026: 10m Real. + 2m Proj.', 100),
   ('curitiba', 'grass', 'Grass', 'tonelada', 0, 0, 0, 0, 0, 0, 0, 0, '2027: Orçado', '2026: Real. + Proj.', 200),
   ('curitiba', 'agro', 'Agro', 'tonelada', 0, 0, 0, 0, 0, 0, 0, 0, '2027: Orçado', '2026: Real. + Proj.', 210),
+  ('curitiba', 'tecido', 'Tecido', 'tonelada', 0, 0, 0, 0, 0, 0, 0, 0, '2027: Orçado', '2026: Real. + Proj.', 220),
   ('xaxim', 'fabrica-1-3', 'Fábrica 1/3', 'tonelada', 0, 0, 0, 0, 0, 0, 0, 0, '2027: Orçado', '2026: Real. + Proj.', 300),
   ('xaxim', 'fabrica-2', 'Fábrica 2', 'tonelada', 0, 0, 0, 0, 0, 0, 0, 0, '2027: Orçado', '2026: Real. + Proj.', 310),
   ('areas_apoio', 'logistica', 'Logística', 'funcionario', 0, 0, 0, 0, 0, 0, 0, 0, '2027: Orçado', '2026: Real. + Proj.', 400),

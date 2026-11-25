@@ -407,59 +407,7 @@ export function ExecutiveManualCard({
               </td>
             </tr>
 
-            {/* Linha 2: DEPRECIAÇÃO (nova linha explícita) */}
-            <tr className="bg-amber-50/25 hover:bg-amber-50/45 transition-colors">
-              <td className="py-2.5 px-3.5 font-extrabold text-slate-800 whitespace-nowrap">
-                DEPRECIAÇÃO
-              </td>
-              <td className="py-2 px-3 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
-                {editing ? (
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={draftDep2027}
-                    onChange={(e) => setDraftDep2027(e.target.value)}
-                    placeholder="0,00"
-                    className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    aria-label="Depreciação 2027"
-                  />
-                ) : metrics.depreciation.v2027 > 0 ? (
-                  formatCurrency(metrics.depreciation.v2027, 2)
-                ) : (
-                  <span className="text-slate-400 font-semibold">-</span>
-                )}
-              </td>
-              <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-                {editing ? (
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={draftDep2026}
-                    onChange={(e) => setDraftDep2026(e.target.value)}
-                    placeholder="0,00"
-                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    aria-label="Depreciação 2026"
-                  />
-                ) : metrics.depreciation.v2026 > 0 ? (
-                  formatCurrency(metrics.depreciation.v2026, 2)
-                ) : (
-                  <span className="text-slate-400">-</span>
-                )}
-              </td>
-              <td className="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
-                {metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0
-                  ? formatSignedCurrency(metrics.depreciation.diff)
-                  : "-"}
-              </td>
-              <td className="py-2.5 px-3 text-center">
-                <SentimentPill
-                  pct={metrics.depreciation.pct}
-                  sentiment={metrics.depreciation.sentiment}
-                />
-              </td>
-            </tr>
-
-            {/* Linha 3A: TONELADA (kg / t) + Linha 4: R$ / KG */}
+            {/* Linha 2A: TONELADA (kg / t) + Linha 3: R$ / KG */}
             {activeMode === "tonelada" && (
               <>
                 <tr className="hover:bg-slate-50/60 transition-colors">
@@ -550,7 +498,7 @@ export function ExecutiveManualCard({
               </>
             )}
 
-            {/* Linha 3B: CUSTO FUNCIONÁRIO (Áreas de apoio) */}
+            {/* Linha 2B: CUSTO FUNCIONÁRIO (Áreas de apoio) */}
             {activeMode === "funcionario" && (
               <tr className="bg-violet-50/35 hover:bg-violet-50/60 transition-colors">
                 <td className="py-2.5 px-3.5 font-black text-slate-950 whitespace-nowrap">
@@ -604,6 +552,58 @@ export function ExecutiveManualCard({
                 </td>
               </tr>
             )}
+
+            {/* Última linha: DEPRECIAÇÃO (sempre após R$/kg ou Custo Funcionário) */}
+            <tr className="bg-amber-50/25 hover:bg-amber-50/45 transition-colors">
+              <td className="py-2.5 px-3.5 font-extrabold text-slate-800 whitespace-nowrap">
+                DEPRECIAÇÃO
+              </td>
+              <td className="py-2 px-3 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
+                {editing ? (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftDep2027}
+                    onChange={(e) => setDraftDep2027(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    aria-label="Depreciação 2027"
+                  />
+                ) : metrics.depreciation.v2027 > 0 ? (
+                  formatCurrency(metrics.depreciation.v2027, 2)
+                ) : (
+                  <span className="text-slate-400 font-semibold">-</span>
+                )}
+              </td>
+              <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                {editing ? (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftDep2026}
+                    onChange={(e) => setDraftDep2026(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    aria-label="Depreciação 2026"
+                  />
+                ) : metrics.depreciation.v2026 > 0 ? (
+                  formatCurrency(metrics.depreciation.v2026, 2)
+                ) : (
+                  <span className="text-slate-400">-</span>
+                )}
+              </td>
+              <td className="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
+                {metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0
+                  ? formatSignedCurrency(metrics.depreciation.diff)
+                  : "-"}
+              </td>
+              <td className="py-2.5 px-3 text-center">
+                <SentimentPill
+                  pct={metrics.depreciation.pct}
+                  sentiment={metrics.depreciation.sentiment}
+                />
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
