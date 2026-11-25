@@ -518,6 +518,7 @@ export function parseRafitec2026ProductionCsv(csvContent: string): ParsedRafitec
       hasProduction: boolean;
       hasEmployeeCost: boolean;
       realProd: (number | null)[];
+      projProd: (number | null)[];
       orcProd: (number | null)[];
       realEmp: (number | null)[];
       orcEmp: (number | null)[];
@@ -546,6 +547,7 @@ export function parseRafitec2026ProductionCsv(csvContent: string): ParsedRafitec
           hasProduction: false,
           hasEmployeeCost: false,
           realProd: Array(12).fill(null),
+          projProd: Array(12).fill(null),
           orcProd: Array(12).fill(null),
           realEmp: Array(12).fill(null),
           orcEmp: Array(12).fill(null),
@@ -574,6 +576,7 @@ export function parseRafitec2026ProductionCsv(csvContent: string): ParsedRafitec
     if (tipoNorm === "PRODUCAO") {
       bucket.hasProduction = true;
       if (kindStr === "REALIZADO") bucket.realProd[month - 1] = numericVal;
+      else if (kindStr === "PROJETADO") bucket.projProd[month - 1] = numericVal;
       else if (kindStr === "ORCADO") bucket.orcProd[month - 1] = numericVal;
     } else if (tipoNorm === "CUSTO FUNCIONARIO") {
       bucket.hasEmployeeCost = true;
@@ -613,7 +616,7 @@ export function parseRafitec2026ProductionCsv(csvContent: string): ParsedRafitec
       const vol = isEmployeeEntity
         ? 0
         : isNovDec
-          ? avgProjProd
+          ? (b.projProd[m - 1] ?? avgProjProd)
           : (b.realProd[m - 1] ?? 0);
       const refVol = isEmployeeEntity ? 0 : (b.orcProd[m - 1] ?? 0);
       const emp = isEmployeeEntity

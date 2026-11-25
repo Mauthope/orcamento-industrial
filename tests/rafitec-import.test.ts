@@ -85,9 +85,15 @@ describe("Importador e Reconciliação Painel Rafitec 2026 (historico/data.csv)"
     expect(logOut.tracks_employee_cost).toBe(true);
     expect(logOut.volume_kg).toBe(0);
     expect(logOut.employee_cost).toBeCloseTo(8506.48, 2);
+
+    // Fábrica Implamerica: 12 meses completos fechando exatamente em 9.764.063 kg
+    const implRows = res.rows.filter((r) => r.entity_slug === "fabrica-implamerica");
+    expect(implRows).toHaveLength(12);
+    const implTotalKg = implRows.reduce((acc, r) => acc + r.volume_kg, 0);
+    expect(implTotalKg).toBeCloseTo(9_764_063, 2);
   });
 
-  it("extrai corretamente os 12 meses do Orçamento 2027 de implamerica.xlsx (incluindo Recuperadora e todos os CCs)", () => {
+  it("extrai corretamente os 12 meses do Orçamento 2027 de implamerica.xlsx (desconsiderando volume da Recuperadora)", () => {
     const xlsxPath = path.resolve(process.cwd(), "historico", "orcamento_2027", "implamerica.xlsx");
     const parsed2027 = parseRafitec2027Xlsx(fs.readFileSync(xlsxPath), "implamerica.xlsx");
 
@@ -100,7 +106,7 @@ describe("Importador e Reconciliação Painel Rafitec 2026 (historico/data.csv)"
     expect(parsed2027.totals.totalExpense).toBeCloseTo(29_702_981.24, 2);
     expect(parsed2027.totals.depreciationExpense).toBeCloseTo(4_075_419.48, 2);
     expect(parsed2027.totals.rentExpense).toBeCloseTo(406_602.0, 2);
-    expect(parsed2027.totals.volumeKg).toBeCloseTo(14_963_889.6, 2);
-    expect(parsed2027.totals.costPerKg!).toBeCloseTo(1.985, 3);
+    expect(parsed2027.totals.volumeKg).toBeCloseTo(12_498_744.0, 2);
+    expect(parsed2027.totals.costPerKg!).toBeCloseTo(2.3765, 3);
   });
 });

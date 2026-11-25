@@ -272,7 +272,13 @@ export function parseRafitec2027Xlsx(
     }
 
     if (labelI === "CAPACIDADE PRODUTIVA") {
-      // Regra confirmada: soma todas as máquinas do arquivo, incluindo Recuperadora
+      // Desconsidera volume de RECUPERADORA (reprocessamento de aparas/refugo, não produção final)
+      const ccMeta = normalizeCcKey(
+        `${r.cells.D ?? ""} ${r.cells.E ?? ""} ${r.cells.F ?? ""}`
+      );
+      if (ccMeta.includes("RECUPERAD")) {
+        continue;
+      }
       for (let m = 1; m <= 12; m++) {
         const val = Number(r.cells[monthColByMonth[m]] ?? 0) || 0;
         monthVolume[m - 1] += val;
