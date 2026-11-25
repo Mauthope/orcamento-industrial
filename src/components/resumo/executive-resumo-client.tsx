@@ -451,8 +451,8 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                 }}
                 subtitle={
                   globalMetrics.budget.v2027 > 0
-                    ? `${formatCurrency(globalMetrics.budget.v2027)} (${costBasisLabel})`
-                    : `Base 2026: ${globalMetrics.budget.v2026 > 0 ? formatCurrency(globalMetrics.budget.v2026) : "-"}`
+                    ? `${formatCurrency(globalMetrics.budget.v2027, 0)} (${costBasisLabel})`
+                    : `Base 2026: ${globalMetrics.budget.v2026 > 0 ? formatCurrency(globalMetrics.budget.v2026, 0) : "-"}`
                 }
               />
 

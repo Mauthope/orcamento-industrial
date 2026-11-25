@@ -40,10 +40,13 @@ function formatPct(pct: number | null, decimals = 1): string {
   return `${sign}${val.toFixed(decimals).replace(".", ",")}%`;
 }
 
-function formatSignedCurrency(diff: number): string {
-  if (!Number.isFinite(diff) || Math.abs(diff) < 0.005) return "R$ 0,00";
+function formatSignedCurrency(diff: number, decimals = 2): string {
+  const threshold = decimals === 0 ? 0.5 : 0.005;
+  if (!Number.isFinite(diff) || Math.abs(diff) < threshold) {
+    return decimals === 0 ? "R$ 0" : "R$ 0,00";
+  }
   const sign = diff > 0 ? "+" : "-";
-  return `${sign}${formatCurrency(Math.abs(diff), 2)}`;
+  return `${sign}${formatCurrency(Math.abs(diff), decimals)}`;
 }
 
 function formatSignedKg(diff: number, showTons: boolean): string {
@@ -247,6 +250,7 @@ export function ExecutiveManualCard({
     metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0;
   const showCostPerKgExclDepRow =
     activeMode === "tonelada" && showDepreciationRow && hasDepreciationValues;
+  const currencyDecimals = card.card_scope === "global" ? 0 : 2;
 
   return (
     <div
@@ -368,7 +372,7 @@ export function ExecutiveManualCard({
                       title="Valor somado automaticamente de todos os cards dos 5 grupos"
                     >
                       <span className="block font-black text-xs">
-                        {formatCurrency(card.budget_2027, 2)}
+                        {formatCurrency(card.budget_2027, currencyDecimals)}
                       </span>
                       <span className="block text-[9.5px] font-extrabold text-sky-700">
                         Automático (5 grupos)
@@ -386,7 +390,7 @@ export function ExecutiveManualCard({
                     />
                   )
                 ) : metrics.budget.v2027 > 0 ? (
-                  formatCurrency(metrics.budget.v2027, 2)
+                  formatCurrency(metrics.budget.v2027, currencyDecimals)
                 ) : (
                   <span className="text-slate-400 font-semibold">-</span>
                 )}
@@ -403,14 +407,14 @@ export function ExecutiveManualCard({
                     aria-label="Orçamento 2026"
                   />
                 ) : metrics.budget.v2026 > 0 ? (
-                  formatCurrency(metrics.budget.v2026, 2)
+                  formatCurrency(metrics.budget.v2026, currencyDecimals)
                 ) : (
                   <span className="text-slate-400">-</span>
                 )}
               </td>
               <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                 {metrics.budget.v2027 > 0 || metrics.budget.v2026 > 0
-                  ? formatSignedCurrency(metrics.budget.diff)
+                  ? formatSignedCurrency(metrics.budget.diff, currencyDecimals)
                   : "-"}
               </td>
               <td className="py-2.5 px-3 text-center">
@@ -609,11 +613,11 @@ export function ExecutiveManualCard({
                       className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
                       aria-label="Depreciação 2027"
                     />
-                  ) : metrics.depreciation.v2027 > 0 ? (
-                    formatCurrency(metrics.depreciation.v2027, 2)
-                  ) : (
-                    <span className="text-slate-400 font-semibold">-</span>
-                  )}
+                ) : metrics.depreciation.v2027 > 0 ? (
+                  formatCurrency(metrics.depreciation.v2027, currencyDecimals)
+                ) : (
+                  <span className="text-slate-400 font-semibold">-</span>
+                )}
                 </td>
                 <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                   {editing ? (
@@ -627,14 +631,14 @@ export function ExecutiveManualCard({
                       aria-label="Depreciação 2026"
                     />
                   ) : metrics.depreciation.v2026 > 0 ? (
-                    formatCurrency(metrics.depreciation.v2026, 2)
+                    formatCurrency(metrics.depreciation.v2026, currencyDecimals)
                   ) : (
                     <span className="text-slate-400">-</span>
                   )}
                 </td>
                 <td className="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
                   {metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0
-                    ? formatSignedCurrency(metrics.depreciation.diff)
+                    ? formatSignedCurrency(metrics.depreciation.diff, currencyDecimals)
                     : "-"}
                 </td>
                 <td className="py-2.5 px-3 text-center">
