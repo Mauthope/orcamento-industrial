@@ -30,6 +30,7 @@ interface ExecutiveManualCardProps {
   isHero?: boolean;
   editable?: boolean;
   lockedBudget2027?: boolean;
+  lockedDepreciation?: boolean;
   onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
 }
 
@@ -120,6 +121,7 @@ export function ExecutiveManualCard({
   isHero = false,
   editable = true,
   lockedBudget2027 = false,
+  lockedDepreciation = false,
   onSaveCard,
 }: ExecutiveManualCardProps) {
   const [editing, setEditing] = useState(false);
@@ -164,8 +166,12 @@ export function ExecutiveManualCard({
         ? card.budget_2027
         : parsePtBrClipboardNumber(draftBudget2027),
       budget_2026: parsePtBrClipboardNumber(draftBudget2026),
-      depreciation_2027: parsePtBrClipboardNumber(draftDep2027),
-      depreciation_2026: parsePtBrClipboardNumber(draftDep2026),
+      depreciation_2027: lockedDepreciation
+        ? card.depreciation_2027
+        : parsePtBrClipboardNumber(draftDep2027),
+      depreciation_2026: lockedDepreciation
+        ? card.depreciation_2026
+        : parsePtBrClipboardNumber(draftDep2026),
       volume_kg_2027: parsePtBrClipboardNumber(draftVol2027),
       volume_kg_2026: parsePtBrClipboardNumber(draftVol2026),
       employee_cost_2027: parsePtBrClipboardNumber(draftEmp2027),
@@ -175,6 +181,7 @@ export function ExecutiveManualCard({
   }, [
     editing,
     lockedBudget2027,
+    lockedDepreciation,
     card,
     draftName,
     draftMode,
@@ -210,8 +217,12 @@ export function ExecutiveManualCard({
           ? card.budget_2027
           : parsePtBrClipboardNumber(draftBudget2027),
         budget_2026: parsePtBrClipboardNumber(draftBudget2026),
-        depreciation_2027: parsePtBrClipboardNumber(draftDep2027),
-        depreciation_2026: parsePtBrClipboardNumber(draftDep2026),
+        depreciation_2027: lockedDepreciation
+          ? card.depreciation_2027
+          : parsePtBrClipboardNumber(draftDep2027),
+        depreciation_2026: lockedDepreciation
+          ? card.depreciation_2026
+          : parsePtBrClipboardNumber(draftDep2026),
         volume_kg_2027: parsePtBrClipboardNumber(draftVol2027),
         volume_kg_2026: parsePtBrClipboardNumber(draftVol2026),
         employee_cost_2027: parsePtBrClipboardNumber(draftEmp2027),
@@ -606,15 +617,29 @@ export function ExecutiveManualCard({
                 </td>
                 <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                   {editing ? (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftDep2026}
-                      onChange={(e) => setDraftDep2026(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      aria-label="Depreciação 2026"
-                    />
+                    lockedDepreciation ? (
+                      <div
+                        className="text-right px-2 py-1 rounded-md bg-slate-100 border border-slate-300 text-slate-700"
+                        title="Valor somado automaticamente de todos os cards dos 5 grupos"
+                      >
+                        <span className="block font-black text-xs">
+                          {formatCurrency(card.depreciation_2026, currencyDecimals)}
+                        </span>
+                        <span className="block text-[9.5px] font-extrabold text-amber-700">
+                          Automático (5 grupos)
+                        </span>
+                      </div>
+                    ) : (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={draftDep2026}
+                        onChange={(e) => setDraftDep2026(e.target.value)}
+                        placeholder="0,00"
+                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        aria-label="Depreciação 2026"
+                      />
+                    )
                   ) : metrics.depreciation.v2026 > 0 ? (
                     formatCurrency(metrics.depreciation.v2026, currencyDecimals)
                   ) : (
@@ -623,15 +648,29 @@ export function ExecutiveManualCard({
                 </td>
                 <td className="py-2 px-3 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
                   {editing ? (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftDep2027}
-                      onChange={(e) => setDraftDep2027(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      aria-label="Depreciação 2027"
-                    />
+                    lockedDepreciation ? (
+                      <div
+                        className="text-right px-2 py-1 rounded-md bg-slate-100 border border-slate-300 text-slate-700"
+                        title="Valor somado automaticamente de todos os cards dos 5 grupos"
+                      >
+                        <span className="block font-black text-xs">
+                          {formatCurrency(card.depreciation_2027, currencyDecimals)}
+                        </span>
+                        <span className="block text-[9.5px] font-extrabold text-amber-700">
+                          Automático (5 grupos)
+                        </span>
+                      </div>
+                    ) : (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={draftDep2027}
+                        onChange={(e) => setDraftDep2027(e.target.value)}
+                        placeholder="0,00"
+                        className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        aria-label="Depreciação 2027"
+                      />
+                    )
                   ) : metrics.depreciation.v2027 > 0 ? (
                     formatCurrency(metrics.depreciation.v2027, currencyDecimals)
                   ) : (

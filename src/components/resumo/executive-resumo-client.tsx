@@ -189,6 +189,30 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     [unitCards]
   );
 
+  const autoUnitDep2027 = useMemo(
+    () =>
+      Math.round(
+        unitCards.reduce(
+          (sum, c) =>
+            sum + (c.is_active && c.group_key !== "areas_apoio" ? c.depreciation_2027 : 0),
+          0
+        ) * 100
+      ) / 100,
+    [unitCards]
+  );
+
+  const autoUnitDep2026 = useMemo(
+    () =>
+      Math.round(
+        unitCards.reduce(
+          (sum, c) =>
+            sum + (c.is_active && c.group_key !== "areas_apoio" ? c.depreciation_2026 : 0),
+          0
+        ) * 100
+      ) / 100,
+    [unitCards]
+  );
+
   const globalCard = useMemo<ExecutiveManualCardRecord>(() => {
     const found = cards.find(
       (c) => c.card_scope === "global" || c.slug === "consolidado-geral"
@@ -197,6 +221,8 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       return {
         ...found,
         budget_2027: autoUnitBudget2027,
+        depreciation_2027: autoUnitDep2027,
+        depreciation_2026: autoUnitDep2026,
       };
     }
     return {
@@ -208,8 +234,8 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       card_scope: "global",
       budget_2027: autoUnitBudget2027,
       budget_2026: 0,
-      depreciation_2027: 0,
-      depreciation_2026: 0,
+      depreciation_2027: autoUnitDep2027,
+      depreciation_2026: autoUnitDep2026,
       volume_kg_2027: 0,
       volume_kg_2026: 0,
       employee_cost_2027: 0,
@@ -220,7 +246,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       sort_order: 1,
       is_active: true,
     };
-  }, [cards, autoUnitBudget2027]);
+  }, [cards, autoUnitBudget2027, autoUnitDep2027, autoUnitDep2026]);
 
   const globalMetrics = useMemo(
     () => computeExecutiveCardMetrics(globalCard, costBasis),
@@ -488,6 +514,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               isHero
               editable
               lockedBudget2027
+              lockedDepreciation
               onSaveCard={async (payload) =>
                 persistCards([
                   {
@@ -496,6 +523,8 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                     slug: "consolidado-geral",
                     card_scope: "global",
                     budget_2027: autoUnitBudget2027,
+                    depreciation_2027: autoUnitDep2027,
+                    depreciation_2026: autoUnitDep2026,
                   },
                 ])
               }
