@@ -326,21 +326,15 @@ export function ExecutiveManualCard({
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-black uppercase tracking-wide text-slate-600">
               <th className="text-left align-middle py-2.5 px-3.5 w-[24%]">ANO</th>
-              <th className="text-right align-top py-2.5 px-3 bg-sky-50/70 text-slate-900 w-[22%]">
-                <div className="flex flex-col items-end gap-1">
-                  <span>2027</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black normal-case tracking-normal border bg-sky-50 text-sky-900 border-sky-300 whitespace-nowrap">
-                    {card.badge_2027}
-                  </span>
-                </div>
+              <th className="text-right align-middle py-2.5 px-3 bg-sky-50/70 text-slate-900 w-[22%]">
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black normal-case tracking-normal border bg-sky-50 text-sky-900 border-sky-300 whitespace-nowrap">
+                  {card.badge_2027}
+                </span>
               </th>
-              <th className="text-right align-top py-2.5 px-3 bg-violet-50/50 text-slate-800 w-[22%]">
-                <div className="flex flex-col items-end gap-1">
-                  <span>2026</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black normal-case tracking-normal border bg-violet-50 text-violet-900 border-violet-300 whitespace-nowrap">
-                    {card.badge_2026}
-                  </span>
-                </div>
+              <th className="text-right align-middle py-2.5 px-3 bg-violet-50/50 text-slate-800 w-[22%]">
+                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black normal-case tracking-normal border bg-violet-50 text-violet-900 border-violet-300 whitespace-nowrap">
+                  {card.badge_2026}
+                </span>
               </th>
               <th className="text-right align-middle py-2.5 px-3 w-[19%]">DIFERENÇA</th>
               <th className="text-center align-middle py-2.5 px-3 w-[13%]">%</th>
