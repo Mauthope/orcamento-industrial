@@ -283,31 +283,6 @@ export function ExecutiveManualCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {!editing && (
-            <>
-              <span
-                className={cn(
-                  "px-2.5 py-0.5 rounded-full text-[10px] font-black border",
-                  isHero
-                    ? "bg-sky-500/20 text-sky-100 border-sky-400/40"
-                    : "bg-sky-50 text-sky-900 border-sky-300"
-                )}
-              >
-                {card.badge_2027}
-              </span>
-              <span
-                className={cn(
-                  "px-2.5 py-0.5 rounded-full text-[10px] font-black border",
-                  isHero
-                    ? "bg-white/10 text-slate-100 border-white/20"
-                    : "bg-violet-50 text-violet-900 border-violet-300"
-                )}
-              >
-                {card.badge_2026}
-              </span>
-            </>
-          )}
-
           {editable && !isHero && onSaveCard && !editing && (
             <button
               type="button"
@@ -350,11 +325,25 @@ export function ExecutiveManualCard({
         <table className="w-full text-xs border-collapse">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-black uppercase tracking-wide text-slate-600">
-              <th className="text-left py-2.5 px-3.5 w-[24%]">ANO</th>
-              <th className="text-right py-2.5 px-3 bg-sky-50/70 text-slate-900 w-[22%]">2027</th>
-              <th className="text-right py-2.5 px-3 bg-violet-50/50 text-slate-800 w-[22%]">2026</th>
-              <th className="text-right py-2.5 px-3 w-[19%]">DIFERENÇA</th>
-              <th className="text-center py-2.5 px-3 w-[13%]">%</th>
+              <th className="text-left align-middle py-2.5 px-3.5 w-[24%]">ANO</th>
+              <th className="text-right align-top py-2.5 px-3 bg-sky-50/70 text-slate-900 w-[22%]">
+                <div className="flex flex-col items-end gap-1">
+                  <span>2027</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black normal-case tracking-normal border bg-sky-50 text-sky-900 border-sky-300 whitespace-nowrap">
+                    {card.badge_2027}
+                  </span>
+                </div>
+              </th>
+              <th className="text-right align-top py-2.5 px-3 bg-violet-50/50 text-slate-800 w-[22%]">
+                <div className="flex flex-col items-end gap-1">
+                  <span>2026</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black normal-case tracking-normal border bg-violet-50 text-violet-900 border-violet-300 whitespace-nowrap">
+                    {card.badge_2026}
+                  </span>
+                </div>
+              </th>
+              <th className="text-right align-middle py-2.5 px-3 w-[19%]">DIFERENÇA</th>
+              <th className="text-center align-middle py-2.5 px-3 w-[13%]">%</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200/80">
