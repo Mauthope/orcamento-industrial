@@ -6,9 +6,11 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   BarChart3,
+  Download,
   FileSpreadsheet,
   KeyRound,
   LayoutGrid,
+  Loader2,
   Lock,
   LogOut,
   Menu,
@@ -31,8 +33,34 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
 
   const isDirector = user.role === "director";
+
+  const handleBackupDownload = async () => {
+    setBackingUp(true);
+    try {
+      const res = await fetch("/api/backup", { cache: "no-store" });
+      if (!res.ok) {
+        return;
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get("content-disposition") || "";
+      const match = cd.match(/filename="([^"]+)"/);
+      const fileName = match?.[1] || `backup-orcamento-rafitec-${new Date().toISOString().slice(0, 10)}.json`;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setBackingUp(false);
+    }
+  };
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -142,6 +170,23 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
                 <span>Nova Entidade</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                void handleBackupDownload();
+              }}
+              disabled={backingUp}
+              className="glossy-pill glossy-pill-white px-3.5 py-2 text-xs gap-1.5 min-h-[44px] cursor-pointer disabled:opacity-60"
+              title="Baixar backup completo dos dados em JSON"
+            >
+              {backingUp ? (
+                <Loader2 className="w-4 h-4 text-sky-700 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4 text-sky-700" />
+              )}
+              <span className="hidden lg:inline">Backup JSON</span>
+            </button>
 
             <button
               type="button"
@@ -258,24 +303,41 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
               </Link>
             )}
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void handleBackupDownload();
+                }}
+                disabled={backingUp}
+                className="glossy-pill glossy-pill-white w-full py-2.5 px-2.5 text-xs gap-1.5 min-h-[44px] disabled:opacity-60"
+              >
+                {backingUp ? (
+                  <Loader2 className="w-4 h-4 text-sky-700 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4 text-sky-700" />
+                )}
+                <span>Backup</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   setPasswordModalOpen(true);
                 }}
-                className="glossy-pill glossy-pill-white w-full py-2.5 px-3 text-xs gap-1.5 min-h-[44px]"
+                className="glossy-pill glossy-pill-white w-full py-2.5 px-2.5 text-xs gap-1.5 min-h-[44px]"
               >
                 <KeyRound className="w-4 h-4" />
-                <span>Alterar Senha</span>
+                <span>Senha</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleLogout}
                 disabled={loggingOut}
-                className="glossy-pill glossy-pill-red w-full py-2.5 px-3 text-xs gap-1.5 min-h-[44px]"
+                className="glossy-pill glossy-pill-red w-full py-2.5 px-2.5 text-xs gap-1.5 min-h-[44px]"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Sair</span>
