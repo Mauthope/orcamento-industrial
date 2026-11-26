@@ -75,6 +75,9 @@ const GROUP_IDLE_ICON_STYLES: Record<ExecutiveGroupKey, string> = {
   areas_apoio: "bg-violet-100 text-violet-700 border-violet-200",
 };
 
+// Valores fechados temporariamente — alterar para true para reabilitar edição nos cards
+const RESUMO_EDITING_ENABLED = false;
+
 export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoClientProps) {
   const [cards, setCards] = useState<ExecutiveManualCardRecord[]>(initialCards);
   const [selectedGroup, setSelectedGroup] = useState<ExecutiveGroupKey>("implamerica");
@@ -512,7 +515,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               costBasis={costBasis}
               showTons={showTons}
               isHero
-              editable
+              editable={RESUMO_EDITING_ENABLED}
               lockedBudget2027
               lockedDepreciation
               onSaveCard={async (payload) =>
@@ -664,7 +667,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                 card={card}
                 costBasis={costBasis}
                 showTons={showTons}
-                editable
+                editable={RESUMO_EDITING_ENABLED}
                 onSaveCard={async (payload) => persistCards([payload])}
               />
             ))}
