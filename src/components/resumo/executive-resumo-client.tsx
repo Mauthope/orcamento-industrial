@@ -31,7 +31,6 @@ import {
   formatCompactCurrency,
   formatCurrency,
   formatDeltaPct,
-  formatTons,
   formatUnitCurrency,
   formatWeightKg,
 } from "@/lib/formatters";
@@ -462,11 +461,11 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                   value: `${formatDeltaPct(globalMetrics.budget.pct)} vs Ano 2026`,
                   sentiment: globalMetrics.budget.sentiment,
                 }}
-                subtitle={
-                  globalMetrics.budget.v2027 > 0
-                    ? `${formatCurrency(globalMetrics.budget.v2027, 0)} (${costBasisLabel})`
-                    : `Base 2026: ${globalMetrics.budget.v2026 > 0 ? formatCurrency(globalMetrics.budget.v2026, 0) : "-"}`
-                }
+                subtitle={`Base Ano 2026: ${
+                  globalMetrics.budget.v2026 > 0
+                    ? formatCurrency(globalMetrics.budget.v2026, 0)
+                    : "-"
+                }`}
               />
 
               <MetricCard
@@ -482,11 +481,11 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                   value: `${formatDeltaPct(globalMetrics.volumeKg.pct)} vs Ano 2026`,
                   sentiment: globalMetrics.volumeKg.sentiment,
                 }}
-                subtitle={
-                  globalMetrics.volumeKg.v2027 > 0 || globalMetrics.volumeKg.v2026 > 0
-                    ? `${formatTons(globalMetrics.volumeKg.v2027)} • Base: ${formatTons(globalMetrics.volumeKg.v2026)}`
-                    : "Aguardando preenchimento"
-                }
+                subtitle={`Base Ano 2026: ${
+                  globalMetrics.volumeKg.v2026 > 0
+                    ? formatWeightKg(globalMetrics.volumeKg.v2026)
+                    : "-"
+                }`}
               />
 
               <MetricCard
