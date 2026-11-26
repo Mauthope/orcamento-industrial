@@ -1,0 +1,39 @@
+import type { MetadataRoute } from "next";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    id: "/",
+    name: "Orçamento Industrial — Rafitec",
+    short_name: "Orçamento Rafitec",
+    description:
+      "Painel Executivo e Orçamento Industrial Rafitec — acompanhamento 2026/2027 por frente e unidade.",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    orientation: "any",
+    background_color: "#f8fafc",
+    theme_color: "#0284c7",
+    lang: "pt-BR",
+    categories: ["business", "finance", "productivity"],
+    icons: [
+      {
+        src: "/icons/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icons/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icons/icon-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
+    ],
+  };
+}
