@@ -121,16 +121,18 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
   const [draftRows, setDraftRows] = useState<DraftRow[]>(() =>
     toDraftRows(card.custom_rows)
   );
-  const [focusRowId, setFocusRowId] = useState<string | null>(null);
+  const pendingFocusRowIdRef = useRef<string | null>(null);
   const labelInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
-    if (!focusRowId) return;
-    const input = labelInputRefs.current[focusRowId];
+    const targetId = pendingFocusRowIdRef.current;
+    if (!targetId) return;
+    const input = labelInputRefs.current[targetId];
     if (input) {
+      pendingFocusRowIdRef.current = null;
       input.focus();
     }
-  }, [focusRowId, draftRows]);
+  }, [draftRows.length, isEditing]);
 
   const savedRows = card.custom_rows;
 
@@ -165,6 +167,7 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
 
   const handleAddRow = () => {
     const newId = `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    pendingFocusRowIdRef.current = newId;
     if (!isEditing) {
       const existing = toDraftRows(card.custom_rows);
       setDraftRows([...existing, createEmptyRow(newId)]);
@@ -173,7 +176,6 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
     } else {
       setDraftRows((prev) => [...prev, createEmptyRow(newId)]);
     }
-    setFocusRowId(newId);
   };
 
   const handleRemoveRow = (id: string) => {
@@ -189,7 +191,7 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
   const cancelEdit = () => {
     setIsEditing(false);
     setErrorMsg(null);
-    setFocusRowId(null);
+    pendingFocusRowIdRef.current = null;
   };
 
   const handleSave = async () => {
@@ -214,7 +216,7 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
         is_active: card.is_active,
       });
       setIsEditing(false);
-      setFocusRowId(null);
+      pendingFocusRowIdRef.current = null;
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Não foi possível salvar os dados."
