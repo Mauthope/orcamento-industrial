@@ -448,30 +448,31 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
                   key={group.key}
                   type="button"
                   onClick={() => setSelectedGroup(group.key)}
+                  aria-pressed={isSelected}
                   className={cn(
-                    "chrome-card p-4 text-left transition-all border flex flex-col justify-between gap-3 min-h-[116px]",
+                    "text-left rounded-2xl p-4 border transition-all duration-150 cursor-pointer flex flex-col justify-between gap-3 min-h-[122px] group",
                     isSelected
                       ? GROUP_ACTIVE_STYLES[group.key]
-                      : "bg-white hover:bg-slate-50 border-slate-200 text-slate-900"
+                      : "bg-white/95 hover:bg-white border-slate-200/90 hover:border-sky-300 shadow-sm hover:shadow-md text-slate-900"
                   )}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2 w-full">
                     <span
                       className={cn(
-                        "w-9 h-9 rounded-xl border flex items-center justify-center shrink-0",
+                        "w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105",
                         isSelected
                           ? "bg-white/15 border-white/25 text-white"
                           : GROUP_IDLE_ICON_STYLES[group.key]
                       )}
                     >
-                      <Icon className="w-4 h-4" />
+                      <Icon className="w-5 h-5" />
                     </span>
                     <span
                       className={cn(
-                        "text-[11px] font-extrabold px-2 py-0.5 rounded-full",
+                        "text-[11px] font-extrabold px-2 py-0.5 rounded-full border",
                         isSelected
-                          ? "bg-white/15 text-white"
-                          : "bg-slate-100 text-slate-700"
+                          ? "bg-white/15 text-white border-white/25"
+                          : "bg-slate-100 text-slate-700 border-slate-200"
                       )}
                     >
                       {groupCards.length} {groupCards.length === 1 ? "quadro" : "quadros"}
