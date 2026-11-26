@@ -8,6 +8,7 @@ import {
   BarChart3,
   Download,
   FileSpreadsheet,
+  GitCompareArrows,
   KeyRound,
   LayoutGrid,
   Loader2,
@@ -119,6 +120,17 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
             >
               <LayoutGrid className="w-4 h-4 shrink-0" />
               <span>Resumo Diretoria</span>
+            </Link>
+
+            <Link
+              href="/comparativo"
+              className={cn(
+                "glossy-pill px-4 py-2 text-xs gap-1.5 min-h-[44px]",
+                pathname.startsWith("/comparativo") ? "glossy-pill-navy" : "glossy-pill-white"
+              )}
+            >
+              <GitCompareArrows className="w-4 h-4 shrink-0" />
+              <span>Comparativo</span>
             </Link>
 
             {isDirector ? (
@@ -257,6 +269,18 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
             >
               <LayoutGrid className="w-4 h-4" />
               <span>Resumo Diretoria</span>
+            </Link>
+
+            <Link
+              href="/comparativo"
+              onClick={() => setMobileMenuOpen(false)}
+              className={cn(
+                "glossy-pill w-full py-2.5 px-4 text-xs gap-2 min-h-[44px]",
+                pathname.startsWith("/comparativo") ? "glossy-pill-navy" : "glossy-pill-white"
+              )}
+            >
+              <GitCompareArrows className="w-4 h-4" />
+              <span>Comparativo</span>
             </Link>
 
             {isDirector ? (

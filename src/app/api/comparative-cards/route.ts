@@ -1,0 +1,163 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getCurrentSession } from "@/lib/auth/session";
+import { assertSameOrigin, getClientIpHash, safeErrorLog } from "@/lib/security/http";
+import {
+  dbCheckRateLimit,
+  dbListComparativeCards,
+  dbUpsertComparativeCards,
+  dbWriteAuditLog,
+} from "@/lib/supabase/server";
+import { slugifyCardName } from "@/lib/budget/executive-cards";
+import { ExecutiveGroupKey } from "@/types/executive-cards";
+import { ComparativeJustifications } from "@/types/comparative-cards";
+
+const nonNegativeAmount = z.coerce.number().finite().min(0).max(999_999_999_999).default(0);
+
+const justificationsSchema = z
+  .object({
+    toneladas: z.string().max(500).optional(),
+    beneficio: z.string().max(500).optional(),
+    energia: z.string().max(500).optional(),
+    manutencao: z.string().max(500).optional(),
+    materiais: z.string().max(500).optional(),
+    salarios: z.string().max(500).optional(),
+    depreciacao: z.string().max(500).optional(),
+    total: z.string().max(500).optional(),
+    custo_kg: z.string().max(500).optional(),
+  })
+  .default({});
+
+const cardInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  group_key: z.enum(["big_bag", "implamerica", "curitiba", "xaxim", "areas_apoio"]),
+  slug: z.string().trim().min(1).max(120).optional(),
+  name: z.string().trim().min(1, "Informe o nome do quadro.").max(120),
+  toneladas_2026: nonNegativeAmount,
+  toneladas_2027: nonNegativeAmount,
+  beneficio_2026: nonNegativeAmount,
+  beneficio_2027: nonNegativeAmount,
+  energia_2026: nonNegativeAmount,
+  energia_2027: nonNegativeAmount,
+  manutencao_2026: nonNegativeAmount,
+  manutencao_2027: nonNegativeAmount,
+  materiais_2026: nonNegativeAmount,
+  materiais_2027: nonNegativeAmount,
+  salarios_2026: nonNegativeAmount,
+  salarios_2027: nonNegativeAmount,
+  depreciacao_2026: nonNegativeAmount,
+  depreciacao_2027: nonNegativeAmount,
+  justifications: justificationsSchema,
+  sort_order: z.coerce.number().int().min(0).max(9999).optional(),
+  is_active: z.boolean().optional(),
+});
+
+const putSchema = z.object({
+  cards: z.array(cardInputSchema).min(1).max(80),
+});
+
+function sanitizeJustifications(input: ComparativeJustifications): ComparativeJustifications {
+  const cleaned: ComparativeJustifications = {};
+  for (const [k, v] of Object.entries(input)) {
+    if (typeof v === "string" && v.trim().length > 0) {
+      (cleaned as Record<string, string>)[k] = v.trim();
+    }
+  }
+  return cleaned;
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const session = await getCurrentSession();
+    if (!session) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const includeInactive = request.nextUrl.searchParams.get("include_inactive") === "1";
+    const cards = await dbListComparativeCards(includeInactive);
+    return NextResponse.json(
+      { cards },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    safeErrorLog("comparative_cards_get", err);
+    return NextResponse.json(
+      { error: "Não foi possível carregar os quadros comparativos." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ error: "Origem da requisição não autorizada." }, { status: 403 });
+  }
+
+  try {
+    const session = await getCurrentSession();
+    if (!session) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const limit = await dbCheckRateLimit({
+      bucketKey: `comparative_cards:write:${session.userId}`,
+      maxHits: 60,
+      windowSeconds: 300,
+    });
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Muitas gravações em sequência. Aguarde alguns instantes." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Corpo JSON inválido." }, { status: 400 });
+    }
+
+    const parsed = putSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Dados dos quadros comparativos inválidos." },
+        { status: 400 }
+      );
+    }
+
+    const normalized = parsed.data.cards.map((c, idx) => ({
+      ...c,
+      group_key: c.group_key as ExecutiveGroupKey,
+      slug: c.slug ? slugifyCardName(c.slug, c.group_key) : slugifyCardName(c.name, c.group_key),
+      justifications: sanitizeJustifications(c.justifications),
+      sort_order: c.sort_order ?? (idx + 1) * 10,
+      is_active: c.is_active ?? true,
+    }));
+
+    const cards = await dbUpsertComparativeCards(session.userId, normalized);
+
+    await dbWriteAuditLog({
+      actorUserId: session.userId,
+      action: "comparative_cards.upserted",
+      targetType: "executive_comparative_cards",
+      targetId: normalized[0]?.id ?? null,
+      ipHash: getClientIpHash(request),
+      metadata: {
+        count: normalized.length,
+        names: normalized.map((c) => c.name).slice(0, 10),
+      },
+    });
+
+    return NextResponse.json(
+      { cards },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    safeErrorLog("comparative_cards_put", err);
+    return NextResponse.json(
+      { error: "Não foi possível salvar os quadros comparativos." },
+      { status: 500 }
+    );
+  }
+}

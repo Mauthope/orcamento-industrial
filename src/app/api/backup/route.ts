@@ -3,6 +3,7 @@ import { getCurrentSession } from "@/lib/auth/session";
 import {
   dbCheckRateLimit,
   dbListBudgets,
+  dbListComparativeCards,
   dbListEntities,
   dbListExecutiveManualCards,
   dbListLineAllocations,
@@ -31,12 +32,14 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const [executiveCards, entities, monthlyBudgets, lineAllocations] = await Promise.all([
-      dbListExecutiveManualCards(true),
-      dbListEntities(true),
-      dbListBudgets(),
-      dbListLineAllocations(),
-    ]);
+    const [executiveCards, comparativeCards, entities, monthlyBudgets, lineAllocations] =
+      await Promise.all([
+        dbListExecutiveManualCards(true),
+        dbListComparativeCards(true),
+        dbListEntities(true),
+        dbListBudgets(),
+        dbListLineAllocations(),
+      ]);
 
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -55,12 +58,14 @@ export async function GET(request: NextRequest) {
       },
       counts: {
         executive_manual_cards: executiveCards.length,
+        executive_comparative_cards: comparativeCards.length,
         entities: entities.length,
         monthly_budgets: monthlyBudgets.length,
         line_allocations: lineAllocations.length,
       },
       data: {
         executive_manual_cards: executiveCards,
+        executive_comparative_cards: comparativeCards,
         entities,
         monthly_budgets: monthlyBudgets,
         line_allocations: lineAllocations,

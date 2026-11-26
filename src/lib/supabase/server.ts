@@ -17,6 +17,11 @@ import {
   ExecutiveManualCardUpsertInput,
   ExecutiveMetricMode,
 } from "@/types/executive-cards";
+import {
+  ComparativeCardRecord,
+  ComparativeCardUpsertInput,
+  ComparativeJustifications,
+} from "@/types/comparative-cards";
 
 let cachedClient: SupabaseClient | null = null;
 
@@ -408,5 +413,77 @@ export async function dbUpsertExecutiveManualCards(
   if (error) throw new Error(`Erro ao salvar quadros manuais: ${error.message}`);
   return (Array.isArray(data) ? data : []).map((row) =>
     normalizeExecutiveCard(row as Record<string, unknown>)
+  );
+}
+
+function normalizeJustifications(raw: unknown): ComparativeJustifications {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const result: ComparativeJustifications = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === "string" && v.trim().length > 0) {
+      (result as Record<string, string>)[k] = v;
+    }
+  }
+  return result;
+}
+
+function normalizeComparativeCard(row: Record<string, unknown>): ComparativeCardRecord {
+  return {
+    id: String(row.id ?? ""),
+    group_key: String(row.group_key ?? "big_bag") as ExecutiveGroupKey,
+    slug: String(row.slug ?? ""),
+    name: String(row.name ?? ""),
+    toneladas_2026: Number(row.toneladas_2026 ?? 0),
+    toneladas_2027: Number(row.toneladas_2027 ?? 0),
+    beneficio_2026: Number(row.beneficio_2026 ?? 0),
+    beneficio_2027: Number(row.beneficio_2027 ?? 0),
+    energia_2026: Number(row.energia_2026 ?? 0),
+    energia_2027: Number(row.energia_2027 ?? 0),
+    manutencao_2026: Number(row.manutencao_2026 ?? 0),
+    manutencao_2027: Number(row.manutencao_2027 ?? 0),
+    materiais_2026: Number(row.materiais_2026 ?? 0),
+    materiais_2027: Number(row.materiais_2027 ?? 0),
+    salarios_2026: Number(row.salarios_2026 ?? 0),
+    salarios_2027: Number(row.salarios_2027 ?? 0),
+    depreciacao_2026: Number(row.depreciacao_2026 ?? 0),
+    depreciacao_2027: Number(row.depreciacao_2027 ?? 0),
+    justifications: normalizeJustifications(row.justifications),
+    sort_order: Number(row.sort_order ?? 100),
+    is_active: Boolean(row.is_active ?? true),
+    updated_by: row.updated_by ? String(row.updated_by) : null,
+    created_at: row.created_at ? String(row.created_at) : undefined,
+    updated_at: row.updated_at ? String(row.updated_at) : undefined,
+  };
+}
+
+export async function dbListComparativeCards(
+  includeInactive = false
+): Promise<ComparativeCardRecord[]> {
+  const { client, secret } = getSupabaseServerClient();
+  const { data, error } = await client.rpc("rpc_list_comparative_cards", {
+    p_secret: secret,
+    p_include_inactive: includeInactive,
+  });
+
+  if (error) throw new Error(`Erro ao listar quadros comparativos: ${error.message}`);
+  return (Array.isArray(data) ? data : []).map((row) =>
+    normalizeComparativeCard(row as Record<string, unknown>)
+  );
+}
+
+export async function dbUpsertComparativeCards(
+  actorUserId: string,
+  cards: ComparativeCardUpsertInput[]
+): Promise<ComparativeCardRecord[]> {
+  const { client, secret } = getSupabaseServerClient();
+  const { data, error } = await client.rpc("rpc_upsert_comparative_cards", {
+    p_secret: secret,
+    p_actor_user_id: actorUserId,
+    p_cards: cards,
+  });
+
+  if (error) throw new Error(`Erro ao salvar quadros comparativos: ${error.message}`);
+  return (Array.isArray(data) ? data : []).map((row) =>
+    normalizeComparativeCard(row as Record<string, unknown>)
   );
 }
