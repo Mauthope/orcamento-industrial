@@ -4,10 +4,23 @@ import {
   ComparativeCardRecord,
   ComparativeComputedCard,
   ComparativeRowMetrics,
+  JustificationRowItem,
 } from "@/types/comparative-cards";
 
 function round2(val: number): number {
   return Math.round(val * 100) / 100;
+}
+
+export function computeJustificationCardTotal(rows: JustificationRowItem[]): number {
+  let sum = 0;
+  for (const row of rows) {
+    if (row.unit !== "currency") continue;
+    const v = Number(row.value);
+    if (Number.isFinite(v) && v > 0) {
+      sum += v;
+    }
+  }
+  return round2(sum);
 }
 
 function safeDivide(numerator: number, denominator: number): number | null {
@@ -200,6 +213,7 @@ export function aggregateComparativeCards(
     depreciacao_2026: round2(depreciacao_2026),
     depreciacao_2027: round2(depreciacao_2027),
     justifications: {},
+    custom_rows: [],
     sort_order: 0,
     is_active: true,
   };

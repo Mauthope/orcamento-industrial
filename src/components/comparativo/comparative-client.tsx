@@ -4,17 +4,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Cog,
-  DollarSign,
   Factory,
-  GitCompareArrows,
-  Layers,
+  FileText,
   Maximize2,
   Minimize2,
   Package,
   RefreshCw,
-  Scale,
   Sprout,
-  TrendingUp,
   Users,
 } from "lucide-react";
 import { SessionUser } from "@/types/budget";
@@ -23,15 +19,11 @@ import {
   ComparativeCardRecord,
   ComparativeCardUpsertInput,
 } from "@/types/comparative-cards";
-import {
-  aggregateComparativeCards,
-  computeComparativeCard,
-} from "@/lib/budget/comparative-cards";
-import { formatCurrency, formatTons, formatWeightKg } from "@/lib/formatters";
+import { computeJustificationCardTotal } from "@/lib/budget/comparative-cards";
+import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { AppHeader } from "@/components/navigation/app-header";
 import { AppFooter } from "@/components/ui/footer";
-import { MetricCard } from "@/components/ui/metric-card";
 import { ComparativeCard } from "@/components/comparativo/comparative-card";
 
 interface ComparativeClientProps {
@@ -68,25 +60,9 @@ const GROUP_IDLE_ICON_STYLES: Record<ExecutiveGroupKey, string> = {
   areas_apoio: "bg-violet-100 text-violet-700 border-violet-200",
 };
 
-function formatTrendPct(pct: number | null): string {
-  if (pct === null || !Number.isFinite(pct)) return "-";
-  const val = pct * 100;
-  return `${val > 0 ? "+" : ""}${val.toFixed(2).replace(".", ",")}%`;
-}
-
-function formatRateValue(val: number | null): string {
-  if (val === null || !Number.isFinite(val)) return "-";
-  return new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(val);
-}
-
 export function ComparativeClient({ user, initialCards }: ComparativeClientProps) {
   const [cards, setCards] = useState<ComparativeCardRecord[]>(initialCards);
   const [selectedGroup, setSelectedGroup] = useState<ExecutiveGroupKey>("implamerica");
-  const [showTons, setShowTons] = useState<boolean>(false);
-  const [showGlobalConsolidated, setShowGlobalConsolidated] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -152,50 +128,6 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
     [cards, selectedGroup]
   );
 
-  const groupConsolidatedCard = useMemo(() => {
-    if (activeGroupCards.length <= 1) return null;
-    return aggregateComparativeCards(activeGroupCards, {
-      id: `group-consolidated-${selectedGroup}`,
-      groupKey: selectedGroup,
-      name: `Consolidado — ${activeGroupMeta.label}`,
-    });
-  }, [activeGroupCards, activeGroupMeta.label, selectedGroup]);
-
-  const globalCard = useMemo(
-    () =>
-      aggregateComparativeCards(cards, {
-        id: "global-comparative",
-        groupKey: "big_bag",
-        name: "Consolidado Geral (Todos os 5 Grupos)",
-      }),
-    [cards]
-  );
-
-  const globalMetrics = useMemo(
-    () => computeComparativeCard(globalCard),
-    [globalCard]
-  );
-
-  const totalRow = useMemo(
-    () => globalMetrics.rows.find((r) => r.key === "total"),
-    [globalMetrics.rows]
-  );
-  const volumeRow = useMemo(
-    () => globalMetrics.rows.find((r) => r.key === "toneladas"),
-    [globalMetrics.rows]
-  );
-  const rateRow = useMemo(
-    () => globalMetrics.rows.find((r) => r.key === "custo_kg"),
-    [globalMetrics.rows]
-  );
-
-  const noDepPct = useMemo(() => {
-    const r26 = globalMetrics.costPerKgExclDep2026;
-    const r27 = globalMetrics.costPerKgExclDep2027;
-    if (r26 === null || r27 === null || r26 <= 0) return null;
-    return (r27 - r26) / r26;
-  }, [globalMetrics.costPerKgExclDep2026, globalMetrics.costPerKgExclDep2027]);
-
   const persistCards = async (payloads: ComparativeCardUpsertInput[]) => {
     const res = await fetch("/api/comparative-cards", {
       method: "PUT",
@@ -240,8 +172,8 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-sky-100 text-sky-900 border border-sky-300">
-                <GitCompareArrows className="w-3 h-3" />
-                BASE ISOLADA • COMPARATIVO POR CONTA
+                <FileText className="w-3 h-3" />
+                BASE ISOLADA • JUSTIFICATIVA POR CONTA / INDICADOR
               </span>
               {feedbackMsg && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
@@ -251,35 +183,14 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
               )}
             </div>
             <h2 className="font-heading font-black text-xl sm:text-2xl text-slate-950 tracking-tight mt-1">
-              Comparativo — 2026 vs. 2027
+              Justificativa
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Preencha os valores de 2026, 2027 e a justificativa por conta. Diferença, % e consolidados atualizam automaticamente.
+              Adicione indicadores com <strong>+ Linha</strong> em cada unidade, informe o valor (R$ ou Qtd) e descreva a justificativa.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowTons((v) => !v)}
-              className="glossy-pill glossy-pill-white px-3 py-2 text-xs gap-1.5 min-h-[40px]"
-            >
-              <span>Unidade:</span>
-              <span className="font-black text-sky-800">{showTons ? "t" : "kg"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowGlobalConsolidated((v) => !v)}
-              className={cn(
-                "glossy-pill px-3 py-2 text-xs gap-1.5 min-h-[40px]",
-                showGlobalConsolidated ? "glossy-pill-navy" : "glossy-pill-white"
-              )}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Consolidado Geral</span>
-            </button>
-
             <button
               type="button"
               onClick={refreshLatestCards}
@@ -314,119 +225,6 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
           </div>
         </section>
 
-        {/* 4 KPIs Superiores */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <MetricCard
-            title="R$/KG Consolidado (2027)"
-            value={
-              globalMetrics.costPerKg2027 !== null
-                ? `R$ ${formatRateValue(globalMetrics.costPerKg2027)}`
-                : "-"
-            }
-            subtitle={
-              globalMetrics.costPerKg2026 !== null
-                ? `2026: R$ ${formatRateValue(globalMetrics.costPerKg2026)}`
-                : "Preencha toneladas e contas"
-            }
-            icon={TrendingUp}
-            accentColor="cyan"
-            trend={
-              rateRow && rateRow.pct !== null
-                ? { value: formatTrendPct(rateRow.pct), sentiment: rateRow.sentiment }
-                : undefined
-            }
-          />
-
-          <MetricCard
-            title="Total Geral 2027"
-            value={
-              globalMetrics.total2027 > 0
-                ? formatCurrency(globalMetrics.total2027, 2)
-                : "-"
-            }
-            subtitle={
-              globalMetrics.total2026 > 0
-                ? `2026: ${formatCurrency(globalMetrics.total2026, 2)}`
-                : "Soma automática dos 5 grupos"
-            }
-            icon={DollarSign}
-            accentColor="violet"
-            trend={
-              totalRow && totalRow.pct !== null
-                ? { value: formatTrendPct(totalRow.pct), sentiment: totalRow.sentiment }
-                : undefined
-            }
-          />
-
-          <MetricCard
-            title="Toneladas Projetadas 2027"
-            value={
-              globalMetrics.toneladas2027 > 0
-                ? showTons
-                  ? formatTons(globalMetrics.toneladas2027)
-                  : formatWeightKg(globalMetrics.toneladas2027)
-                : "-"
-            }
-            subtitle={
-              globalMetrics.toneladas2026 > 0
-                ? `2026: ${
-                    showTons
-                      ? formatTons(globalMetrics.toneladas2026)
-                      : formatWeightKg(globalMetrics.toneladas2026)
-                  }`
-                : "Volume somado dos cards"
-            }
-            icon={Scale}
-            accentColor="emerald"
-            trend={
-              volumeRow && volumeRow.pct !== null
-                ? { value: formatTrendPct(volumeRow.pct), sentiment: volumeRow.sentiment }
-                : undefined
-            }
-          />
-
-          <MetricCard
-            title="R$/KG S/ Depreciação (2027)"
-            value={
-              globalMetrics.costPerKgExclDep2027 !== null
-                ? `R$ ${formatRateValue(globalMetrics.costPerKgExclDep2027)}`
-                : "-"
-            }
-            subtitle={
-              globalMetrics.costPerKgExclDep2026 !== null
-                ? `2026: R$ ${formatRateValue(globalMetrics.costPerKgExclDep2026)}`
-                : "Exclui linha de depreciação"
-            }
-            icon={Layers}
-            accentColor="amber"
-            trend={
-              noDepPct !== null
-                ? {
-                    value: formatTrendPct(noDepPct),
-                    sentiment:
-                      Math.abs(noDepPct) < 0.0005
-                        ? "neutral"
-                        : noDepPct < 0
-                          ? "positive"
-                          : "negative",
-                  }
-                : undefined
-            }
-          />
-        </section>
-
-        {/* Consolidado Geral Automático */}
-        {showGlobalConsolidated && (
-          <section className="space-y-3">
-            <ComparativeCard
-              card={globalCard}
-              showTons={showTons}
-              isHero
-              editable={false}
-            />
-          </section>
-        )}
-
         {/* 5 Botões Grandes de Grupo */}
         <section className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -436,12 +234,14 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
               const groupCards = cards.filter(
                 (c) => c.group_key === group.key && c.is_active
               );
-              const agg = aggregateComparativeCards(groupCards, {
-                id: `pill-${group.key}`,
-                groupKey: group.key,
-                name: group.label,
-              });
-              const aggMetrics = computeComparativeCard(agg);
+              const totalCurrency = groupCards.reduce(
+                (acc, card) => acc + computeJustificationCardTotal(card.custom_rows),
+                0
+              );
+              const totalLines = groupCards.reduce(
+                (acc, card) => acc + card.custom_rows.length,
+                0
+              );
 
               return (
                 <button
@@ -489,9 +289,11 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
                         isSelected ? "text-slate-200" : "text-slate-500"
                       )}
                     >
-                      {aggMetrics.total2027 > 0
-                        ? `2027: ${formatCurrency(aggMetrics.total2027, 2)}`
-                        : group.shortSubtitle}
+                      {totalCurrency > 0
+                        ? formatCurrency(totalCurrency, 2)
+                        : totalLines > 0
+                          ? `${totalLines} ${totalLines === 1 ? "linha" : "linhas"}`
+                          : group.shortSubtitle}
                     </div>
                   </div>
                 </button>
@@ -508,24 +310,11 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
             </div>
           </div>
 
-          {groupConsolidatedCard && (
-            <div className="space-y-2">
-              <ComparativeCard
-                card={groupConsolidatedCard}
-                showTons={showTons}
-                isHero
-                editable={false}
-              />
-            </div>
-          )}
-
           <div className="grid grid-cols-1 gap-4">
             {activeGroupCards.map((card) => (
               <ComparativeCard
                 key={card.id}
                 card={card}
-                showTons={showTons}
-                editable
                 onSaveCard={async (payload) => persistCards([payload])}
               />
             ))}

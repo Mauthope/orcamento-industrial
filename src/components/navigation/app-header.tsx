@@ -8,7 +8,7 @@ import {
   BarChart3,
   Download,
   FileSpreadsheet,
-  GitCompareArrows,
+  FileText,
   KeyRound,
   LayoutGrid,
   Loader2,
@@ -123,14 +123,16 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
             </Link>
 
             <Link
-              href="/comparativo"
+              href="/justificativa"
               className={cn(
                 "glossy-pill px-4 py-2 text-xs gap-1.5 min-h-[44px]",
-                pathname.startsWith("/comparativo") ? "glossy-pill-navy" : "glossy-pill-white"
+                pathname.startsWith("/justificativa") || pathname.startsWith("/comparativo")
+                  ? "glossy-pill-navy"
+                  : "glossy-pill-white"
               )}
             >
-              <GitCompareArrows className="w-4 h-4 shrink-0" />
-              <span>Comparativo</span>
+              <FileText className="w-4 h-4 shrink-0" />
+              <span>Justificativa</span>
             </Link>
 
             {isDirector ? (
@@ -272,15 +274,17 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
             </Link>
 
             <Link
-              href="/comparativo"
+              href="/justificativa"
               onClick={() => setMobileMenuOpen(false)}
               className={cn(
                 "glossy-pill w-full py-2.5 px-4 text-xs gap-2 min-h-[44px]",
-                pathname.startsWith("/comparativo") ? "glossy-pill-navy" : "glossy-pill-white"
+                pathname.startsWith("/justificativa") || pathname.startsWith("/comparativo")
+                  ? "glossy-pill-navy"
+                  : "glossy-pill-white"
               )}
             >
-              <GitCompareArrows className="w-4 h-4" />
-              <span>Comparativo</span>
+              <FileText className="w-4 h-4" />
+              <span>Justificativa</span>
             </Link>
 
             {isDirector ? (

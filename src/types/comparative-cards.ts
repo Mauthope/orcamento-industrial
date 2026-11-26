@@ -13,6 +13,16 @@ export type ComparativeRowKey = ComparativeEditableRowKey | "total" | "custo_kg"
 
 export type ComparativeJustifications = Partial<Record<ComparativeRowKey, string>>;
 
+export type JustificationRowUnit = "currency" | "quantity";
+
+export interface JustificationRowItem {
+  id: string;
+  label: string;
+  unit: JustificationRowUnit;
+  value: number;
+  justification: string;
+}
+
 export interface ComparativeCardRecord {
   id: string;
   group_key: ExecutiveGroupKey;
@@ -33,6 +43,7 @@ export interface ComparativeCardRecord {
   depreciacao_2026: number;
   depreciacao_2027: number;
   justifications: ComparativeJustifications;
+  custom_rows: JustificationRowItem[];
   sort_order: number;
   is_active: boolean;
   updated_by?: string | null;
@@ -45,21 +56,22 @@ export interface ComparativeCardUpsertInput {
   group_key: ExecutiveGroupKey;
   slug?: string;
   name: string;
-  toneladas_2026: number;
-  toneladas_2027: number;
-  beneficio_2026: number;
-  beneficio_2027: number;
-  energia_2026: number;
-  energia_2027: number;
-  manutencao_2026: number;
-  manutencao_2027: number;
-  materiais_2026: number;
-  materiais_2027: number;
-  salarios_2026: number;
-  salarios_2027: number;
-  depreciacao_2026: number;
-  depreciacao_2027: number;
-  justifications: ComparativeJustifications;
+  toneladas_2026?: number;
+  toneladas_2027?: number;
+  beneficio_2026?: number;
+  beneficio_2027?: number;
+  energia_2026?: number;
+  energia_2027?: number;
+  manutencao_2026?: number;
+  manutencao_2027?: number;
+  materiais_2026?: number;
+  materiais_2027?: number;
+  salarios_2026?: number;
+  salarios_2027?: number;
+  depreciacao_2026?: number;
+  depreciacao_2027?: number;
+  justifications?: ComparativeJustifications;
+  custom_rows: JustificationRowItem[];
   sort_order?: number;
   is_active?: boolean;
 }

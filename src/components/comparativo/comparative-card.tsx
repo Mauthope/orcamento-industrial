@@ -1,221 +1,220 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Building2, Check, Layers, Loader2, Pencil, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Building2, Check, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
-  COMPARATIVE_LINE_DEFINITIONS,
   ComparativeCardRecord,
   ComparativeCardUpsertInput,
-  ComparativeEditableRowKey,
-  ComparativeJustifications,
-  ComparativeRowKey,
+  JustificationRowItem,
+  JustificationRowUnit,
 } from "@/types/comparative-cards";
-import { computeComparativeCard } from "@/lib/budget/comparative-cards";
+import { computeJustificationCardTotal } from "@/lib/budget/comparative-cards";
 import { parsePtBrClipboardNumber } from "@/lib/budget/executive-cards";
-import { formatCurrency, formatTons, formatWeightKg } from "@/lib/formatters";
+import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
 interface ComparativeCardProps {
   card: ComparativeCardRecord;
-  showTons: boolean;
-  isHero?: boolean;
-  editable?: boolean;
-  onSaveCard?: (payload: ComparativeCardUpsertInput) => Promise<void>;
+  onSaveCard: (payload: ComparativeCardUpsertInput) => Promise<void>;
 }
 
-type DraftRowValues = Record<
-  ComparativeEditableRowKey,
-  { v2026: string; v2027: string }
->;
-
-function formatEditableNumber(val: number, decimals: number): string {
-  if (!Number.isFinite(val) || val === 0) return "";
-  return new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(val);
+interface DraftRow {
+  id: string;
+  label: string;
+  unit: JustificationRowUnit;
+  rawValue: string;
+  justification: string;
 }
 
-function buildInitialDraft(card: ComparativeCardRecord): DraftRowValues {
+function createEmptyRow(id: string): DraftRow {
   return {
-    toneladas: {
-      v2026: formatEditableNumber(card.toneladas_2026, 0),
-      v2027: formatEditableNumber(card.toneladas_2027, 0),
-    },
-    beneficio: {
-      v2026: formatEditableNumber(card.beneficio_2026, 2),
-      v2027: formatEditableNumber(card.beneficio_2027, 2),
-    },
-    energia: {
-      v2026: formatEditableNumber(card.energia_2026, 2),
-      v2027: formatEditableNumber(card.energia_2027, 2),
-    },
-    manutencao: {
-      v2026: formatEditableNumber(card.manutencao_2026, 2),
-      v2027: formatEditableNumber(card.manutencao_2027, 2),
-    },
-    materiais: {
-      v2026: formatEditableNumber(card.materiais_2026, 2),
-      v2027: formatEditableNumber(card.materiais_2027, 2),
-    },
-    salarios: {
-      v2026: formatEditableNumber(card.salarios_2026, 2),
-      v2027: formatEditableNumber(card.salarios_2027, 2),
-    },
-    depreciacao: {
-      v2026: formatEditableNumber(card.depreciacao_2026, 2),
-      v2027: formatEditableNumber(card.depreciacao_2027, 2),
-    },
+    id,
+    label: "",
+    unit: "currency",
+    rawValue: "",
+    justification: "",
   };
 }
 
-function parseNonNegative(raw: string): number {
-  const n = parsePtBrClipboardNumber(raw);
-  return n !== null && n > 0 ? n : 0;
-}
-
-function formatCellValue(
-  val: number | null,
-  kind: "kg" | "currency" | "rate",
-  showTons: boolean
-): string {
-  if (val === null || !Number.isFinite(val) || val === 0) return "-";
-  if (kind === "kg") {
-    return showTons ? formatTons(val) : formatWeightKg(val);
+function formatEditableValue(value: number, unit: JustificationRowUnit): string {
+  if (!Number.isFinite(value) || value === 0) return "";
+  if (unit === "quantity") {
+    return Number.isInteger(value)
+      ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(value)
+      : new Intl.NumberFormat("pt-BR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(value);
   }
-  if (kind === "currency") {
-    return formatCurrency(val, 2);
-  }
-  const digits = Math.abs(val) > 0 && Math.abs(val) < 0.01 ? 4 : 2;
   return new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(val);
-}
-
-function formatSignedDiff(
-  diff: number | null,
-  v2026: number | null,
-  v2027: number | null,
-  kind: "kg" | "currency" | "rate",
-  showTons: boolean
-): string {
-  if (diff === null || !Number.isFinite(diff)) return "-";
-  const empty2026 = v2026 === null || v2026 === 0;
-  const empty2027 = v2027 === null || v2027 === 0;
-  if (empty2026 && empty2027) return "-";
-
-  const threshold = kind === "rate" ? 0.0005 : kind === "kg" ? 0.5 : 0.005;
-  if (Math.abs(diff) < threshold) {
-    if (kind === "currency") return "R$ 0,00";
-    if (kind === "rate") return "0,00";
-    return "0";
-  }
-
-  const sign = diff > 0 ? "+" : "-";
-  const abs = Math.abs(diff);
-  if (kind === "kg") {
-    return `${sign}${showTons ? formatTons(abs) : formatWeightKg(abs)}`;
-  }
-  if (kind === "currency") {
-    return `${sign}${formatCurrency(abs, 2)}`;
-  }
-  const formatted = new Intl.NumberFormat("pt-BR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(abs);
-  return `${sign}${formatted}`;
+  }).format(value);
 }
 
-function formatPct(pct: number | null): string {
-  if (pct === null || !Number.isFinite(pct)) return "-";
-  const val = pct * 100;
-  const sign = val > 0 ? "+" : "";
-  return `${sign}${val.toFixed(2).replace(".", ",")}%`;
+function formatDisplayValue(value: number, unit: JustificationRowUnit): string {
+  if (!Number.isFinite(value) || value === 0) return "-";
+  if (unit === "quantity") {
+    return Number.isInteger(value)
+      ? new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(value)
+      : new Intl.NumberFormat("pt-BR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(value);
+  }
+  return formatCurrency(value, 2);
 }
 
-export function ComparativeCard({
-  card,
-  showTons,
-  isHero = false,
-  editable = true,
-  onSaveCard,
-}: ComparativeCardProps) {
+function toDraftRows(rows: JustificationRowItem[]): DraftRow[] {
+  return rows.map((r) => ({
+    id: r.id,
+    label: r.label,
+    unit: r.unit,
+    rawValue: formatEditableValue(r.value, r.unit),
+    justification: r.justification,
+  }));
+}
+
+function parseNonNegative(raw: string): number {
+  const parsed = parsePtBrClipboardNumber(raw);
+  return parsed !== null && parsed > 0 ? parsed : 0;
+}
+
+function AutoResizeTextarea({
+  value,
+  onChange,
+  placeholder,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  ariaLabel?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${Math.max(40, el.scrollHeight)}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      maxLength={1000}
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-950 text-xs sm:text-sm leading-relaxed resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-sky-500"
+    />
+  );
+}
+
+export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [draftValues, setDraftValues] = useState<DraftRowValues>(() =>
-    buildInitialDraft(card)
+  const [draftRows, setDraftRows] = useState<DraftRow[]>(() =>
+    toDraftRows(card.custom_rows)
   );
-  const [draftJustifications, setDraftJustifications] = useState<ComparativeJustifications>(
-    () => ({ ...card.justifications })
+  const [focusRowId, setFocusRowId] = useState<string | null>(null);
+  const labelInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  useEffect(() => {
+    if (!focusRowId) return;
+    const input = labelInputRefs.current[focusRowId];
+    if (input) {
+      input.focus();
+    }
+  }, [focusRowId, draftRows]);
+
+  const savedRows = card.custom_rows;
+
+  const parsedDraftItems: JustificationRowItem[] = useMemo(
+    () =>
+      draftRows.map((row) => ({
+        id: row.id,
+        label: row.label,
+        unit: row.unit,
+        value: parseNonNegative(row.rawValue),
+        justification: row.justification,
+      })),
+    [draftRows]
   );
 
-  const previewCard: ComparativeCardRecord = useMemo(() => {
-    if (!isEditing) return card;
-    return {
-      ...card,
-      toneladas_2026: parseNonNegative(draftValues.toneladas.v2026),
-      toneladas_2027: parseNonNegative(draftValues.toneladas.v2027),
-      beneficio_2026: parseNonNegative(draftValues.beneficio.v2026),
-      beneficio_2027: parseNonNegative(draftValues.beneficio.v2027),
-      energia_2026: parseNonNegative(draftValues.energia.v2026),
-      energia_2027: parseNonNegative(draftValues.energia.v2027),
-      manutencao_2026: parseNonNegative(draftValues.manutencao.v2026),
-      manutencao_2027: parseNonNegative(draftValues.manutencao.v2027),
-      materiais_2026: parseNonNegative(draftValues.materiais.v2026),
-      materiais_2027: parseNonNegative(draftValues.materiais.v2027),
-      salarios_2026: parseNonNegative(draftValues.salarios.v2026),
-      salarios_2027: parseNonNegative(draftValues.salarios.v2027),
-      depreciacao_2026: parseNonNegative(draftValues.depreciacao.v2026),
-      depreciacao_2027: parseNonNegative(draftValues.depreciacao.v2027),
-      justifications: draftJustifications,
-    };
-  }, [isEditing, card, draftValues, draftJustifications]);
-
-  const computed = useMemo(() => computeComparativeCard(previewCard), [previewCard]);
+  const activeRowsForTotal = isEditing ? parsedDraftItems : savedRows;
+  const currencyRowCount = activeRowsForTotal.filter((r) => r.unit === "currency").length;
+  const totalCurrency = useMemo(
+    () => computeJustificationCardTotal(activeRowsForTotal),
+    [activeRowsForTotal]
+  );
 
   const startEdit = () => {
-    setDraftValues(buildInitialDraft(card));
-    setDraftJustifications({ ...card.justifications });
+    setDraftRows(
+      card.custom_rows.length > 0
+        ? toDraftRows(card.custom_rows)
+        : [createEmptyRow(`row-${Date.now()}`)]
+    );
     setErrorMsg(null);
     setIsEditing(true);
+  };
+
+  const handleAddRow = () => {
+    const newId = `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    if (!isEditing) {
+      const existing = toDraftRows(card.custom_rows);
+      setDraftRows([...existing, createEmptyRow(newId)]);
+      setErrorMsg(null);
+      setIsEditing(true);
+    } else {
+      setDraftRows((prev) => [...prev, createEmptyRow(newId)]);
+    }
+    setFocusRowId(newId);
+  };
+
+  const handleRemoveRow = (id: string) => {
+    setDraftRows((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const updateDraftRow = (id: string, patch: Partial<DraftRow>) => {
+    setDraftRows((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, ...patch } : row))
+    );
   };
 
   const cancelEdit = () => {
     setIsEditing(false);
     setErrorMsg(null);
+    setFocusRowId(null);
   };
 
   const handleSave = async () => {
-    if (!onSaveCard) return;
     setSaving(true);
     setErrorMsg(null);
     try {
+      const cleanedRows = parsedDraftItems
+        .map((r) => ({
+          ...r,
+          label: r.label.trim(),
+          justification: r.justification.trim(),
+        }))
+        .filter((r) => r.label.length > 0 || r.value > 0 || r.justification.length > 0);
+
       await onSaveCard({
         id: card.id,
         group_key: card.group_key,
         slug: card.slug,
         name: card.name,
-        toneladas_2026: parseNonNegative(draftValues.toneladas.v2026),
-        toneladas_2027: parseNonNegative(draftValues.toneladas.v2027),
-        beneficio_2026: parseNonNegative(draftValues.beneficio.v2026),
-        beneficio_2027: parseNonNegative(draftValues.beneficio.v2027),
-        energia_2026: parseNonNegative(draftValues.energia.v2026),
-        energia_2027: parseNonNegative(draftValues.energia.v2027),
-        manutencao_2026: parseNonNegative(draftValues.manutencao.v2026),
-        manutencao_2027: parseNonNegative(draftValues.manutencao.v2027),
-        materiais_2026: parseNonNegative(draftValues.materiais.v2026),
-        materiais_2027: parseNonNegative(draftValues.materiais.v2027),
-        salarios_2026: parseNonNegative(draftValues.salarios.v2026),
-        salarios_2027: parseNonNegative(draftValues.salarios.v2027),
-        depreciacao_2026: parseNonNegative(draftValues.depreciacao.v2026),
-        depreciacao_2027: parseNonNegative(draftValues.depreciacao.v2027),
-        justifications: draftJustifications,
+        custom_rows: cleanedRows,
         sort_order: card.sort_order,
         is_active: card.is_active,
       });
       setIsEditing(false);
+      setFocusRowId(null);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Não foi possível salvar os dados."
@@ -225,106 +224,68 @@ export function ComparativeCard({
     }
   };
 
-  const handleValueChange = (
-    rowKey: ComparativeEditableRowKey,
-    yearKey: "v2026" | "v2027",
-    value: string
-  ) => {
-    setDraftValues((prev) => ({
-      ...prev,
-      [rowKey]: {
-        ...prev[rowKey],
-        [yearKey]: value,
-      },
-    }));
-  };
-
-  const handleJustificationChange = (rowKey: ComparativeRowKey, value: string) => {
-    setDraftJustifications((prev) => ({
-      ...prev,
-      [rowKey]: value,
-    }));
-  };
-
   return (
-    <article
-      className={cn(
-        "chrome-card overflow-hidden transition-all border",
-        isHero
-          ? "border-slate-300 shadow-lg ring-1 ring-sky-200"
-          : "border-slate-200/90 shadow-sm hover:shadow-md"
-      )}
-    >
-      <header
-        className={cn(
-          "px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 border-b",
-          isHero
-            ? "bg-gradient-to-r from-slate-900 via-slate-800 to-sky-900 text-white border-slate-700"
-            : "bg-gradient-to-r from-slate-50 via-white to-sky-50/70 text-slate-950 border-slate-200"
-        )}
-      >
+    <article className="chrome-card overflow-hidden transition-all border border-slate-200/90 shadow-sm hover:shadow-md">
+      <header className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b bg-gradient-to-r from-slate-50 via-white to-sky-50/70 text-slate-950 border-slate-200">
         <div className="flex items-center gap-2.5 min-w-0">
-          {isHero ? (
-            <Layers className="w-5 h-5 text-sky-300 shrink-0" />
-          ) : (
-            <Building2 className="w-4 h-4 text-sky-700 shrink-0" />
-          )}
+          <Building2 className="w-4 h-4 text-sky-700 shrink-0" />
           <h3 className="font-heading font-black text-base sm:text-lg tracking-tight truncate">
             {card.name}
           </h3>
-          {!editable && (
-            <span
-              className={cn(
-                "text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0",
-                isHero
-                  ? "bg-sky-500/20 text-sky-100 border-sky-400/40"
-                  : "bg-sky-100 text-sky-900 border-sky-300"
-              )}
-            >
-              Soma Automática
+          {savedRows.length > 0 && !isEditing && (
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+              {savedRows.length} {savedRows.length === 1 ? "linha" : "linhas"}
             </span>
           )}
         </div>
 
-        {editable && onSaveCard && (
-          <div className="flex items-center gap-2 shrink-0">
-            {isEditing ? (
-              <>
-                <button
-                  type="button"
-                  onClick={cancelEdit}
-                  disabled={saving}
-                  className="glossy-pill glossy-pill-white px-3 py-1.5 text-xs gap-1 min-h-[36px]"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Cancelar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="glossy-pill glossy-pill-emerald px-3.5 py-1.5 text-xs gap-1 min-h-[36px]"
-                >
-                  {saving ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Check className="w-3.5 h-3.5" />
-                  )}
-                  <span>Salvar</span>
-                </button>
-              </>
-            ) : (
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleAddRow}
+            disabled={saving}
+            className="glossy-pill glossy-pill-blue px-3 py-1.5 text-xs gap-1 min-h-[36px]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Linha</span>
+          </button>
+
+          {isEditing ? (
+            <>
               <button
                 type="button"
-                onClick={startEdit}
-                className="glossy-pill glossy-pill-white px-3 py-1.5 text-xs gap-1.5 min-h-[36px] text-slate-900"
+                onClick={cancelEdit}
+                disabled={saving}
+                className="glossy-pill glossy-pill-white px-3 py-1.5 text-xs gap-1 min-h-[36px]"
               >
-                <Pencil className="w-3.5 h-3.5" />
-                <span>Editar</span>
+                <X className="w-3.5 h-3.5" />
+                <span>Cancelar</span>
               </button>
-            )}
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="glossy-pill glossy-pill-emerald px-3.5 py-1.5 text-xs gap-1 min-h-[36px]"
+              >
+                {saving ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Check className="w-3.5 h-3.5" />
+                )}
+                <span>Salvar</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={startEdit}
+              className="glossy-pill glossy-pill-white px-3 py-1.5 text-xs gap-1.5 min-h-[36px] text-slate-900"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>Editar</span>
+            </button>
+          )}
+        </div>
       </header>
 
       {errorMsg && (
@@ -333,177 +294,171 @@ export function ComparativeCard({
         </div>
       )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse min-w-[820px]">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-100 text-[11px] uppercase tracking-wider font-black text-slate-800">
-              <th className="sticky left-0 z-20 bg-slate-100 text-left px-4 py-2.5 min-w-[235px] sm:min-w-[290px] border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]">
-                Conta / Indicador
-              </th>
-              <th className="text-right px-3 py-2.5 min-w-[130px] bg-amber-100/70 text-slate-950">
-                2026
-              </th>
-              <th className="text-right px-3 py-2.5 min-w-[130px] bg-emerald-100/60 text-slate-950">
-                2027
-              </th>
-              <th className="text-right px-3 py-2.5 min-w-[130px] bg-sky-100/70 text-slate-950">
-                Diferença
-              </th>
-              <th className="text-right px-3 py-2.5 min-w-[96px]">%</th>
-              <th className="text-left px-4 py-2.5 min-w-[230px]">Justificativa</th>
-            </tr>
-          </thead>
+      {!isEditing && savedRows.length === 0 ? (
+        <div className="px-4 sm:px-6 py-8 text-center bg-white">
+          <p className="text-sm font-semibold text-slate-600">
+            Nenhuma conta ou indicador adicionado ainda neste quadro.
+          </p>
+          <button
+            type="button"
+            onClick={handleAddRow}
+            className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-black bg-sky-50 text-sky-900 border border-sky-200 hover:bg-sky-100 transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Adicionar primeira linha</span>
+          </button>
+        </div>
+      ) : (
+        <div className="overflow-x-auto bg-white">
+          <table className="w-full text-sm border-collapse min-w-[680px]">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-100 text-[11px] uppercase tracking-wider font-black text-slate-800">
+                <th className="sticky left-0 z-20 bg-slate-100 text-left px-4 py-2.5 w-[220px] sm:w-[270px] border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                  Conta / Indicador
+                </th>
+                <th className="text-right px-3 py-2.5 w-[180px] sm:w-[210px] border-r border-slate-200">
+                  Valor (R$ / Qtd)
+                </th>
+                <th className="text-left px-4 py-2.5">Justificativa / Observação</th>
+                {isEditing && <th className="w-[46px] px-2 py-2.5" aria-label="Ações" />}
+              </tr>
+            </thead>
 
-          <tbody className="divide-y divide-slate-200/80">
-            {computed.rows.map((row) => {
-              const def = COMPARATIVE_LINE_DEFINITIONS.find((d) => d.key === row.key);
-              const isTotal = row.key === "total";
-              const isRate = row.key === "custo_kg";
-              const isEditableRow = Boolean(def?.editable && isEditing && editable);
+            <tbody className="divide-y divide-slate-200/80">
+              {isEditing
+                ? draftRows.map((row) => (
+                    <tr key={row.id} className="bg-white align-top">
+                      <td className="sticky left-0 z-10 bg-white px-3 py-2 border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)]">
+                        <input
+                          ref={(el) => {
+                            labelInputRefs.current[row.id] = el;
+                          }}
+                          type="text"
+                          maxLength={160}
+                          aria-label="Conta ou Indicador"
+                          value={row.label}
+                          onChange={(e) =>
+                            updateDraftRow(row.id, { label: e.target.value })
+                          }
+                          placeholder="Ex: Energia, Lean, Mão de Obra..."
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-950 font-bold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </td>
 
-              const stickyRowBg = isTotal
-                ? "bg-slate-100"
-                : isRate
-                  ? "bg-sky-50"
-                  : "bg-white";
+                      <td className="px-3 py-2 border-r border-slate-200">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDraftRow(row.id, {
+                                unit: row.unit === "currency" ? "quantity" : "currency",
+                              })
+                            }
+                            title={
+                              row.unit === "currency"
+                                ? "Soma no TOTAL (clique para mudar para Qtd)"
+                                : "Quantidade (não soma no TOTAL em R$; clique para mudar para R$)"
+                            }
+                            className={cn(
+                              "px-2 py-1.5 rounded-md text-[11px] font-black border shrink-0 cursor-pointer transition-colors",
+                              row.unit === "currency"
+                                ? "bg-sky-50 text-sky-900 border-sky-300"
+                                : "bg-amber-50 text-amber-900 border-amber-300"
+                            )}
+                          >
+                            {row.unit === "currency" ? "R$" : "Qtd"}
+                          </button>
 
-              const rowBg = isTotal
-                ? "bg-slate-100/90 font-black text-slate-950"
-                : isRate
-                  ? "bg-sky-50/90 font-black text-slate-950"
-                  : "bg-white text-slate-900";
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            aria-label="Valor"
+                            value={row.rawValue}
+                            onChange={(e) =>
+                              updateDraftRow(row.id, { rawValue: e.target.value })
+                            }
+                            placeholder={row.unit === "currency" ? "0,00" : "0"}
+                            className="w-full text-right px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-950 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          />
+                        </div>
+                      </td>
 
-              const sentimentTone =
-                row.sentiment === "positive"
-                  ? "bg-emerald-50 text-emerald-950 border-emerald-300"
-                  : row.sentiment === "negative"
-                    ? "bg-rose-50 text-rose-950 border-rose-300"
-                    : "bg-slate-100 text-slate-800 border-slate-300";
+                      <td className="px-3 py-2">
+                        <AutoResizeTextarea
+                          ariaLabel="Justificativa"
+                          value={row.justification}
+                          onChange={(val) =>
+                            updateDraftRow(row.id, { justification: val })
+                          }
+                          placeholder="Descreva a justificativa ou observação..."
+                        />
+                      </td>
 
-              return (
-                <tr key={row.key} className={rowBg}>
-                  <td
-                    className={cn(
-                      "sticky left-0 z-10 px-4 py-2.5 border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] text-xs sm:text-[13px]",
-                      isTotal || isRate ? "font-black" : "font-bold",
-                      stickyRowBg
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="leading-snug">{row.label}</span>
-                      {row.key === "toneladas" && (
-                        <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">
-                          {showTons ? "t" : "kg"}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-
-                  <td className="px-3 py-2 text-right font-mono text-xs sm:text-[13px] tabular-nums">
-                    {isEditableRow && def?.editable ? (
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        aria-label={`${row.label} 2026`}
-                        value={draftValues[def.key as ComparativeEditableRowKey].v2026}
-                        onChange={(e) =>
-                          handleValueChange(
-                            def.key as ComparativeEditableRowKey,
-                            "v2026",
-                            e.target.value
-                          )
-                        }
-                        placeholder={def.kind === "kg" ? "0" : "0,00"}
-                        className="w-full text-right px-2 py-1.5 rounded-md border border-slate-300 bg-white text-slate-950 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      />
-                    ) : (
-                      <span>{formatCellValue(row.v2026, row.kind, showTons)}</span>
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2 text-right font-mono text-xs sm:text-[13px] tabular-nums">
-                    {isEditableRow && def?.editable ? (
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        aria-label={`${row.label} 2027`}
-                        value={draftValues[def.key as ComparativeEditableRowKey].v2027}
-                        onChange={(e) =>
-                          handleValueChange(
-                            def.key as ComparativeEditableRowKey,
-                            "v2027",
-                            e.target.value
-                          )
-                        }
-                        placeholder={def.kind === "kg" ? "0" : "0,00"}
-                        className="w-full text-right px-2 py-1.5 rounded-md border border-slate-300 bg-white text-slate-950 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      />
-                    ) : (
-                      <span>{formatCellValue(row.v2027, row.kind, showTons)}</span>
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2 text-right font-mono text-xs sm:text-[13px] tabular-nums bg-sky-50/40">
-                    {formatSignedDiff(
-                      row.diff,
-                      row.v2026,
-                      row.v2027,
-                      row.kind,
-                      showTons
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2 text-right tabular-nums">
-                    {row.pct === null ? (
-                      <span className="text-slate-400 font-mono text-xs">-</span>
-                    ) : (
-                      <span
-                        className={cn(
-                          "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black border",
-                          sentimentTone
+                      <td className="px-2 py-2 text-center align-middle">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRow(row.id)}
+                          title="Remover linha"
+                          className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                : savedRows.map((row) => (
+                    <tr key={row.id} className="bg-white align-top">
+                      <td className="sticky left-0 z-10 bg-white px-4 py-3 border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] font-black text-slate-900 text-xs sm:text-sm uppercase">
+                        {row.label || "-"}
+                      </td>
+                      <td className="px-4 py-3 text-right border-r border-slate-200 font-mono font-semibold text-slate-900 text-xs sm:text-sm tabular-nums whitespace-nowrap">
+                        {formatDisplayValue(row.value, row.unit)}
+                      </td>
+                      <td className="px-4 py-3 text-left text-xs sm:text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">
+                        {row.justification || (
+                          <span className="text-slate-400 italic">-</span>
                         )}
-                      >
-                        {formatPct(row.pct)}
-                      </span>
-                    )}
-                  </td>
+                      </td>
+                    </tr>
+                  ))}
 
-                  <td className="px-4 py-2 text-left text-xs">
-                    {isEditing && editable ? (
-                      <input
-                        type="text"
-                        maxLength={500}
-                        aria-label={`Justificativa ${row.label}`}
-                        value={draftJustifications[row.key] ?? ""}
-                        onChange={(e) =>
-                          handleJustificationChange(row.key, e.target.value)
-                        }
-                        placeholder="Escreva a justificativa..."
-                        className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-900 font-normal text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      />
-                    ) : (
-                      <span
-                        className={cn(
-                          "block whitespace-pre-wrap break-words",
-                          row.justification
-                            ? "text-slate-800 font-medium"
-                            : "text-slate-400 italic"
-                        )}
-                      >
-                        {row.justification
-                          ? row.justification
-                          : editable
-                            ? "-"
-                            : "Automático"}
-                      </span>
-                    )}
+              {isEditing && (
+                <tr className="bg-slate-50/60">
+                  <td colSpan={4} className="px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={handleAddRow}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black text-sky-800 bg-sky-50 border border-sky-200 hover:bg-sky-100 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Adicionar linha</span>
+                    </button>
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              )}
+            </tbody>
+
+            <tfoot>
+              <tr className="border-t-2 border-slate-300 bg-slate-100 font-black text-slate-950">
+                <td className="sticky left-0 z-10 bg-slate-100 px-4 py-3 border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] text-xs sm:text-sm uppercase">
+                  TOTAL
+                </td>
+                <td className="px-4 py-3 text-right border-r border-slate-200 font-mono text-xs sm:text-sm tabular-nums whitespace-nowrap">
+                  {currencyRowCount > 0 ? formatCurrency(totalCurrency, 2) : "-"}
+                </td>
+                <td
+                  colSpan={isEditing ? 2 : 1}
+                  className="px-4 py-3 text-[11px] font-semibold text-slate-500"
+                >
+                  {currencyRowCount > 0
+                    ? "Soma automática das linhas em R$"
+                    : ""}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
     </article>
   );
 }

@@ -10,7 +10,7 @@ import {
 } from "@/lib/supabase/server";
 import { slugifyCardName } from "@/lib/budget/executive-cards";
 import { ExecutiveGroupKey } from "@/types/executive-cards";
-import { ComparativeJustifications } from "@/types/comparative-cards";
+import { ComparativeJustifications, JustificationRowItem } from "@/types/comparative-cards";
 
 const nonNegativeAmount = z.coerce.number().finite().min(0).max(999_999_999_999).default(0);
 
@@ -27,6 +27,14 @@ const justificationsSchema = z
     custo_kg: z.string().max(500).optional(),
   })
   .default({});
+
+const customRowSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  label: z.string().max(160).default(""),
+  unit: z.enum(["currency", "quantity"]).default("currency"),
+  value: nonNegativeAmount,
+  justification: z.string().max(1000).default(""),
+});
 
 const cardInputSchema = z.object({
   id: z.string().uuid().optional(),
@@ -48,6 +56,7 @@ const cardInputSchema = z.object({
   depreciacao_2026: nonNegativeAmount,
   depreciacao_2027: nonNegativeAmount,
   justifications: justificationsSchema,
+  custom_rows: z.array(customRowSchema).max(100).default([]),
   sort_order: z.coerce.number().int().min(0).max(9999).optional(),
   is_active: z.boolean().optional(),
 });
@@ -66,6 +75,18 @@ function sanitizeJustifications(input: ComparativeJustifications): ComparativeJu
   return cleaned;
 }
 
+function sanitizeCustomRows(rows: JustificationRowItem[]): JustificationRowItem[] {
+  return rows
+    .map((r) => ({
+      id: r.id.trim(),
+      label: r.label.trim(),
+      unit: r.unit,
+      value: Number.isFinite(r.value) && r.value >= 0 ? r.value : 0,
+      justification: r.justification.trim(),
+    }))
+    .filter((r) => r.label.length > 0 || r.value > 0 || r.justification.length > 0);
+}
+
 export async function GET(request: NextRequest) {
   try {
     const session = await getCurrentSession();
@@ -82,7 +103,7 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     safeErrorLog("comparative_cards_get", err);
     return NextResponse.json(
-      { error: "Não foi possível carregar os quadros comparativos." },
+      { error: "Não foi possível carregar os quadros de justificativa." },
       { status: 500 }
     );
   }
@@ -121,7 +142,7 @@ export async function PUT(request: NextRequest) {
     const parsed = putSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Dados dos quadros comparativos inválidos." },
+        { error: parsed.error.issues[0]?.message || "Dados de justificativa inválidos." },
         { status: 400 }
       );
     }
@@ -131,6 +152,7 @@ export async function PUT(request: NextRequest) {
       group_key: c.group_key as ExecutiveGroupKey,
       slug: c.slug ? slugifyCardName(c.slug, c.group_key) : slugifyCardName(c.name, c.group_key),
       justifications: sanitizeJustifications(c.justifications),
+      custom_rows: sanitizeCustomRows(c.custom_rows),
       sort_order: c.sort_order ?? (idx + 1) * 10,
       is_active: c.is_active ?? true,
     }));
@@ -156,7 +178,7 @@ export async function PUT(request: NextRequest) {
   } catch (err) {
     safeErrorLog("comparative_cards_put", err);
     return NextResponse.json(
-      { error: "Não foi possível salvar os quadros comparativos." },
+      { error: "Não foi possível salvar os quadros de justificativa." },
       { status: 500 }
     );
   }

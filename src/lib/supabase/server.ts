@@ -21,6 +21,7 @@ import {
   ComparativeCardRecord,
   ComparativeCardUpsertInput,
   ComparativeJustifications,
+  JustificationRowItem,
 } from "@/types/comparative-cards";
 
 let cachedClient: SupabaseClient | null = null;
@@ -427,6 +428,25 @@ function normalizeJustifications(raw: unknown): ComparativeJustifications {
   return result;
 }
 
+function normalizeCustomRows(raw: unknown): JustificationRowItem[] {
+  if (!Array.isArray(raw)) return [];
+  const rows: JustificationRowItem[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = raw[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const rawValue = Number(rec.value ?? 0);
+    rows.push({
+      id: typeof rec.id === "string" && rec.id.trim() ? rec.id.trim() : `row-${i + 1}`,
+      label: typeof rec.label === "string" ? rec.label : "",
+      unit: rec.unit === "quantity" ? "quantity" : "currency",
+      value: Number.isFinite(rawValue) && rawValue >= 0 ? rawValue : 0,
+      justification: typeof rec.justification === "string" ? rec.justification : "",
+    });
+  }
+  return rows;
+}
+
 function normalizeComparativeCard(row: Record<string, unknown>): ComparativeCardRecord {
   return {
     id: String(row.id ?? ""),
@@ -448,6 +468,7 @@ function normalizeComparativeCard(row: Record<string, unknown>): ComparativeCard
     depreciacao_2026: Number(row.depreciacao_2026 ?? 0),
     depreciacao_2027: Number(row.depreciacao_2027 ?? 0),
     justifications: normalizeJustifications(row.justifications),
+    custom_rows: normalizeCustomRows(row.custom_rows),
     sort_order: Number(row.sort_order ?? 100),
     is_active: Boolean(row.is_active ?? true),
     updated_by: row.updated_by ? String(row.updated_by) : null,
