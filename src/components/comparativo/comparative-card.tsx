@@ -311,18 +311,18 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
           </button>
         </div>
       ) : (
-        <div className="overflow-x-auto bg-white">
-          <table className="w-full text-sm border-collapse min-w-[680px]">
+        <div className="bg-white overflow-x-auto">
+          <table className="w-full text-sm border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-100 text-[11px] uppercase tracking-wider font-black text-slate-800">
-                <th className="sticky left-0 z-20 bg-slate-100 text-left px-4 py-2.5 w-[220px] sm:w-[270px] border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                <th className="sticky left-0 z-20 bg-slate-100 text-left px-3 sm:px-4 py-2.5 w-[28%] sm:w-[250px] border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                   Conta / Indicador
                 </th>
-                <th className="text-right px-3 py-2.5 w-[180px] sm:w-[210px] border-r border-slate-200">
+                <th className="text-right px-2.5 sm:px-3 py-2.5 w-[26%] sm:w-[200px] border-r border-slate-200">
                   Valor (R$ / Qtd)
                 </th>
-                <th className="text-left px-4 py-2.5">Justificativa / Observação</th>
-                {isEditing && <th className="w-[46px] px-2 py-2.5" aria-label="Ações" />}
+                <th className="text-left px-3 sm:px-4 py-2.5">Justificativa / Observação</th>
+                {isEditing && <th className="w-[44px] px-1.5 py-2.5" aria-label="Ações" />}
               </tr>
             </thead>
 

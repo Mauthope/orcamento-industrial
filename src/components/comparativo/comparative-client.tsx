@@ -164,7 +164,7 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
       <main
         className={cn(
           "flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 space-y-6 transition-all",
-          isFullscreen ? "max-w-[1600px] py-4" : "max-w-7xl py-6"
+          isFullscreen ? "max-w-[1600px] py-4" : "max-w-[1440px] py-6"
         )}
       >
         {/* Barra Superior */}

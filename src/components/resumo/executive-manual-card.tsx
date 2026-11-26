@@ -105,7 +105,7 @@ function SentimentPill({
   return (
     <span
       className={cn(
-        "inline-block px-2 py-0.5 rounded-full text-[11px] font-black border whitespace-nowrap",
+        "inline-block px-1.5 py-0.5 rounded-full text-[10.5px] font-black border whitespace-nowrap",
         tone
       )}
     >
@@ -353,31 +353,31 @@ export function ExecutiveManualCard({
 
       {/* Tabela 5 colunas (ANO | 2026 | 2027 | DIFERENÇA | %) */}
       <div className="overflow-x-auto">
-        <table className="w-full text-xs border-collapse">
+        <table className="w-full text-[11px] sm:text-xs border-collapse">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-black uppercase tracking-wide text-slate-600">
-              <th className="text-left align-middle py-2.5 px-3.5 w-[24%]">ANO</th>
-              <th className="text-right align-middle py-2.5 px-3 bg-violet-50/50 text-slate-800 w-[22%]">
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black normal-case tracking-normal border bg-violet-50 text-violet-900 border-violet-300 whitespace-nowrap">
+            <tr className="border-b border-slate-200 bg-slate-50/90 text-[10.5px] font-black uppercase tracking-wide text-slate-600">
+              <th className="text-left align-middle py-2.5 px-2.5 sm:px-3 w-[23%]">ANO</th>
+              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 bg-violet-50/50 text-slate-800 w-[22%]">
+                <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-black normal-case tracking-normal border bg-violet-50 text-violet-900 border-violet-300 whitespace-nowrap">
                   {card.badge_2026}
                 </span>
               </th>
-              <th className="text-right align-middle py-2.5 px-3 bg-sky-50/70 text-slate-900 w-[22%]">
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black normal-case tracking-normal border bg-sky-50 text-sky-900 border-sky-300 whitespace-nowrap">
+              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 bg-sky-50/70 text-slate-900 w-[22%]">
+                <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-black normal-case tracking-normal border bg-sky-50 text-sky-900 border-sky-300 whitespace-nowrap">
                   {card.badge_2027}
                 </span>
               </th>
-              <th className="text-right align-middle py-2.5 px-3 w-[19%]">DIFERENÇA</th>
-              <th className="text-center align-middle py-2.5 px-3 w-[13%]">%</th>
+              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 w-[20%]">DIFERENÇA</th>
+              <th className="text-center align-middle py-2.5 px-2 w-[13%]">%</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200/80">
             {/* Linha 1: ORÇAMENTO */}
             <tr className="hover:bg-slate-50/60 transition-colors">
-              <td className="py-2.5 px-3.5 font-black text-slate-900 whitespace-nowrap">
+              <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
                 {budgetRowLabel}
               </td>
-              <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+              <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                 {editing ? (
                   <input
                     type="text"
@@ -385,7 +385,7 @@ export function ExecutiveManualCard({
                     value={draftBudget2026}
                     onChange={(e) => setDraftBudget2026(e.target.value)}
                     placeholder="0,00"
-                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
                     aria-label="Orçamento 2026"
                   />
                 ) : metrics.budget.v2026 > 0 ? (
@@ -394,7 +394,7 @@ export function ExecutiveManualCard({
                   <span className="text-slate-400">-</span>
                 )}
               </td>
-              <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+              <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
                 {editing ? (
                   lockedBudget2027 ? (
                     <div
@@ -415,7 +415,7 @@ export function ExecutiveManualCard({
                       value={draftBudget2027}
                       onChange={(e) => setDraftBudget2027(e.target.value)}
                       placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
                       aria-label="Orçamento 2027"
                     />
                   )
@@ -425,12 +425,12 @@ export function ExecutiveManualCard({
                   <span className="text-slate-400 font-semibold">-</span>
                 )}
               </td>
-              <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+              <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                 {metrics.budget.v2027 > 0 || metrics.budget.v2026 > 0
                   ? formatSignedCurrency(metrics.budget.diff, currencyDecimals)
                   : "-"}
               </td>
-              <td className="py-2.5 px-3 text-center">
+              <td className="py-2.5 px-2 text-center">
                 <SentimentPill pct={metrics.budget.pct} sentiment={metrics.budget.sentiment} />
               </td>
             </tr>
@@ -439,10 +439,10 @@ export function ExecutiveManualCard({
             {activeMode === "tonelada" && (
               <>
                 <tr className="hover:bg-slate-50/60 transition-colors">
-                  <td className="py-2.5 px-3.5 font-black text-slate-900 whitespace-nowrap">
+                  <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
                     {volumeRowLabel}
                   </td>
-                  <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                  <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                     {editing ? (
                       <input
                         type="text"
@@ -450,7 +450,7 @@ export function ExecutiveManualCard({
                         value={draftVol2026}
                         onChange={(e) => setDraftVol2026(e.target.value)}
                         placeholder="0"
-                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
                         aria-label="Tonelada em kg 2026"
                       />
                     ) : metrics.volumeKg.v2026 > 0 ? (
@@ -461,7 +461,7 @@ export function ExecutiveManualCard({
                       <span className="text-slate-400">-</span>
                     )}
                   </td>
-                  <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                  <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
                     {editing ? (
                       <input
                         type="text"
@@ -469,7 +469,7 @@ export function ExecutiveManualCard({
                         value={draftVol2027}
                         onChange={(e) => setDraftVol2027(e.target.value)}
                         placeholder="0"
-                        className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
                         aria-label="Tonelada em kg 2027"
                       />
                     ) : metrics.volumeKg.v2027 > 0 ? (
@@ -480,12 +480,12 @@ export function ExecutiveManualCard({
                       <span className="text-slate-400 font-semibold">-</span>
                     )}
                   </td>
-                  <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                     {metrics.volumeKg.v2027 > 0 || metrics.volumeKg.v2026 > 0
                       ? formatSignedKg(metrics.volumeKg.diff, showTons)
                       : "-"}
                   </td>
-                  <td className="py-2.5 px-3 text-center">
+                  <td className="py-2.5 px-2 text-center">
                     <SentimentPill
                       pct={metrics.volumeKg.pct}
                       sentiment={metrics.volumeKg.sentiment}
@@ -494,7 +494,7 @@ export function ExecutiveManualCard({
                 </tr>
 
                 <tr className="bg-slate-50/70 hover:bg-slate-100/60 transition-colors">
-                  <td className="py-2.5 px-3.5 font-black text-slate-950 whitespace-nowrap">
+                  <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-950 leading-tight">
                     R$ / KG
                     {!editing && costBasis === "excl_depreciation" && (
                       <span className="block text-[10px] font-bold text-amber-700">
@@ -502,20 +502,20 @@ export function ExecutiveManualCard({
                       </span>
                     )}
                   </td>
-                  <td className="py-2.5 px-3 text-right font-bold text-sm text-slate-800 tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-slate-800 tabular-nums whitespace-nowrap">
                     {formatRate(metrics.costPerKg.v2026)}
                   </td>
-                  <td className="py-2.5 px-3 text-right font-black text-sm text-slate-950 bg-sky-100/50 tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-black text-xs sm:text-sm text-slate-950 bg-sky-100/50 tabular-nums whitespace-nowrap">
                     {formatRate(metrics.costPerKg.v2027)}
                   </td>
-                  <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                     {formatSignedRate(
                       metrics.costPerKg.diff,
                       metrics.costPerKg.v2027,
                       metrics.costPerKg.v2026
                     )}
                   </td>
-                  <td className="py-2.5 px-3 text-center">
+                  <td className="py-2.5 px-2 text-center">
                     <SentimentPill
                       pct={metrics.costPerKg.pct}
                       sentiment={metrics.costPerKg.sentiment}
@@ -526,23 +526,23 @@ export function ExecutiveManualCard({
 
                 {showCostPerKgExclDepRow && (
                   <tr className="bg-amber-50/35 hover:bg-amber-50/60 transition-colors">
-                    <td className="py-2.5 px-3.5 font-black text-slate-900 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
                       R$ / KG S/depre
                     </td>
-                    <td className="py-2.5 px-3 text-right font-bold text-sm text-slate-800 tabular-nums whitespace-nowrap">
+                    <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-slate-800 tabular-nums whitespace-nowrap">
                       {formatRate(metrics.costPerKgExclDep.v2026)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-black text-sm text-slate-950 bg-sky-100/40 tabular-nums whitespace-nowrap">
+                    <td className="py-2.5 px-2 sm:px-2.5 text-right font-black text-xs sm:text-sm text-slate-950 bg-sky-100/40 tabular-nums whitespace-nowrap">
                       {formatRate(metrics.costPerKgExclDep.v2027)}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                    <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                       {formatSignedRate(
                         metrics.costPerKgExclDep.diff,
                         metrics.costPerKgExclDep.v2027,
                         metrics.costPerKgExclDep.v2026
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-2.5 px-2 text-center">
                       <SentimentPill
                         pct={metrics.costPerKgExclDep.pct}
                         sentiment={metrics.costPerKgExclDep.sentiment}
@@ -557,11 +557,11 @@ export function ExecutiveManualCard({
             {/* Linha 2B: CUSTO FUNCIONÁRIO (Áreas de apoio) */}
             {activeMode === "funcionario" && (
               <tr className="bg-violet-50/35 hover:bg-violet-50/60 transition-colors">
-                <td className="py-2.5 px-3.5 font-black text-slate-950 whitespace-nowrap">
+                <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-950 leading-tight">
                   CUSTO FUNCIONÁRIO
                   <span className="block text-[10px] font-bold text-violet-700">R$ / func.</span>
                 </td>
-                <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                   {editing ? (
                     <input
                       type="text"
@@ -569,7 +569,7 @@ export function ExecutiveManualCard({
                       value={draftEmp2026}
                       onChange={(e) => setDraftEmp2026(e.target.value)}
                       placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
                       aria-label="Custo Funcionário 2026"
                     />
                   ) : metrics.employeeCost.v2026 > 0 ? (
@@ -578,7 +578,7 @@ export function ExecutiveManualCard({
                     <span className="text-slate-400">-</span>
                   )}
                 </td>
-                <td className="py-2 px-3 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
                   {editing ? (
                     <input
                       type="text"
@@ -586,7 +586,7 @@ export function ExecutiveManualCard({
                       value={draftEmp2027}
                       onChange={(e) => setDraftEmp2027(e.target.value)}
                       placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-violet-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      className="w-full text-right font-bold text-xs bg-white border border-violet-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
                       aria-label="Custo Funcionário 2027"
                     />
                   ) : metrics.employeeCost.v2027 > 0 ? (
@@ -595,12 +595,12 @@ export function ExecutiveManualCard({
                     <span className="text-slate-400 font-semibold">-</span>
                   )}
                 </td>
-                <td className="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                   {metrics.employeeCost.v2027 > 0 || metrics.employeeCost.v2026 > 0
                     ? formatSignedCurrency(metrics.employeeCost.diff)
                     : "-"}
                 </td>
-                <td className="py-2.5 px-3 text-center">
+                <td className="py-2.5 px-2 text-center">
                   <SentimentPill
                     pct={metrics.employeeCost.pct}
                     sentiment={metrics.employeeCost.sentiment}
@@ -612,10 +612,10 @@ export function ExecutiveManualCard({
             {/* Última linha: DEPRECIAÇÃO (oculta nas Áreas de apoio) */}
             {showDepreciationRow && (
               <tr className="bg-amber-50/25 hover:bg-amber-50/45 transition-colors">
-                <td className="py-2.5 px-3.5 font-extrabold text-slate-800 whitespace-nowrap">
+                <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-slate-800 leading-tight">
                   DEPRECIAÇÃO
                 </td>
-                <td className="py-2 px-3 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                   {editing ? (
                     lockedDepreciation ? (
                       <div
@@ -636,7 +636,7 @@ export function ExecutiveManualCard({
                         value={draftDep2026}
                         onChange={(e) => setDraftDep2026(e.target.value)}
                         placeholder="0,00"
-                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
                         aria-label="Depreciação 2026"
                       />
                     )
@@ -646,7 +646,7 @@ export function ExecutiveManualCard({
                     <span className="text-slate-400">-</span>
                   )}
                 </td>
-                <td className="py-2 px-3 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
+                <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
                   {editing ? (
                     lockedDepreciation ? (
                       <div
@@ -667,7 +667,7 @@ export function ExecutiveManualCard({
                         value={draftDep2027}
                         onChange={(e) => setDraftDep2027(e.target.value)}
                         placeholder="0,00"
-                        className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
                         aria-label="Depreciação 2027"
                       />
                     )
@@ -677,12 +677,12 @@ export function ExecutiveManualCard({
                     <span className="text-slate-400 font-semibold">-</span>
                   )}
                 </td>
-                <td className="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
+                <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
                   {metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0
                     ? formatSignedCurrency(metrics.depreciation.diff, currencyDecimals)
                     : "-"}
                 </td>
-                <td className="py-2.5 px-3 text-center">
+                <td className="py-2.5 px-2 text-center">
                   <SentimentPill
                     pct={metrics.depreciation.pct}
                     sentiment={metrics.depreciation.sentiment}

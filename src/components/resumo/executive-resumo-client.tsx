@@ -297,7 +297,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       <main
         className={cn(
           "flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 space-y-6 transition-all",
-          isFullscreen ? "max-w-[1600px] py-4" : "max-w-7xl py-6"
+          isFullscreen ? "max-w-[1600px] py-4" : "max-w-[1440px] py-6"
         )}
       >
         {/* Barra Superior de Ações */}
@@ -655,7 +655,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               "grid gap-4",
               activeGroupCards.length === 1
                 ? "grid-cols-1 max-w-4xl"
-                : "grid-cols-1 xl:grid-cols-2"
+                : "grid-cols-1 min-[1360px]:grid-cols-2"
             )}
           >
             {activeGroupCards.map((card) => (
