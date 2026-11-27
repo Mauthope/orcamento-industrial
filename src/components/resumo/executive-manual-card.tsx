@@ -97,19 +97,29 @@ function SentimentPill({
 }) {
   const tone =
     sentiment === "positive"
-      ? "bg-emerald-50 text-emerald-950 border-emerald-300"
+      ? "border-teal-400/45 bg-teal-500/12 text-teal-900"
       : sentiment === "negative"
-        ? "bg-rose-50 text-rose-950 border-rose-300"
-        : "bg-slate-100 text-slate-700 border-slate-300";
+        ? "border-rose-400/45 bg-rose-500/12 text-rose-900"
+        : "border-slate-300/65 bg-white/65 text-[#4B5D82]";
+
+  const dot =
+    sentiment === "positive"
+      ? "bg-teal-500 shadow-[0_0_6px_rgba(20,184,166,0.75)]"
+      : sentiment === "negative"
+        ? "bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.75)]"
+        : "bg-slate-400";
 
   return (
     <span
       className={cn(
-        "inline-block px-1.5 py-0.5 rounded-full text-[10.5px] font-black border whitespace-nowrap",
+        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold border whitespace-nowrap backdrop-blur-md",
         tone
       )}
     >
-      {formatPct(pct, decimals)}
+      {pct !== null && Number.isFinite(pct) && (
+        <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", dot)} />
+      )}
+      <span>{formatPct(pct, decimals)}</span>
     </span>
   );
 }
@@ -268,44 +278,62 @@ export function ExecutiveManualCard({
   return (
     <div
       className={cn(
-        "chrome-card overflow-hidden min-w-0 flex flex-col transition-all",
-        isHero && "ring-2 ring-sky-500/45 border-sky-300",
-        editing && "ring-2 ring-amber-400 border-amber-300 shadow-lg"
+        "glass-panel glass-panel-hover overflow-hidden min-w-0 flex flex-col transition-all relative",
+        isHero && "ring-1 ring-[#38BDF8]/40",
+        editing && "ring-2 ring-[#2563EB]/60 shadow-lg"
       )}
       onKeyDown={editing ? handleKeyDown : undefined}
     >
+      {/* Auroras sutis por trás do vidro fosco */}
+      <div
+        aria-hidden="true"
+        style={{
+          background:
+            activeMode === "funcionario"
+              ? "rgba(129, 140, 248, 0.16)"
+              : "rgba(0, 210, 255, 0.14)",
+        }}
+        className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full blur-[54px]"
+      />
+
       {/* Cabeçalho do Card */}
       <div
         className={cn(
-          "px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2",
+          "relative z-10 px-4 py-3.5 border-b flex flex-wrap items-center justify-between gap-2",
           isHero
-            ? "bg-gradient-to-r from-slate-900 via-slate-800 to-sky-950 border-slate-800 text-white"
+            ? "glass-navy border-[#7DD3FC]/25 text-white"
             : editing
-              ? "bg-gradient-to-r from-amber-50 via-white to-sky-50 border-amber-200"
-              : "bg-gradient-to-r from-slate-100 via-slate-50 to-white border-slate-200"
+              ? "bg-blue-50/60 border-blue-200/70"
+              : "bg-white/35 border-[#0B1B3F]/[0.07]"
         )}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-3 min-w-0">
           {isHero ? (
-            <Layers className="w-4 h-4 text-sky-300 shrink-0" />
+            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#00D2FF] to-[#2563EB] flex items-center justify-center text-white shadow-[0_8px_18px_-4px_rgba(0,210,255,0.45)] ring-1 ring-white/30 shrink-0">
+              <Layers className="w-4 h-4" />
+            </div>
           ) : activeMode === "funcionario" ? (
-            <Users className="w-4 h-4 text-violet-700 shrink-0" />
+            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#3730A3] to-[#818CF8] flex items-center justify-center text-white shadow-[0_8px_18px_-6px_rgba(79,70,229,0.5)] ring-2 ring-white/80 shrink-0">
+              <Users className="w-4 h-4" />
+            </div>
           ) : (
-            <Building2 className="w-4 h-4 text-sky-700 shrink-0" />
+            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#0F2B7B] via-[#2563EB] to-[#00D2FF] flex items-center justify-center text-white shadow-[0_8px_18px_-6px_rgba(15,43,123,0.45)] ring-2 ring-white/80 shrink-0">
+              <Building2 className="w-4 h-4" />
+            </div>
           )}
           {editing ? (
             <input
               type="text"
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
-              className="font-heading font-black text-sm text-slate-950 bg-white border border-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="glass-input font-heading font-extrabold text-sm text-[#081940] rounded-xl px-2.5 py-1"
               aria-label="Nome da unidade"
             />
           ) : (
             <h3
               className={cn(
-                "font-heading font-black truncate",
-                isHero ? "text-base sm:text-lg text-white" : "text-sm sm:text-base text-slate-950"
+                "font-heading font-extrabold truncate tracking-tight",
+                isHero ? "text-base sm:text-lg text-white" : "text-sm sm:text-base text-[#081940]"
               )}
             >
               {card.name}
@@ -352,18 +380,18 @@ export function ExecutiveManualCard({
       </div>
 
       {/* Tabela 5 colunas (ANO | 2026 | 2027 | DIFERENÇA | %) */}
-      <div className="overflow-x-auto">
+      <div className="relative z-10 overflow-x-auto">
         <table className="w-full text-[11px] sm:text-xs border-collapse">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/90 text-[10.5px] font-black uppercase tracking-wide text-slate-600">
+            <tr className="border-b border-[#0B1B3F]/[0.08] bg-white/45 text-[10px] font-extrabold uppercase tracking-[0.11em] text-[#52658B]">
               <th className="text-left align-middle py-2.5 px-2.5 sm:px-3 w-[23%]">ANO</th>
-              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 bg-violet-50/50 text-slate-800 w-[22%]">
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-black normal-case tracking-normal border bg-violet-50 text-violet-900 border-violet-300 whitespace-nowrap">
+              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 bg-indigo-50/40 text-[#0B1B3F] w-[22%]">
+                <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-bold normal-case tracking-normal border bg-white/80 text-[#3730A3] border-indigo-300/65 shadow-2xs whitespace-nowrap">
                   {card.badge_2026}
                 </span>
               </th>
-              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 bg-sky-50/70 text-slate-900 w-[22%]">
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-black normal-case tracking-normal border bg-sky-50 text-sky-900 border-sky-300 whitespace-nowrap">
+              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 bg-sky-50/55 text-[#081940] w-[22%]">
+                <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-bold normal-case tracking-normal border bg-gradient-to-r from-[#0F2B7B]/10 to-[#00D2FF]/15 text-[#0A2463] border-sky-400/50 whitespace-nowrap">
                   {card.badge_2027}
                 </span>
               </th>
@@ -371,13 +399,13 @@ export function ExecutiveManualCard({
               <th className="text-center align-middle py-2.5 px-2 w-[13%]">%</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200/80">
+          <tbody className="divide-y divide-[#0B1B3F]/[0.07]">
             {/* Linha 1: ORÇAMENTO */}
-            <tr className="hover:bg-slate-50/60 transition-colors">
-              <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
+            <tr className="hover:bg-white/55 transition-colors">
+              <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#0B1B3F] leading-tight">
                 {budgetRowLabel}
               </td>
-              <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+              <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-[#4B5D82] font-mono tabular-nums whitespace-nowrap">
                 {editing ? (
                   <input
                     type="text"
@@ -493,8 +521,8 @@ export function ExecutiveManualCard({
                   </td>
                 </tr>
 
-                <tr className="bg-slate-50/70 hover:bg-slate-100/60 transition-colors">
-                  <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-950 leading-tight">
+                <tr className="bg-gradient-to-r from-[#2563EB]/[0.07] via-[#00D2FF]/[0.06] to-white/40 hover:from-[#2563EB]/[0.11] transition-colors">
+                  <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#081940] leading-tight">
                     R$ / KG
                     {!editing && costBasis === "excl_depreciation" && (
                       <span className="block text-[10px] font-bold text-amber-700">
@@ -502,13 +530,13 @@ export function ExecutiveManualCard({
                       </span>
                     )}
                   </td>
-                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-slate-800 tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-[#1D325E] font-mono tabular-nums whitespace-nowrap">
                     {formatRate(metrics.costPerKg.v2026)}
                   </td>
-                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-black text-xs sm:text-sm text-slate-950 bg-sky-100/50 tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-extrabold text-xs sm:text-sm text-[#081940] bg-sky-200/30 font-mono tabular-nums whitespace-nowrap">
                     {formatRate(metrics.costPerKg.v2027)}
                   </td>
-                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-[#0B1B3F] font-mono tabular-nums whitespace-nowrap">
                     {formatSignedRate(
                       metrics.costPerKg.diff,
                       metrics.costPerKg.v2027,

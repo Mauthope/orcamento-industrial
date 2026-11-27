@@ -76,34 +76,34 @@ export function AppHeader({ user, onOpenNewEntity }: AppHeaderProps) {
 
   return (
     <>
-      <header className="glass-panel sticky top-0 z-40 border-b border-slate-200/90 shadow-sm backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
-          {/* Logo e Identidade Visual Studio Lighting */}
+      <header className="glass-panel sticky top-0 z-40">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+          {/* Logo e Identidade Visual Icy Daylight Executive */}
           <Link
             href={isDirector ? "/resumo" : "/orcamento"}
             className="flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0"
           >
-            <div className="w-10 h-10 rounded-2xl glossy-pill-blue flex items-center justify-center text-white shadow-md shadow-sky-500/25 shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0F2B7B] via-[#2563EB] to-[#00D2FF] flex items-center justify-center text-white shadow-[0_10px_22px_-6px_rgba(15,43,123,0.5)] ring-2 ring-white/80 shrink-0">
               <Activity className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="font-heading font-black text-sm sm:text-lg tracking-tight text-slate-950 truncate">
-                  Orçamento <span className="text-sky-600">Industrial</span>
+                <h1 className="font-heading font-extrabold text-sm sm:text-lg tracking-tight text-[#081940] truncate">
+                  Orçamento <span className="text-[#2563EB]">Industrial</span>
                 </h1>
                 <span
                   className={cn(
-                    "hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border shrink-0",
+                    "hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border shrink-0 backdrop-blur-md",
                     isDirector
-                      ? "bg-sky-50 text-sky-900 border-sky-300"
-                      : "bg-amber-50 text-amber-900 border-amber-300"
+                      ? "bg-blue-600/10 text-[#1D4ED8] border-blue-500/25"
+                      : "bg-amber-500/12 text-amber-900 border-amber-400/40"
                   )}
                 >
                   <ShieldCheck className="w-3 h-3" />
                   {isDirector ? "Diretor Industrial" : "Orçamento"}
                 </span>
               </div>
-              <p className="text-[11px] font-bold text-slate-600 hidden md:block truncate">
+              <p className="text-[11px] font-semibold text-[#52658B] hidden md:block truncate">
                 {user.displayName} • Comparativo Semestral e Gestão por Entidade
               </p>
             </div>
