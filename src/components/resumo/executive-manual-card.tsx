@@ -381,22 +381,22 @@ export function ExecutiveManualCard({
 
       {/* Tabela 5 colunas (ANO | 2026 | 2027 | DIFERENÇA | %) */}
       <div className="relative z-10 overflow-x-auto">
-        <table className="w-full text-[11px] sm:text-xs border-collapse">
+        <table className="w-full text-[10.5px] xl:text-xs border-collapse">
           <thead>
-            <tr className="border-b border-[#0B1B3F]/[0.08] bg-white/45 text-[10px] font-extrabold uppercase tracking-[0.11em] text-[#52658B]">
-              <th className="text-left align-middle py-2.5 px-2.5 sm:px-3 w-[23%]">ANO</th>
-              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 bg-indigo-50/40 text-[#0B1B3F] w-[22%]">
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-bold normal-case tracking-normal border bg-white/80 text-[#3730A3] border-indigo-300/65 shadow-2xs whitespace-nowrap">
+            <tr className="border-b border-[#0B1B3F]/[0.08] bg-white/45 text-[10px] font-extrabold uppercase tracking-[0.09em] text-[#52658B]">
+              <th className="text-left align-middle py-2.5 px-2 xl:px-3 w-[22%]">ANO</th>
+              <th className="text-right align-middle py-2.5 px-1.5 xl:px-2.5 bg-indigo-50/40 text-[#0B1B3F] w-[22%]">
+                <span className="inline-block px-1.5 xl:px-2 py-0.5 rounded-full text-[10px] xl:text-[10.5px] font-bold normal-case tracking-normal border bg-white/80 text-[#3730A3] border-indigo-300/65 shadow-2xs whitespace-nowrap">
                   {card.badge_2026}
                 </span>
               </th>
-              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 bg-sky-50/55 text-[#081940] w-[22%]">
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-bold normal-case tracking-normal border bg-gradient-to-r from-[#0F2B7B]/10 to-[#00D2FF]/15 text-[#0A2463] border-sky-400/50 whitespace-nowrap">
+              <th className="text-right align-middle py-2.5 px-1.5 xl:px-2.5 bg-sky-50/55 text-[#081940] w-[22%]">
+                <span className="inline-block px-1.5 xl:px-2 py-0.5 rounded-full text-[10px] xl:text-[10.5px] font-bold normal-case tracking-normal border bg-gradient-to-r from-[#0F2B7B]/10 to-[#00D2FF]/15 text-[#0A2463] border-sky-400/50 whitespace-nowrap">
                   {card.badge_2027}
                 </span>
               </th>
-              <th className="text-right align-middle py-2.5 px-2 sm:px-2.5 w-[20%]">DIFERENÇA</th>
-              <th className="text-center align-middle py-2.5 px-2 w-[13%]">%</th>
+              <th className="text-right align-middle py-2.5 px-1.5 xl:px-2.5 w-[21%]">DIFERENÇA</th>
+              <th className="text-center align-middle py-2.5 px-1.5 xl:px-2 w-[13%]">%</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#0B1B3F]/[0.07]">

@@ -657,7 +657,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               "grid gap-4",
               activeGroupCards.length === 1
                 ? "grid-cols-1 max-w-4xl"
-                : "grid-cols-1 min-[1360px]:grid-cols-2"
+                : "grid-cols-1 lg:grid-cols-2"
             )}
           >
             {activeGroupCards.map((card) => (
