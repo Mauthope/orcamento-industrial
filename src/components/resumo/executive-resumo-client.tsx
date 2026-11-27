@@ -55,23 +55,23 @@ const GROUP_ICONS: Record<ExecutiveGroupKey, React.ComponentType<{ className?: s
 
 const GROUP_ACTIVE_STYLES: Record<ExecutiveGroupKey, string> = {
   big_bag:
-    "bg-gradient-to-br from-sky-700 via-sky-800 to-slate-900 text-white border-sky-400 shadow-lg shadow-sky-600/25 ring-2 ring-sky-400/60",
+    "glass-navy text-white border-[#38BDF8]/55 ring-2 ring-[#00D2FF]/45",
   implamerica:
-    "bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-900 text-white border-indigo-400 shadow-lg shadow-indigo-600/25 ring-2 ring-indigo-400/60",
+    "glass-navy text-white border-[#818CF8]/55 ring-2 ring-[#818CF8]/45",
   curitiba:
-    "bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-900 text-white border-emerald-400 shadow-lg shadow-emerald-600/25 ring-2 ring-emerald-400/60",
+    "bg-gradient-to-br from-[#062E2C]/92 via-[#0F4C4A]/88 to-[#0B2A52]/90 backdrop-blur-xl text-white border-[#2DD4BF]/50 shadow-[0_24px_56px_-14px_rgba(4,47,46,0.45)] ring-2 ring-[#2DD4BF]/45",
   xaxim:
-    "bg-gradient-to-br from-amber-600 via-amber-700 to-slate-900 text-white border-amber-400 shadow-lg shadow-amber-600/25 ring-2 ring-amber-400/60",
+    "bg-gradient-to-br from-[#3B1E06]/92 via-[#78350F]/86 to-[#0B1F4D]/90 backdrop-blur-xl text-white border-amber-300/50 shadow-[0_24px_56px_-14px_rgba(69,26,3,0.45)] ring-2 ring-amber-400/45",
   areas_apoio:
-    "bg-gradient-to-br from-violet-700 via-violet-800 to-slate-900 text-white border-violet-400 shadow-lg shadow-violet-600/25 ring-2 ring-violet-400/60",
+    "bg-gradient-to-br from-[#1E1454]/92 via-[#3730A3]/86 to-[#0A2463]/90 backdrop-blur-xl text-white border-indigo-300/50 shadow-[0_24px_56px_-14px_rgba(30,20,84,0.48)] ring-2 ring-indigo-400/45",
 };
 
 const GROUP_IDLE_ICON_STYLES: Record<ExecutiveGroupKey, string> = {
-  big_bag: "bg-sky-100 text-sky-700 border-sky-200",
-  implamerica: "bg-indigo-100 text-indigo-700 border-indigo-200",
-  curitiba: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  xaxim: "bg-amber-100 text-amber-700 border-amber-200",
-  areas_apoio: "bg-violet-100 text-violet-700 border-violet-200",
+  big_bag: "bg-gradient-to-br from-[#0F2B7B] to-[#00D2FF] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(15,43,123,0.45)]",
+  implamerica: "bg-gradient-to-br from-[#0A2463] to-[#6366F1] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(67,56,202,0.45)]",
+  curitiba: "bg-gradient-to-br from-[#0F766E] to-[#2DD4BF] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(13,148,136,0.45)]",
+  xaxim: "bg-gradient-to-br from-[#B45309] to-[#F59E0B] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(180,83,9,0.45)]",
+  areas_apoio: "bg-gradient-to-br from-[#4338CA] to-[#818CF8] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(67,56,202,0.45)]",
 };
 
 // Valores fechados temporariamente — alterar para true para reabilitar edição nos cards
@@ -291,7 +291,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       ref={containerRef}
       className={cn(
         "min-h-screen flex flex-col",
-        isFullscreen && "bg-slate-50 overflow-y-auto"
+        isFullscreen && "bg-[#EEF3FB] overflow-y-auto"
       )}
     >
       {!isFullscreen && <AppHeader user={user} />}
@@ -558,10 +558,10 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                 onClick={() => setSelectedGroup(group.key)}
                 aria-pressed={isSelected}
                 className={cn(
-                  "text-left rounded-2xl p-4 border transition-all duration-150 cursor-pointer flex flex-col justify-between min-h-[126px] group",
+                  "text-left rounded-[22px] p-4 border transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[126px] group",
                   isSelected
                     ? GROUP_ACTIVE_STYLES[group.key]
-                    : "bg-white/95 hover:bg-white border-slate-200/90 hover:border-sky-300 shadow-sm hover:shadow-md text-slate-900"
+                    : "bg-white/70 backdrop-blur-xl hover:bg-white/88 border-white/85 hover:border-sky-300/80 shadow-[0_18px_40px_-14px_rgba(10,29,78,0.12)] hover:-translate-y-0.5 text-[#081940]"
                 )}
               >
                 <div className="flex items-start justify-between gap-2 w-full">
@@ -657,7 +657,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               "grid gap-4",
               activeGroupCards.length === 1
                 ? "grid-cols-1 max-w-4xl"
-                : "grid-cols-1 min-[1360px]:grid-cols-2"
+                : "grid-cols-1 lg:grid-cols-2"
             )}
           >
             {activeGroupCards.map((card) => (

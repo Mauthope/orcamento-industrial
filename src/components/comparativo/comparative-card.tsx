@@ -109,7 +109,7 @@ function AutoResizeTextarea({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-950 text-xs sm:text-sm leading-relaxed resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-sky-500"
+      className="glass-input w-full min-h-[40px] px-3 py-2 rounded-xl text-[#081940] text-xs sm:text-sm leading-relaxed resize-none overflow-hidden"
     />
   );
 }
@@ -227,15 +227,23 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
   };
 
   return (
-    <article className="chrome-card overflow-hidden transition-all border border-slate-200/90 shadow-sm hover:shadow-md">
-      <header className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b bg-gradient-to-r from-slate-50 via-white to-sky-50/70 text-slate-950 border-slate-200">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Building2 className="w-4 h-4 text-sky-700 shrink-0" />
-          <h3 className="font-heading font-black text-base sm:text-lg tracking-tight truncate">
+    <article className="glass-panel glass-panel-hover overflow-hidden transition-all relative">
+      <div
+        aria-hidden="true"
+        style={{ background: "rgba(0, 210, 255, 0.14)" }}
+        className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full blur-[54px]"
+      />
+
+      <header className="relative z-10 px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b bg-white/35 text-[#081940] border-[#0B1B3F]/[0.07]">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#0F2B7B] via-[#2563EB] to-[#00D2FF] flex items-center justify-center text-white shadow-[0_8px_18px_-6px_rgba(15,43,123,0.45)] ring-2 ring-white/80 shrink-0">
+            <Building2 className="w-4 h-4" />
+          </div>
+          <h3 className="font-heading font-extrabold text-base sm:text-lg tracking-tight truncate text-[#081940]">
             {card.name}
           </h3>
           {savedRows.length > 0 && !isEditing && (
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-600/10 text-[#1D4ED8] border border-blue-500/20 shrink-0">
               {savedRows.length} {savedRows.length === 1 ? "linha" : "linhas"}
             </span>
           )}
@@ -297,28 +305,28 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
       )}
 
       {!isEditing && savedRows.length === 0 ? (
-        <div className="px-4 sm:px-6 py-8 text-center bg-white">
-          <p className="text-sm font-semibold text-slate-600">
+        <div className="relative z-10 px-4 sm:px-6 py-8 text-center bg-white/35">
+          <p className="text-sm font-semibold text-[#4B5D82]">
             Nenhuma conta ou indicador adicionado ainda neste quadro.
           </p>
           <button
             type="button"
             onClick={handleAddRow}
-            className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-black bg-sky-50 text-sky-900 border border-sky-200 hover:bg-sky-100 transition-colors cursor-pointer"
+            className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold bg-white/85 text-[#0F2B7B] border border-blue-300/65 hover:bg-white shadow-xs transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Adicionar primeira linha</span>
           </button>
         </div>
       ) : (
-        <div className="bg-white overflow-x-auto">
+        <div className="relative z-10 bg-white/40 overflow-x-auto">
           <table className="w-full text-sm border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-100 text-[11px] uppercase tracking-wider font-black text-slate-800">
-                <th className="sticky left-0 z-20 bg-slate-100 text-left px-3 sm:px-4 py-2.5 w-[28%] sm:w-[250px] border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+              <tr className="border-b border-[#0B1B3F]/[0.08] bg-white/55 text-[10.5px] uppercase tracking-[0.11em] font-extrabold text-[#52658B]">
+                <th className="sticky left-0 z-20 bg-[#F2F7FE] text-left px-3 sm:px-4 py-2.5 w-[28%] sm:w-[250px] border-r border-[#0B1B3F]/[0.08] shadow-[2px_0_6px_-2px_rgba(10,29,78,0.08)]">
                   Conta / Indicador
                 </th>
-                <th className="text-right px-2.5 sm:px-3 py-2.5 w-[26%] sm:w-[200px] border-r border-slate-200">
+                <th className="text-right px-2.5 sm:px-3 py-2.5 w-[26%] sm:w-[200px] border-r border-[#0B1B3F]/[0.08]">
                   Valor (R$ / Qtd)
                 </th>
                 <th className="text-left px-3 sm:px-4 py-2.5">Justificativa / Observação</th>
@@ -326,11 +334,11 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-slate-200/80">
+            <tbody className="divide-y divide-[#0B1B3F]/[0.07]">
               {isEditing
                 ? draftRows.map((row) => (
-                    <tr key={row.id} className="bg-white align-top">
-                      <td className="sticky left-0 z-10 bg-white px-3 py-2 border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)]">
+                    <tr key={row.id} className="bg-white/45 align-top">
+                      <td className="sticky left-0 z-10 bg-[#F7FAFF] px-3 py-2 border-r border-[#0B1B3F]/[0.08] shadow-[2px_0_6px_-2px_rgba(10,29,78,0.06)]">
                         <input
                           ref={(el) => {
                             labelInputRefs.current[row.id] = el;
@@ -343,11 +351,11 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
                             updateDraftRow(row.id, { label: e.target.value })
                           }
                           placeholder="Ex: Energia, Lean, Mão de Obra..."
-                          className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-950 font-bold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          className="glass-input w-full px-2.5 py-2 rounded-xl text-[#081940] font-bold text-xs sm:text-sm"
                         />
                       </td>
 
-                      <td className="px-3 py-2 border-r border-slate-200">
+                      <td className="px-3 py-2 border-r border-[#0B1B3F]/[0.08]">
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -362,10 +370,10 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
                                 : "Quantidade (não soma no TOTAL em R$; clique para mudar para R$)"
                             }
                             className={cn(
-                              "px-2 py-1.5 rounded-md text-[11px] font-black border shrink-0 cursor-pointer transition-colors",
+                              "px-2 py-1.5 rounded-lg text-[11px] font-extrabold border shrink-0 cursor-pointer transition-colors",
                               row.unit === "currency"
-                                ? "bg-sky-50 text-sky-900 border-sky-300"
-                                : "bg-amber-50 text-amber-900 border-amber-300"
+                                ? "bg-blue-600/10 text-[#0F2B7B] border-blue-400/50"
+                                : "bg-amber-500/15 text-amber-900 border-amber-400/50"
                             )}
                           >
                             {row.unit === "currency" ? "R$" : "Qtd"}
@@ -380,7 +388,7 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
                               updateDraftRow(row.id, { rawValue: e.target.value })
                             }
                             placeholder={row.unit === "currency" ? "0,00" : "0"}
-                            className="w-full text-right px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-950 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                            className="glass-input w-full text-right px-2.5 py-2 rounded-xl text-[#081940] font-mono text-xs sm:text-sm"
                           />
                         </div>
                       </td>
@@ -409,14 +417,14 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
                     </tr>
                   ))
                 : savedRows.map((row) => (
-                    <tr key={row.id} className="bg-white align-top">
-                      <td className="sticky left-0 z-10 bg-white px-4 py-3 border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] font-black text-slate-900 text-xs sm:text-sm uppercase">
+                    <tr key={row.id} className="bg-white/40 hover:bg-white/65 transition-colors align-top">
+                      <td className="sticky left-0 z-10 bg-[#F7FAFF] px-4 py-3 border-r border-[#0B1B3F]/[0.08] shadow-[2px_0_6px_-2px_rgba(10,29,78,0.06)] font-extrabold text-[#081940] text-xs sm:text-sm uppercase">
                         {row.label || "-"}
                       </td>
-                      <td className="px-4 py-3 text-right border-r border-slate-200 font-mono font-semibold text-slate-900 text-xs sm:text-sm tabular-nums whitespace-nowrap">
+                      <td className="px-4 py-3 text-right border-r border-[#0B1B3F]/[0.08] font-mono font-bold text-[#0B1B3F] text-xs sm:text-sm tabular-nums whitespace-nowrap">
                         {formatDisplayValue(row.value, row.unit)}
                       </td>
-                      <td className="px-4 py-3 text-left text-xs sm:text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">
+                      <td className="px-4 py-3 text-left text-xs sm:text-sm text-[#1D325E] whitespace-pre-wrap break-words leading-relaxed">
                         {row.justification || (
                           <span className="text-slate-400 italic">-</span>
                         )}
@@ -425,12 +433,12 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
                   ))}
 
               {isEditing && (
-                <tr className="bg-slate-50/60">
+                <tr className="bg-white/35">
                   <td colSpan={4} className="px-3 py-2">
                     <button
                       type="button"
                       onClick={handleAddRow}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black text-sky-800 bg-sky-50 border border-sky-200 hover:bg-sky-100 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold text-[#0F2B7B] bg-white/85 border border-blue-300/60 hover:bg-white transition-colors cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Adicionar linha</span>
@@ -441,16 +449,16 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
             </tbody>
 
             <tfoot>
-              <tr className="border-t-2 border-slate-300 bg-slate-100 font-black text-slate-950">
-                <td className="sticky left-0 z-10 bg-slate-100 px-4 py-3 border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)] text-xs sm:text-sm uppercase">
+              <tr className="border-t-2 border-[#0B1B3F]/15 bg-gradient-to-r from-[#2563EB]/[0.08] via-[#00D2FF]/[0.06] to-white/50 font-extrabold text-[#081940]">
+                <td className="sticky left-0 z-10 bg-[#EBF3FE] px-4 py-3 border-r border-[#0B1B3F]/10 shadow-[2px_0_6px_-2px_rgba(10,29,78,0.08)] text-xs sm:text-sm uppercase">
                   TOTAL
                 </td>
-                <td className="px-4 py-3 text-right border-r border-slate-200 font-mono text-xs sm:text-sm tabular-nums whitespace-nowrap">
+                <td className="px-4 py-3 text-right border-r border-[#0B1B3F]/10 font-mono text-xs sm:text-sm tabular-nums whitespace-nowrap">
                   {currencyRowCount > 0 ? formatCurrency(totalCurrency, 2) : "-"}
                 </td>
                 <td
                   colSpan={isEditing ? 2 : 1}
-                  className="px-4 py-3 text-[11px] font-semibold text-slate-500"
+                  className="px-4 py-3 text-[11px] font-semibold text-[#52658B]"
                 >
                   {currencyRowCount > 0
                     ? "Soma automática das linhas em R$"
