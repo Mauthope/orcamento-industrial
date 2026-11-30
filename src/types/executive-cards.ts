@@ -122,7 +122,7 @@ export const EXECUTIVE_GROUPS: ExecutiveGroupMeta[] = [
   {
     key: "areas_apoio",
     label: "Áreas de apoio",
-    shortSubtitle: "Logística · Expedição · Apontamento · PCP · Clicheria · Lean · Gerais 1,2,3 · Geral Fábrica 2",
+    shortSubtitle: "Logística · Expedição · Apontamento · PCP · Clicheria · Lean · Gerais 1,2,3",
     accent: "violet",
     defaultMetricMode: "funcionario",
   },
