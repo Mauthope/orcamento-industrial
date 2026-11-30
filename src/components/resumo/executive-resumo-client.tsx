@@ -74,8 +74,8 @@ const GROUP_IDLE_ICON_STYLES: Record<ExecutiveGroupKey, string> = {
   areas_apoio: "bg-gradient-to-br from-[#4338CA] to-[#818CF8] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(67,56,202,0.45)]",
 };
 
-// Valores fechados temporariamente — alterar para true para reabilitar edição nos cards
-const RESUMO_EDITING_ENABLED = false;
+// Edição habilitada para os usuários nos cards (exceto consolidados automáticos)
+const RESUMO_EDITING_ENABLED = true;
 
 export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoClientProps) {
   const [cards, setCards] = useState<ExecutiveManualCardRecord[]>(initialCards);
