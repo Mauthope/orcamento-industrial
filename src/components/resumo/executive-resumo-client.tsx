@@ -346,7 +346,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                     ? "bg-violet-600 text-white shadow-xs"
                     : "text-slate-700 hover:text-slate-950"
                 )}
-                title="Contabilizar o card Orçamento e melhoria/Reclamatória Trabalhista nos totalizadores"
+                title="Contabilizar o card Investimento e melhoria/Reclamatória Trabalhista nos totalizadores"
               >
                 c/ Trabalhista
               </button>

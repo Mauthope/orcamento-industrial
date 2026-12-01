@@ -218,7 +218,7 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
       id: TRABALHISTA_CARD_SLUG,
       slug: TRABALHISTA_CARD_SLUG,
       group_key: "areas_apoio",
-      name: "Orçamento e melhoria/Reclamatória Trabalhista",
+      name: "Investimento e melhoria/Reclamatória Trabalhista",
       metric_mode: "none",
       budget_2027: 1_200_000,
       budget_2026: 800_000,

@@ -409,15 +409,18 @@ export function ExecutiveManualCard({
     }
   };
 
-  const budgetRowLabel =
-    !editing && costBasis === "excl_depreciation" ? "ORÇAMENTO (S/ DEP.)" : "ORÇAMENTO";
-  const volumeRowLabel = showTons ? "TONELADA (t)" : "TONELADA (kg)";
-  const activeMode = editing ? draftMode : card.metric_mode;
   const isSupportArea = card.group_key === "areas_apoio";
   const isEsplanadaSupportRowVisible =
     card.slug === "esplanada" && card.card_scope !== "global";
   const isReclamatoriaRowVisible =
     isTrabalhistaCard(card) && card.card_scope !== "global";
+  const budgetRowLabel = isReclamatoriaRowVisible
+    ? "INVESTIMENTO"
+    : !editing && costBasis === "excl_depreciation"
+      ? "ORÇAMENTO (S/ DEP.)"
+      : "ORÇAMENTO";
+  const volumeRowLabel = showTons ? "TONELADA (t)" : "TONELADA (kg)";
+  const activeMode = editing ? draftMode : card.metric_mode;
   const showDepreciationRow = !isSupportArea && activeMode !== "funcionario";
   const hasDepreciationValues =
     metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0;
