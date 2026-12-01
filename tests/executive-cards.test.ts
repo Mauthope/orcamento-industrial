@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aggregateExecutiveCards,
   computeExecutiveCardMetrics,
+  computeGlobalTotalsFromUnitCards,
   parseExcelTabBlock,
   parsePtBrClipboardNumber,
 } from "../src/lib/budget/executive-cards";
@@ -114,5 +115,41 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
       [10_000_000.5, 8_500_000, 500_000],
       [5_200_000, 4_800_000, 250_000],
     ]);
+  });
+
+  it("soma automaticamente orçamento 2026 e 2027 de todos os setores ativos para o Consolidado Geral", () => {
+    const prod = makeCard({
+      id: "fabrica-2",
+      group_key: "xaxim",
+      name: "Fábrica 2",
+      budget_2027: 70_000_000.5,
+      budget_2026: 60_000_000.25,
+      depreciation_2027: 10_000_000,
+      depreciation_2026: 12_000_000,
+    });
+    const apoio = makeCard({
+      id: "logistica",
+      group_key: "areas_apoio",
+      name: "Logística",
+      metric_mode: "funcionario",
+      budget_2027: 3_500_000,
+      budget_2026: 2_800_000.75,
+      depreciation_2027: 500_000,
+      depreciation_2026: 400_000,
+    });
+    const inativo = makeCard({
+      id: "geral-fabrica-2",
+      group_key: "areas_apoio",
+      name: "Geral de fábrica 2",
+      budget_2027: 4_900_000,
+      budget_2026: 4_900_000,
+      is_active: false,
+    });
+
+    const totals = computeGlobalTotalsFromUnitCards([prod, apoio, inativo]);
+    expect(totals.budget2027).toBe(73_500_000.5);
+    expect(totals.budget2026).toBe(62_800_001);
+    expect(totals.depreciation2027).toBe(10_000_000);
+    expect(totals.depreciation2026).toBe(12_000_000);
   });
 });

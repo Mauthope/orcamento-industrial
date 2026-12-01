@@ -30,8 +30,29 @@ interface ExecutiveManualCardProps {
   isHero?: boolean;
   editable?: boolean;
   lockedBudget2027?: boolean;
+  lockedBudget2026?: boolean;
   lockedDepreciation?: boolean;
   onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
+}
+
+function LockedAutoValueBox({
+  formattedValue,
+  accentClass = "text-sky-700",
+}: {
+  formattedValue: string;
+  accentClass?: string;
+}) {
+  return (
+    <div
+      className="text-right px-2 py-1 rounded-md bg-slate-100 border border-slate-300 text-slate-700"
+      title="Valor somado automaticamente de todos os cards dos 5 grupos"
+    >
+      <span className="block font-black text-xs">{formattedValue}</span>
+      <span className={cn("block text-[9.5px] font-extrabold", accentClass)}>
+        Automático (5 grupos)
+      </span>
+    </div>
+  );
 }
 
 function formatPct(pct: number | null, decimals = 1): string {
@@ -131,6 +152,7 @@ export function ExecutiveManualCard({
   isHero = false,
   editable = true,
   lockedBudget2027 = false,
+  lockedBudget2026 = false,
   lockedDepreciation = false,
   onSaveCard,
 }: ExecutiveManualCardProps) {
@@ -175,7 +197,9 @@ export function ExecutiveManualCard({
       budget_2027: lockedBudget2027
         ? card.budget_2027
         : parsePtBrClipboardNumber(draftBudget2027),
-      budget_2026: parsePtBrClipboardNumber(draftBudget2026),
+      budget_2026: lockedBudget2026
+        ? card.budget_2026
+        : parsePtBrClipboardNumber(draftBudget2026),
       depreciation_2027: lockedDepreciation
         ? card.depreciation_2027
         : parsePtBrClipboardNumber(draftDep2027),
@@ -191,6 +215,7 @@ export function ExecutiveManualCard({
   }, [
     editing,
     lockedBudget2027,
+    lockedBudget2026,
     lockedDepreciation,
     card,
     draftName,
@@ -226,7 +251,9 @@ export function ExecutiveManualCard({
         budget_2027: lockedBudget2027
           ? card.budget_2027
           : parsePtBrClipboardNumber(draftBudget2027),
-        budget_2026: parsePtBrClipboardNumber(draftBudget2026),
+        budget_2026: lockedBudget2026
+          ? card.budget_2026
+          : parsePtBrClipboardNumber(draftBudget2026),
         depreciation_2027: lockedDepreciation
           ? card.depreciation_2027
           : parsePtBrClipboardNumber(draftDep2027),
@@ -407,15 +434,21 @@ export function ExecutiveManualCard({
               </td>
               <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-[#4B5D82] font-mono tabular-nums whitespace-nowrap">
                 {editing ? (
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={draftBudget2026}
-                    onChange={(e) => setDraftBudget2026(e.target.value)}
-                    placeholder="0,00"
-                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                    aria-label="Orçamento 2026"
-                  />
+                  lockedBudget2026 ? (
+                    <LockedAutoValueBox
+                      formattedValue={formatCurrency(card.budget_2026, currencyDecimals)}
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftBudget2026}
+                      onChange={(e) => setDraftBudget2026(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      aria-label="Orçamento 2026"
+                    />
+                  )
                 ) : metrics.budget.v2026 > 0 ? (
                   formatCurrency(metrics.budget.v2026, currencyDecimals)
                 ) : (
@@ -425,17 +458,9 @@ export function ExecutiveManualCard({
               <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
                 {editing ? (
                   lockedBudget2027 ? (
-                    <div
-                      className="text-right px-2 py-1 rounded-md bg-slate-100 border border-slate-300 text-slate-700"
-                      title="Valor somado automaticamente de todos os cards dos 5 grupos"
-                    >
-                      <span className="block font-black text-xs">
-                        {formatCurrency(card.budget_2027, currencyDecimals)}
-                      </span>
-                      <span className="block text-[9.5px] font-extrabold text-sky-700">
-                        Automático (5 grupos)
-                      </span>
-                    </div>
+                    <LockedAutoValueBox
+                      formattedValue={formatCurrency(card.budget_2027, currencyDecimals)}
+                    />
                   ) : (
                     <input
                       type="text"

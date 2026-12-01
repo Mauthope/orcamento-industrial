@@ -26,6 +26,7 @@ import {
 import {
   aggregateExecutiveCards,
   computeExecutiveCardMetrics,
+  computeGlobalTotalsFromUnitCards,
 } from "@/lib/budget/executive-cards";
 import {
   formatCompactCurrency,
@@ -183,35 +184,8 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     });
   }, [activeGroupCards, activeGroupMeta.label, selectedGroup]);
 
-  const autoUnitBudget2027 = useMemo(
-    () =>
-      Math.round(
-        unitCards.reduce((sum, c) => sum + (c.is_active ? c.budget_2027 : 0), 0) * 100
-      ) / 100,
-    [unitCards]
-  );
-
-  const autoUnitDep2027 = useMemo(
-    () =>
-      Math.round(
-        unitCards.reduce(
-          (sum, c) =>
-            sum + (c.is_active && c.group_key !== "areas_apoio" ? c.depreciation_2027 : 0),
-          0
-        ) * 100
-      ) / 100,
-    [unitCards]
-  );
-
-  const autoUnitDep2026 = useMemo(
-    () =>
-      Math.round(
-        unitCards.reduce(
-          (sum, c) =>
-            sum + (c.is_active && c.group_key !== "areas_apoio" ? c.depreciation_2026 : 0),
-          0
-        ) * 100
-      ) / 100,
+  const globalAutoTotals = useMemo(
+    () => computeGlobalTotalsFromUnitCards(unitCards),
     [unitCards]
   );
 
@@ -222,9 +196,10 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     if (found) {
       return {
         ...found,
-        budget_2027: autoUnitBudget2027,
-        depreciation_2027: autoUnitDep2027,
-        depreciation_2026: autoUnitDep2026,
+        budget_2027: globalAutoTotals.budget2027,
+        budget_2026: globalAutoTotals.budget2026,
+        depreciation_2027: globalAutoTotals.depreciation2027,
+        depreciation_2026: globalAutoTotals.depreciation2026,
       };
     }
     return {
@@ -234,10 +209,10 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       name: "Consolidado Geral (Todos os 5 Grupos)",
       metric_mode: "tonelada",
       card_scope: "global",
-      budget_2027: autoUnitBudget2027,
-      budget_2026: 0,
-      depreciation_2027: autoUnitDep2027,
-      depreciation_2026: autoUnitDep2026,
+      budget_2027: globalAutoTotals.budget2027,
+      budget_2026: globalAutoTotals.budget2026,
+      depreciation_2027: globalAutoTotals.depreciation2027,
+      depreciation_2026: globalAutoTotals.depreciation2026,
       volume_kg_2027: 0,
       volume_kg_2026: 0,
       employee_cost_2027: 0,
@@ -248,7 +223,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       sort_order: 1,
       is_active: true,
     };
-  }, [cards, autoUnitBudget2027, autoUnitDep2027, autoUnitDep2026]);
+  }, [cards, globalAutoTotals]);
 
   const globalMetrics = useMemo(
     () => computeExecutiveCardMetrics(globalCard, costBasis),
@@ -516,6 +491,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               isHero
               editable={RESUMO_EDITING_ENABLED}
               lockedBudget2027
+              lockedBudget2026
               lockedDepreciation
               onSaveCard={async (payload) =>
                 persistCards([
@@ -524,9 +500,10 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                     id: globalCard.id || undefined,
                     slug: "consolidado-geral",
                     card_scope: "global",
-                    budget_2027: autoUnitBudget2027,
-                    depreciation_2027: autoUnitDep2027,
-                    depreciation_2026: autoUnitDep2026,
+                    budget_2027: globalAutoTotals.budget2027,
+                    budget_2026: globalAutoTotals.budget2026,
+                    depreciation_2027: globalAutoTotals.depreciation2027,
+                    depreciation_2026: globalAutoTotals.depreciation2026,
                   },
                 ])
               }

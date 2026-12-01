@@ -192,6 +192,41 @@ export function aggregateExecutiveCards(
 }
 
 /**
+ * Calcula os totais automáticos do Consolidado Geral a partir de todos os cards ativos das 5 frentes.
+ * Áreas de apoio não somam depreciação no consolidado industrial.
+ */
+export function computeGlobalTotalsFromUnitCards(
+  unitCards: ExecutiveManualCardRecord[]
+): {
+  budget2027: number;
+  budget2026: number;
+  depreciation2027: number;
+  depreciation2026: number;
+} {
+  let budget2027 = 0;
+  let budget2026 = 0;
+  let depreciation2027 = 0;
+  let depreciation2026 = 0;
+
+  for (const c of unitCards) {
+    if (!c.is_active) continue;
+    budget2027 += c.budget_2027;
+    budget2026 += c.budget_2026;
+    if (c.group_key !== "areas_apoio") {
+      depreciation2027 += c.depreciation_2027;
+      depreciation2026 += c.depreciation_2026;
+    }
+  }
+
+  return {
+    budget2027: Math.round(budget2027 * 100) / 100,
+    budget2026: Math.round(budget2026 * 100) / 100,
+    depreciation2027: Math.round(depreciation2027 * 100) / 100,
+    depreciation2026: Math.round(depreciation2026 * 100) / 100,
+  };
+}
+
+/**
  * Converte texto digitado ou colado do Excel/Power BI (PT-BR ou EN-US) em número não-negativo.
  * Exemplos aceitos: "R$ 25.352.751,29", "25352751.29", "12.498.744", "9.764.063 kg", "-".
  */
