@@ -23,6 +23,8 @@ const cardUpsertSchema = z.object({
   budget_2026: nonNegativeAmount.default(0),
   support_areas_2027: nonNegativeAmount.default(0),
   support_areas_2026: nonNegativeAmount.default(0),
+  reclamatoria_2027: nonNegativeAmount.default(0),
+  reclamatoria_2026: nonNegativeAmount.default(0),
   depreciation_2027: nonNegativeAmount.default(0),
   depreciation_2026: nonNegativeAmount.default(0),
   volume_kg_2027: nonNegativeAmount.default(0),

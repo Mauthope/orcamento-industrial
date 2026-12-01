@@ -20,6 +20,8 @@ export interface ExecutiveManualCardRecord {
   budget_2026: number;
   support_areas_2027?: number;
   support_areas_2026?: number;
+  reclamatoria_2027?: number;
+  reclamatoria_2026?: number;
   depreciation_2027: number;
   depreciation_2026: number;
   volume_kg_2027: number;
@@ -47,6 +49,8 @@ export interface ExecutiveManualCardUpsertInput {
   budget_2026: number;
   support_areas_2027?: number;
   support_areas_2026?: number;
+  reclamatoria_2027?: number;
+  reclamatoria_2026?: number;
   depreciation_2027: number;
   depreciation_2026: number;
   volume_kg_2027: number;
@@ -79,6 +83,7 @@ export interface ExecutiveRatePair {
 export interface ExecutiveCardComputedMetrics {
   budget: ExecutiveDeltaPair;
   supportAreas: ExecutiveDeltaPair;
+  reclamatoria: ExecutiveDeltaPair;
   depreciation: ExecutiveDeltaPair;
   volumeKg: ExecutiveDeltaPair;
   employeeCost: ExecutiveDeltaPair;

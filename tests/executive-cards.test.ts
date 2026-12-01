@@ -222,9 +222,11 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
       metric_mode: "none",
       budget_2027: 1_200_000,
       budget_2026: 800_000,
+      reclamatoria_2027: 450_000,
+      reclamatoria_2026: 300_000,
     });
 
-    // Padrão (sem trabalhista): não soma 1.2M / 800k nem no grupo nem no geral
+    // Padrão (sem trabalhista): não soma nem Orçamento nem Reclamatória nos totais
     const apoioSem = aggregateExecutiveCards([logistica, trabalhista], {
       id: "consolidated-areas_apoio",
       groupKey: "areas_apoio",
@@ -242,7 +244,7 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
     expect(globalSem.budget2027).toBe(3_000_000);
     expect(globalSem.budget2026).toBe(2_500_000);
 
-    // Com c/trabalhista ativo: contabiliza nos dois totalizadores sem distorcer custo funcionário
+    // Com c/trabalhista ativo: soma Orçamento + Reclamatória nos dois totalizadores sem distorcer custo funcionário
     const apoioCom = aggregateExecutiveCards([logistica, trabalhista], {
       id: "consolidated-areas_apoio",
       groupKey: "areas_apoio",
@@ -250,14 +252,14 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
       metricMode: "funcionario",
       includeTrabalhista: true,
     });
-    expect(apoioCom.budget_2027).toBe(4_200_000);
-    expect(apoioCom.budget_2026).toBe(3_300_000);
+    expect(apoioCom.budget_2027).toBe(4_650_000);
+    expect(apoioCom.budget_2026).toBe(3_600_000);
     expect(apoioCom.employee_cost_2027).toBe(100_000);
 
     const globalCom = computeGlobalTotalsFromUnitCards([logistica, trabalhista], {
       includeTrabalhista: true,
     });
-    expect(globalCom.budget2027).toBe(4_200_000);
-    expect(globalCom.budget2026).toBe(3_300_000);
+    expect(globalCom.budget2027).toBe(4_650_000);
+    expect(globalCom.budget2026).toBe(3_600_000);
   });
 });

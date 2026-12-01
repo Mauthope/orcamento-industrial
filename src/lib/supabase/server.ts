@@ -370,6 +370,8 @@ function normalizeExecutiveCard(raw: Record<string, unknown>): ExecutiveManualCa
     budget_2026: Number(raw.budget_2026 ?? 0),
     support_areas_2027: Number(raw.support_areas_2027 ?? 0),
     support_areas_2026: Number(raw.support_areas_2026 ?? 0),
+    reclamatoria_2027: Number(raw.reclamatoria_2027 ?? 0),
+    reclamatoria_2026: Number(raw.reclamatoria_2026 ?? 0),
     depreciation_2027: Number(raw.depreciation_2027 ?? 0),
     depreciation_2026: Number(raw.depreciation_2026 ?? 0),
     volume_kg_2027: Number(raw.volume_kg_2027 ?? 0),

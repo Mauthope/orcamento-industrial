@@ -548,7 +548,8 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                   ? sum
                   : sum +
                     computeExecutiveCardMetrics(c, costBasis).budget.v2027 +
-                    (c.support_areas_2027 ?? 0),
+                    (c.support_areas_2027 ?? 0) +
+                    (c.reclamatoria_2027 ?? 0),
               0
             );
 
