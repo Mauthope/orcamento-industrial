@@ -22,6 +22,7 @@ import {
   ExecutiveGroupKey,
   ExecutiveManualCardRecord,
   ExecutiveManualCardUpsertInput,
+  GROUP_VISUAL_THEMES,
   isTrabalhistaCard,
 } from "@/types/executive-cards";
 import {
@@ -53,27 +54,6 @@ const GROUP_ICONS: Record<ExecutiveGroupKey, React.ComponentType<{ className?: s
   curitiba: Sprout,
   xaxim: Cog,
   areas_apoio: Users,
-};
-
-const GROUP_ACTIVE_STYLES: Record<ExecutiveGroupKey, string> = {
-  big_bag:
-    "glass-navy text-white border-[#38BDF8]/55 ring-2 ring-[#00D2FF]/45",
-  implamerica:
-    "glass-navy text-white border-[#818CF8]/55 ring-2 ring-[#818CF8]/45",
-  curitiba:
-    "bg-gradient-to-br from-[#062E2C]/92 via-[#0F4C4A]/88 to-[#0B2A52]/90 backdrop-blur-xl text-white border-[#2DD4BF]/50 shadow-[0_24px_56px_-14px_rgba(4,47,46,0.45)] ring-2 ring-[#2DD4BF]/45",
-  xaxim:
-    "bg-gradient-to-br from-[#3B1E06]/92 via-[#78350F]/86 to-[#0B1F4D]/90 backdrop-blur-xl text-white border-amber-300/50 shadow-[0_24px_56px_-14px_rgba(69,26,3,0.45)] ring-2 ring-amber-400/45",
-  areas_apoio:
-    "bg-gradient-to-br from-[#1E1454]/92 via-[#3730A3]/86 to-[#0A2463]/90 backdrop-blur-xl text-white border-indigo-300/50 shadow-[0_24px_56px_-14px_rgba(30,20,84,0.48)] ring-2 ring-indigo-400/45",
-};
-
-const GROUP_IDLE_ICON_STYLES: Record<ExecutiveGroupKey, string> = {
-  big_bag: "bg-gradient-to-br from-[#0F2B7B] to-[#00D2FF] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(15,43,123,0.45)]",
-  implamerica: "bg-gradient-to-br from-[#0A2463] to-[#6366F1] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(67,56,202,0.45)]",
-  curitiba: "bg-gradient-to-br from-[#0F766E] to-[#2DD4BF] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(13,148,136,0.45)]",
-  xaxim: "bg-gradient-to-br from-[#B45309] to-[#F59E0B] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(180,83,9,0.45)]",
-  areas_apoio: "bg-gradient-to-br from-[#4338CA] to-[#818CF8] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(67,56,202,0.45)]",
 };
 
 // Edição habilitada para os usuários nos cards (exceto consolidados automáticos)
@@ -581,7 +561,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                 className={cn(
                   "text-left rounded-[22px] p-4 border transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[126px] group",
                   isSelected
-                    ? GROUP_ACTIVE_STYLES[group.key]
+                    ? GROUP_VISUAL_THEMES[group.key].activeCard
                     : "bg-white/70 backdrop-blur-xl hover:bg-white/88 border-white/85 hover:border-sky-300/80 shadow-[0_18px_40px_-14px_rgba(10,29,78,0.12)] hover:-translate-y-0.5 text-[#081940]"
                 )}
               >
@@ -591,7 +571,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                       "w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105",
                       isSelected
                         ? "bg-white/15 border-white/25 text-white"
-                        : GROUP_IDLE_ICON_STYLES[group.key]
+                        : GROUP_VISUAL_THEMES[group.key].idleIcon
                     )}
                   >
                     <Icon className="w-5 h-5" />
@@ -668,6 +648,9 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               costBasis={costBasis}
               showTons={showTons}
               isHero
+              heroCardClassName={GROUP_VISUAL_THEMES[selectedGroup].consolidatedCard}
+              heroHeaderClassName={GROUP_VISUAL_THEMES[selectedGroup].consolidatedHeader}
+              heroIconClassName={GROUP_VISUAL_THEMES[selectedGroup].consolidatedIcon}
               editable={false}
             />
           )}

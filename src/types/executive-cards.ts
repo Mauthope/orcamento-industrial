@@ -140,3 +140,68 @@ export const EXECUTIVE_GROUPS: ExecutiveGroupMeta[] = [
     defaultMetricMode: "funcionario",
   },
 ];
+
+export interface GroupVisualTheme {
+  activeCard: string;
+  idleIcon: string;
+  consolidatedCard: string;
+  consolidatedHeader: string;
+  consolidatedIcon: string;
+}
+
+export const GROUP_VISUAL_THEMES: Record<ExecutiveGroupKey, GroupVisualTheme> = {
+  big_bag: {
+    activeCard:
+      "bg-gradient-to-br from-[#0369A1]/95 via-[#0284C7]/90 to-[#06B6D4]/88 backdrop-blur-xl text-white border-[#38BDF8]/65 shadow-[0_24px_56px_-14px_rgba(2,132,199,0.45)] ring-2 ring-[#22D3EE]/50",
+    idleIcon:
+      "bg-gradient-to-br from-[#0284C7] to-[#22D3EE] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(2,132,199,0.45)]",
+    consolidatedCard: "ring-1 ring-[#38BDF8]/55",
+    consolidatedHeader:
+      "bg-gradient-to-r from-[#0369A1] via-[#0284C7] to-[#06B6D4] border-[#7DD3FC]/40 text-white",
+    consolidatedIcon:
+      "bg-gradient-to-br from-[#38BDF8] to-[#0284C7] shadow-[0_8px_18px_-4px_rgba(56,189,248,0.45)]",
+  },
+  implamerica: {
+    activeCard:
+      "glass-navy text-white border-[#60A5FA]/55 ring-2 ring-[#3B82F6]/45",
+    idleIcon:
+      "bg-gradient-to-br from-[#07163E] to-[#1D4ED8] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(15,43,123,0.45)]",
+    consolidatedCard: "ring-1 ring-[#60A5FA]/45",
+    consolidatedHeader: "glass-navy border-[#7DD3FC]/25 text-white",
+    consolidatedIcon:
+      "bg-gradient-to-br from-[#00D2FF] to-[#2563EB] shadow-[0_8px_18px_-4px_rgba(0,210,255,0.45)]",
+  },
+  curitiba: {
+    activeCard:
+      "bg-gradient-to-br from-[#062E2C]/92 via-[#0F4C4A]/88 to-[#0F766E]/88 backdrop-blur-xl text-white border-[#2DD4BF]/50 shadow-[0_24px_56px_-14px_rgba(4,47,46,0.45)] ring-2 ring-[#2DD4BF]/45",
+    idleIcon:
+      "bg-gradient-to-br from-[#0F766E] to-[#2DD4BF] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(13,148,136,0.45)]",
+    consolidatedCard: "ring-1 ring-[#2DD4BF]/50",
+    consolidatedHeader:
+      "bg-gradient-to-r from-[#062E2C] via-[#0F4C4A] to-[#0F766E] border-[#2DD4BF]/35 text-white",
+    consolidatedIcon:
+      "bg-gradient-to-br from-[#2DD4BF] to-[#0F766E] shadow-[0_8px_18px_-4px_rgba(45,212,191,0.45)]",
+  },
+  xaxim: {
+    activeCard:
+      "bg-gradient-to-br from-[#451A03]/94 via-[#92400E]/88 to-[#B45309]/86 backdrop-blur-xl text-white border-amber-300/55 shadow-[0_24px_56px_-14px_rgba(120,53,15,0.45)] ring-2 ring-amber-400/50",
+    idleIcon:
+      "bg-gradient-to-br from-[#B45309] to-[#F59E0B] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(180,83,9,0.45)]",
+    consolidatedCard: "ring-1 ring-amber-400/50",
+    consolidatedHeader:
+      "bg-gradient-to-r from-[#451A03] via-[#92400E] to-[#B45309] border-amber-300/35 text-white",
+    consolidatedIcon:
+      "bg-gradient-to-br from-[#FBBF24] to-[#B45309] shadow-[0_8px_18px_-4px_rgba(245,158,11,0.45)]",
+  },
+  areas_apoio: {
+    activeCard:
+      "bg-gradient-to-br from-[#4C1D95]/95 via-[#6D28D9]/90 to-[#9333EA]/88 backdrop-blur-xl text-white border-purple-300/60 shadow-[0_24px_56px_-14px_rgba(109,40,217,0.48)] ring-2 ring-purple-400/50",
+    idleIcon:
+      "bg-gradient-to-br from-[#6D28D9] to-[#A855F7] text-white ring-2 ring-white/80 shadow-[0_8px_18px_-6px_rgba(124,58,237,0.48)]",
+    consolidatedCard: "ring-1 ring-purple-400/55",
+    consolidatedHeader:
+      "bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#9333EA] border-purple-300/40 text-white",
+    consolidatedIcon:
+      "bg-gradient-to-br from-[#C084FC] to-[#7C3AED] shadow-[0_8px_18px_-4px_rgba(168,85,247,0.45)]",
+  },
+};

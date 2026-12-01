@@ -28,6 +28,9 @@ interface ExecutiveManualCardProps {
   costBasis: CostBasis;
   showTons: boolean;
   isHero?: boolean;
+  heroCardClassName?: string;
+  heroHeaderClassName?: string;
+  heroIconClassName?: string;
   editable?: boolean;
   lockedBudget2027?: boolean;
   lockedBudget2026?: boolean;
@@ -151,6 +154,9 @@ export function ExecutiveManualCard({
   costBasis,
   showTons,
   isHero = false,
+  heroCardClassName,
+  heroHeaderClassName,
+  heroIconClassName,
   editable = true,
   lockedBudget2027 = false,
   lockedBudget2026 = false,
@@ -324,7 +330,7 @@ export function ExecutiveManualCard({
     <div
       className={cn(
         "glass-panel glass-panel-hover overflow-hidden min-w-0 flex flex-col transition-all relative",
-        isHero && "ring-1 ring-[#38BDF8]/40",
+        isHero && (heroCardClassName || "ring-1 ring-[#38BDF8]/40"),
         editing && "ring-2 ring-[#2563EB]/60 shadow-lg"
       )}
       onKeyDown={editing ? handleKeyDown : undefined}
@@ -346,7 +352,7 @@ export function ExecutiveManualCard({
         className={cn(
           "relative z-10 px-4 py-3.5 border-b flex flex-wrap items-center justify-between gap-2",
           isHero
-            ? "glass-navy border-[#7DD3FC]/25 text-white"
+            ? heroHeaderClassName || "glass-navy border-[#7DD3FC]/25 text-white"
             : editing
               ? "bg-blue-50/60 border-blue-200/70"
               : "bg-white/35 border-[#0B1B3F]/[0.07]"
@@ -354,7 +360,13 @@ export function ExecutiveManualCard({
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           {isHero ? (
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#00D2FF] to-[#2563EB] flex items-center justify-center text-white shadow-[0_8px_18px_-4px_rgba(0,210,255,0.45)] ring-1 ring-white/30 shrink-0">
+            <div
+              className={cn(
+                "w-9 h-9 rounded-2xl flex items-center justify-center text-white ring-1 ring-white/30 shrink-0",
+                heroIconClassName ||
+                  "bg-gradient-to-br from-[#00D2FF] to-[#2563EB] shadow-[0_8px_18px_-4px_rgba(0,210,255,0.45)]"
+              )}
+            >
               <Layers className="w-4 h-4" />
             </div>
           ) : activeMode === "funcionario" ? (
