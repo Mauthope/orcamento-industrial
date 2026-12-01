@@ -18,6 +18,8 @@ export interface ExecutiveManualCardRecord {
   card_scope?: ExecutiveCardScope;
   budget_2027: number;
   budget_2026: number;
+  support_areas_2027?: number;
+  support_areas_2026?: number;
   depreciation_2027: number;
   depreciation_2026: number;
   volume_kg_2027: number;
@@ -43,6 +45,8 @@ export interface ExecutiveManualCardUpsertInput {
   card_scope?: ExecutiveCardScope;
   budget_2027: number;
   budget_2026: number;
+  support_areas_2027?: number;
+  support_areas_2026?: number;
   depreciation_2027: number;
   depreciation_2026: number;
   volume_kg_2027: number;
@@ -74,6 +78,7 @@ export interface ExecutiveRatePair {
 
 export interface ExecutiveCardComputedMetrics {
   budget: ExecutiveDeltaPair;
+  supportAreas: ExecutiveDeltaPair;
   depreciation: ExecutiveDeltaPair;
   volumeKg: ExecutiveDeltaPair;
   employeeCost: ExecutiveDeltaPair;

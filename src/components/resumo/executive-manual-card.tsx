@@ -164,6 +164,12 @@ export function ExecutiveManualCard({
   const [draftMode, setDraftMode] = useState<ExecutiveMetricMode>(card.metric_mode);
   const [draftBudget2027, setDraftBudget2027] = useState(formatEditableInput(card.budget_2027));
   const [draftBudget2026, setDraftBudget2026] = useState(formatEditableInput(card.budget_2026));
+  const [draftSupport2027, setDraftSupport2027] = useState(
+    formatEditableInput(card.support_areas_2027 ?? 0)
+  );
+  const [draftSupport2026, setDraftSupport2026] = useState(
+    formatEditableInput(card.support_areas_2026 ?? 0)
+  );
   const [draftDep2027, setDraftDep2027] = useState(formatEditableInput(card.depreciation_2027));
   const [draftDep2026, setDraftDep2026] = useState(formatEditableInput(card.depreciation_2026));
   const [draftVol2027, setDraftVol2027] = useState(formatEditableInput(card.volume_kg_2027));
@@ -177,6 +183,8 @@ export function ExecutiveManualCard({
     setDraftMode(card.metric_mode);
     setDraftBudget2027(formatEditableInput(card.budget_2027));
     setDraftBudget2026(formatEditableInput(card.budget_2026));
+    setDraftSupport2027(formatEditableInput(card.support_areas_2027 ?? 0));
+    setDraftSupport2026(formatEditableInput(card.support_areas_2026 ?? 0));
     setDraftDep2027(formatEditableInput(card.depreciation_2027));
     setDraftDep2026(formatEditableInput(card.depreciation_2026));
     setDraftVol2027(formatEditableInput(card.volume_kg_2027));
@@ -200,6 +208,8 @@ export function ExecutiveManualCard({
       budget_2026: lockedBudget2026
         ? card.budget_2026
         : parsePtBrClipboardNumber(draftBudget2026),
+      support_areas_2027: parsePtBrClipboardNumber(draftSupport2027),
+      support_areas_2026: parsePtBrClipboardNumber(draftSupport2026),
       depreciation_2027: lockedDepreciation
         ? card.depreciation_2027
         : parsePtBrClipboardNumber(draftDep2027),
@@ -222,6 +232,8 @@ export function ExecutiveManualCard({
     draftMode,
     draftBudget2027,
     draftBudget2026,
+    draftSupport2027,
+    draftSupport2026,
     draftDep2027,
     draftDep2026,
     draftVol2027,
@@ -254,6 +266,8 @@ export function ExecutiveManualCard({
         budget_2026: lockedBudget2026
           ? card.budget_2026
           : parsePtBrClipboardNumber(draftBudget2026),
+        support_areas_2027: parsePtBrClipboardNumber(draftSupport2027),
+        support_areas_2026: parsePtBrClipboardNumber(draftSupport2026),
         depreciation_2027: lockedDepreciation
           ? card.depreciation_2027
           : parsePtBrClipboardNumber(draftDep2027),
@@ -293,6 +307,8 @@ export function ExecutiveManualCard({
   const volumeRowLabel = showTons ? "TONELADA (t)" : "TONELADA (kg)";
   const activeMode = editing ? draftMode : card.metric_mode;
   const isSupportArea = card.group_key === "areas_apoio";
+  const isEsplanadaSupportRowVisible =
+    card.slug === "esplanada" && card.card_scope !== "global";
   const showDepreciationRow = !isSupportArea && activeMode !== "funcionario";
   const hasDepreciationValues =
     metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0;
@@ -487,6 +503,63 @@ export function ExecutiveManualCard({
                 <SentimentPill pct={metrics.budget.pct} sentiment={metrics.budget.sentiment} />
               </td>
             </tr>
+
+            {/* Exceção exclusiva Esplanada: ÁREAS DE APOIO (conta apenas nos totalizadores) */}
+            {isEsplanadaSupportRowVisible && (
+              <tr className="bg-violet-50/35 hover:bg-violet-50/60 transition-colors">
+                <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#0B1B3F] leading-tight">
+                  ÁREAS DE APOIO
+                  <span className="block text-[9.5px] font-bold text-violet-700">
+                    Soma nos totalizadores
+                  </span>
+                </td>
+                <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-[#4B5D82] font-mono tabular-nums whitespace-nowrap">
+                  {editing ? (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftSupport2026}
+                      onChange={(e) => setDraftSupport2026(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      aria-label="Áreas de apoio 2026"
+                    />
+                  ) : metrics.supportAreas.v2026 > 0 ? (
+                    formatCurrency(metrics.supportAreas.v2026, currencyDecimals)
+                  ) : (
+                    <span className="text-slate-400">-</span>
+                  )}
+                </td>
+                <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                  {editing ? (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftSupport2027}
+                      onChange={(e) => setDraftSupport2027(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-violet-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      aria-label="Áreas de apoio 2027"
+                    />
+                  ) : metrics.supportAreas.v2027 > 0 ? (
+                    formatCurrency(metrics.supportAreas.v2027, currencyDecimals)
+                  ) : (
+                    <span className="text-slate-400 font-semibold">-</span>
+                  )}
+                </td>
+                <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                  {metrics.supportAreas.v2027 > 0 || metrics.supportAreas.v2026 > 0
+                    ? formatSignedCurrency(metrics.supportAreas.diff, currencyDecimals)
+                    : "-"}
+                </td>
+                <td className="py-2.5 px-2 text-center">
+                  <SentimentPill
+                    pct={metrics.supportAreas.pct}
+                    sentiment={metrics.supportAreas.sentiment}
+                  />
+                </td>
+              </tr>
+            )}
 
             {/* Linha 2A: TONELADA (kg / t) + Linha 3: R$ / KG */}
             {activeMode === "tonelada" && (

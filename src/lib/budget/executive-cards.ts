@@ -56,6 +56,8 @@ export function computeExecutiveCardMetrics(
     ExecutiveManualCardRecord,
     | "budget_2027"
     | "budget_2026"
+    | "support_areas_2027"
+    | "support_areas_2026"
     | "depreciation_2027"
     | "depreciation_2026"
     | "volume_kg_2027"
@@ -75,6 +77,11 @@ export function computeExecutiveCardMetrics(
       : card.budget_2026;
 
   const budget = buildDeltaPair(effBudget2027, effBudget2026, "lower");
+  const supportAreas = buildDeltaPair(
+    card.support_areas_2027 ?? 0,
+    card.support_areas_2026 ?? 0,
+    "lower"
+  );
   const depreciation = buildDeltaPair(
     card.depreciation_2027,
     card.depreciation_2026,
@@ -104,6 +111,8 @@ export function computeExecutiveCardMetrics(
   const hasAnyData =
     card.budget_2027 > 0 ||
     card.budget_2026 > 0 ||
+    (card.support_areas_2027 ?? 0) > 0 ||
+    (card.support_areas_2026 ?? 0) > 0 ||
     card.depreciation_2027 > 0 ||
     card.depreciation_2026 > 0 ||
     card.volume_kg_2027 > 0 ||
@@ -113,6 +122,7 @@ export function computeExecutiveCardMetrics(
 
   return {
     budget,
+    supportAreas,
     depreciation,
     volumeKg,
     employeeCost,
@@ -146,8 +156,8 @@ export function aggregateExecutiveCards(
 
   for (const c of cards) {
     if (!c.is_active) continue;
-    budget2027 += c.budget_2027;
-    budget2026 += c.budget_2026;
+    budget2027 += c.budget_2027 + (c.support_areas_2027 ?? 0);
+    budget2026 += c.budget_2026 + (c.support_areas_2026 ?? 0);
     dep2027 += c.depreciation_2027;
     dep2026 += c.depreciation_2026;
     if (c.metric_mode === "tonelada") {
@@ -210,8 +220,8 @@ export function computeGlobalTotalsFromUnitCards(
 
   for (const c of unitCards) {
     if (!c.is_active) continue;
-    budget2027 += c.budget_2027;
-    budget2026 += c.budget_2026;
+    budget2027 += c.budget_2027 + (c.support_areas_2027 ?? 0);
+    budget2026 += c.budget_2026 + (c.support_areas_2026 ?? 0);
     if (c.group_key !== "areas_apoio") {
       depreciation2027 += c.depreciation_2027;
       depreciation2026 += c.depreciation_2026;

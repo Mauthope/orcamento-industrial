@@ -152,4 +152,51 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
     expect(totals.depreciation2027).toBe(10_000_000);
     expect(totals.depreciation2026).toBe(12_000_000);
   });
+
+  it("contabiliza Áreas de apoio de Esplanada nos totalizadores mantendo R$/kg individual de Esplanada apenas sobre Orçamento", () => {
+    const esplanada = makeCard({
+      id: "esplanada",
+      group_key: "big_bag",
+      name: "Esplanada",
+      budget_2027: 40_000_000,
+      budget_2026: 35_000_000,
+      support_areas_2027: 2_000_000,
+      support_areas_2026: 1_500_000,
+      depreciation_2027: 1_000_000,
+      depreciation_2026: 1_000_000,
+      volume_kg_2027: 8_000_000,
+      volume_kg_2026: 7_000_000,
+    });
+    const beltrao = makeCard({
+      id: "beltrao",
+      group_key: "big_bag",
+      name: "Beltrão",
+      budget_2027: 10_000_000,
+      budget_2026: 8_000_000,
+      volume_kg_2027: 2_000_000,
+      volume_kg_2026: 2_000_000,
+    });
+
+    // Individual de Esplanada mantém R$/kg apenas sobre budget (40M / 8M = 5,00)
+    const espMetrics = computeExecutiveCardMetrics(esplanada, "total");
+    expect(espMetrics.supportAreas.v2027).toBe(2_000_000);
+    expect(espMetrics.supportAreas.v2026).toBe(1_500_000);
+    expect(espMetrics.costPerKg.v2027).toBeCloseTo(5.0, 4);
+    expect(espMetrics.costPerKg.v2026).toBeCloseTo(5.0, 4);
+
+    // Consolidado Big Bag inclui Áreas de apoio nos totais (40M + 2M + 10M = 52M)
+    const bigBag = aggregateExecutiveCards([beltrao, esplanada], {
+      id: "consolidated-big_bag",
+      groupKey: "big_bag",
+      name: "Consolidado — Big Bag",
+      metricMode: "tonelada",
+    });
+    expect(bigBag.budget_2027).toBe(52_000_000);
+    expect(bigBag.budget_2026).toBe(44_500_000);
+
+    // Consolidado Geral também inclui Áreas de apoio nos totais
+    const global = computeGlobalTotalsFromUnitCards([beltrao, esplanada]);
+    expect(global.budget2027).toBe(52_000_000);
+    expect(global.budget2026).toBe(44_500_000);
+  });
 });

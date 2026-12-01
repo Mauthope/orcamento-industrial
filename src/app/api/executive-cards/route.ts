@@ -21,6 +21,8 @@ const cardUpsertSchema = z.object({
   card_scope: z.enum(["unit", "global"]).optional(),
   budget_2027: nonNegativeAmount.default(0),
   budget_2026: nonNegativeAmount.default(0),
+  support_areas_2027: nonNegativeAmount.default(0),
+  support_areas_2026: nonNegativeAmount.default(0),
   depreciation_2027: nonNegativeAmount.default(0),
   depreciation_2026: nonNegativeAmount.default(0),
   volume_kg_2027: nonNegativeAmount.default(0),

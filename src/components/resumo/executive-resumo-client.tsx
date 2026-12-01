@@ -524,7 +524,10 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               (c) => computeExecutiveCardMetrics(c, costBasis).hasAnyData
             ).length;
             const total2027 = list.reduce(
-              (sum, c) => sum + computeExecutiveCardMetrics(c, costBasis).budget.v2027,
+              (sum, c) =>
+                sum +
+                computeExecutiveCardMetrics(c, costBasis).budget.v2027 +
+                (c.support_areas_2027 ?? 0),
               0
             );
 
