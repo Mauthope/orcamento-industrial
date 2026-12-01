@@ -95,6 +95,14 @@ export interface ExecutiveGroupMeta {
   defaultMetricMode: ExecutiveMetricMode;
 }
 
+export const TRABALHISTA_CARD_SLUG = "orcamento-melhoria-reclamatoria-trabalhista";
+
+export function isTrabalhistaCard(
+  card: Pick<ExecutiveManualCardRecord, "slug" | "name">
+): boolean {
+  return card.slug === TRABALHISTA_CARD_SLUG;
+}
+
 export const EXECUTIVE_GROUPS: ExecutiveGroupMeta[] = [
   {
     key: "big_bag",
@@ -127,7 +135,7 @@ export const EXECUTIVE_GROUPS: ExecutiveGroupMeta[] = [
   {
     key: "areas_apoio",
     label: "Áreas de apoio",
-    shortSubtitle: "Logística · Expedição · Apontamento · PCP · Clicheria · Lean · Gerais 1,2,3",
+    shortSubtitle: "Logística · Expedição · Apontamento · PCP · Clicheria · Lean · Gerais 1,2,3 · Reclamatória Trabalhista",
     accent: "violet",
     defaultMetricMode: "funcionario",
   },

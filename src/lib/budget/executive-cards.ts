@@ -6,6 +6,7 @@ import {
   ExecutiveManualCardRecord,
   ExecutiveMetricMode,
   ExecutiveRatePair,
+  isTrabalhistaCard,
 } from "@/types/executive-cards";
 
 function safeRatio(numerator: number, denominator: number): number | null {
@@ -141,8 +142,10 @@ export function aggregateExecutiveCards(
     metricMode: ExecutiveMetricMode;
     badge2027?: string;
     badge2026?: string;
+    includeTrabalhista?: boolean;
   }
 ): ExecutiveManualCardRecord {
+  const includeTrabalhista = options.includeTrabalhista ?? false;
   let budget2027 = 0;
   let budget2026 = 0;
   let dep2027 = 0;
@@ -156,6 +159,7 @@ export function aggregateExecutiveCards(
 
   for (const c of cards) {
     if (!c.is_active) continue;
+    if (!includeTrabalhista && isTrabalhistaCard(c)) continue;
     budget2027 += c.budget_2027 + (c.support_areas_2027 ?? 0);
     budget2026 += c.budget_2026 + (c.support_areas_2026 ?? 0);
     dep2027 += c.depreciation_2027;
@@ -206,13 +210,15 @@ export function aggregateExecutiveCards(
  * Áreas de apoio não somam depreciação no consolidado industrial.
  */
 export function computeGlobalTotalsFromUnitCards(
-  unitCards: ExecutiveManualCardRecord[]
+  unitCards: ExecutiveManualCardRecord[],
+  options?: { includeTrabalhista?: boolean }
 ): {
   budget2027: number;
   budget2026: number;
   depreciation2027: number;
   depreciation2026: number;
 } {
+  const includeTrabalhista = options?.includeTrabalhista ?? false;
   let budget2027 = 0;
   let budget2026 = 0;
   let depreciation2027 = 0;
@@ -220,6 +226,7 @@ export function computeGlobalTotalsFromUnitCards(
 
   for (const c of unitCards) {
     if (!c.is_active) continue;
+    if (!includeTrabalhista && isTrabalhistaCard(c)) continue;
     budget2027 += c.budget_2027 + (c.support_areas_2027 ?? 0);
     budget2026 += c.budget_2026 + (c.support_areas_2026 ?? 0);
     if (c.group_key !== "areas_apoio") {

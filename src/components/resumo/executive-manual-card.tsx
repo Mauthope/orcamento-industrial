@@ -32,6 +32,7 @@ interface ExecutiveManualCardProps {
   lockedBudget2027?: boolean;
   lockedBudget2026?: boolean;
   lockedDepreciation?: boolean;
+  statusBadge?: { label: string; active: boolean };
   onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
 }
 
@@ -154,6 +155,7 @@ export function ExecutiveManualCard({
   lockedBudget2027 = false,
   lockedBudget2026 = false,
   lockedDepreciation = false,
+  statusBadge,
   onSaveCard,
 }: ExecutiveManualCardProps) {
   const [editing, setEditing] = useState(false);
@@ -350,7 +352,7 @@ export function ExecutiveManualCard({
               : "bg-white/35 border-[#0B1B3F]/[0.07]"
         )}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           {isHero ? (
             <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#00D2FF] to-[#2563EB] flex items-center justify-center text-white shadow-[0_8px_18px_-4px_rgba(0,210,255,0.45)] ring-1 ring-white/30 shrink-0">
               <Layers className="w-4 h-4" />
@@ -369,13 +371,13 @@ export function ExecutiveManualCard({
               type="text"
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
-              className="glass-input font-heading font-extrabold text-sm text-[#081940] rounded-xl px-2.5 py-1"
+              className="glass-input font-heading font-extrabold text-sm text-[#081940] rounded-xl px-2.5 py-1 flex-1 min-w-0"
               aria-label="Nome da unidade"
             />
           ) : (
             <h3
               className={cn(
-                "font-heading font-extrabold truncate tracking-tight",
+                "font-heading font-extrabold leading-tight tracking-tight",
                 isHero ? "text-base sm:text-lg text-white" : "text-sm sm:text-base text-[#081940]"
               )}
             >
@@ -384,7 +386,19 @@ export function ExecutiveManualCard({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {statusBadge && !editing && (
+            <span
+              className={cn(
+                "px-2.5 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap",
+                statusBadge.active
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  : "bg-slate-100 text-slate-600 border-slate-300"
+              )}
+            >
+              {statusBadge.label}
+            </span>
+          )}
           {editable && onSaveCard && !editing && (
             <button
               type="button"
@@ -832,7 +846,7 @@ export function ExecutiveManualCard({
             >
               <option value="tonelada">Tonelada (kg) + R$/kg</option>
               <option value="funcionario">Custo Funcionário</option>
-              <option value="none">Só Orçamento + Depreciação</option>
+              <option value="none">{isSupportArea ? "Só Orçamento" : "Só Orçamento + Depreciação"}</option>
             </select>
           </div>
           <input

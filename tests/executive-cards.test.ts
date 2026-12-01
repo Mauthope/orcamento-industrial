@@ -6,7 +6,10 @@ import {
   parseExcelTabBlock,
   parsePtBrClipboardNumber,
 } from "../src/lib/budget/executive-cards";
-import { ExecutiveManualCardRecord } from "../src/types/executive-cards";
+import {
+  ExecutiveManualCardRecord,
+  TRABALHISTA_CARD_SLUG,
+} from "../src/types/executive-cards";
 
 function makeCard(
   overrides: Partial<ExecutiveManualCardRecord> & { id: string; name: string }
@@ -198,5 +201,63 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
     const global = computeGlobalTotalsFromUnitCards([beltrao, esplanada]);
     expect(global.budget2027).toBe(52_000_000);
     expect(global.budget2026).toBe(44_500_000);
+  });
+
+  it("só contabiliza Orçamento e melhoria/Reclamatória Trabalhista nos totalizadores quando c/trabalhista estiver ativo", () => {
+    const logistica = makeCard({
+      id: "logistica",
+      group_key: "areas_apoio",
+      name: "Logística",
+      metric_mode: "funcionario",
+      budget_2027: 3_000_000,
+      budget_2026: 2_500_000,
+      employee_cost_2027: 100_000,
+      employee_cost_2026: 90_000,
+    });
+    const trabalhista = makeCard({
+      id: TRABALHISTA_CARD_SLUG,
+      slug: TRABALHISTA_CARD_SLUG,
+      group_key: "areas_apoio",
+      name: "Orçamento e melhoria/Reclamatória Trabalhista",
+      metric_mode: "none",
+      budget_2027: 1_200_000,
+      budget_2026: 800_000,
+    });
+
+    // Padrão (sem trabalhista): não soma 1.2M / 800k nem no grupo nem no geral
+    const apoioSem = aggregateExecutiveCards([logistica, trabalhista], {
+      id: "consolidated-areas_apoio",
+      groupKey: "areas_apoio",
+      name: "Consolidado — Áreas de apoio",
+      metricMode: "funcionario",
+      includeTrabalhista: false,
+    });
+    expect(apoioSem.budget_2027).toBe(3_000_000);
+    expect(apoioSem.budget_2026).toBe(2_500_000);
+    expect(apoioSem.employee_cost_2027).toBe(100_000);
+
+    const globalSem = computeGlobalTotalsFromUnitCards([logistica, trabalhista], {
+      includeTrabalhista: false,
+    });
+    expect(globalSem.budget2027).toBe(3_000_000);
+    expect(globalSem.budget2026).toBe(2_500_000);
+
+    // Com c/trabalhista ativo: contabiliza nos dois totalizadores sem distorcer custo funcionário
+    const apoioCom = aggregateExecutiveCards([logistica, trabalhista], {
+      id: "consolidated-areas_apoio",
+      groupKey: "areas_apoio",
+      name: "Consolidado — Áreas de apoio",
+      metricMode: "funcionario",
+      includeTrabalhista: true,
+    });
+    expect(apoioCom.budget_2027).toBe(4_200_000);
+    expect(apoioCom.budget_2026).toBe(3_300_000);
+    expect(apoioCom.employee_cost_2027).toBe(100_000);
+
+    const globalCom = computeGlobalTotalsFromUnitCards([logistica, trabalhista], {
+      includeTrabalhista: true,
+    });
+    expect(globalCom.budget2027).toBe(4_200_000);
+    expect(globalCom.budget2026).toBe(3_300_000);
   });
 });

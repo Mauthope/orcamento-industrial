@@ -22,6 +22,7 @@ import {
   ExecutiveGroupKey,
   ExecutiveManualCardRecord,
   ExecutiveManualCardUpsertInput,
+  isTrabalhistaCard,
 } from "@/types/executive-cards";
 import {
   aggregateExecutiveCards,
@@ -82,6 +83,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
   const [cards, setCards] = useState<ExecutiveManualCardRecord[]>(initialCards);
   const [selectedGroup, setSelectedGroup] = useState<ExecutiveGroupKey>("implamerica");
   const [costBasis, setCostBasis] = useState<CostBasis>("total");
+  const [includeTrabalhista, setIncludeTrabalhista] = useState<boolean>(false);
   const [showTons, setShowTons] = useState<boolean>(false);
   const [showGlobalConsolidated, setShowGlobalConsolidated] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -171,22 +173,26 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
   );
 
   const activeGroupConsolidated = useMemo(() => {
-    if (activeGroupCards.length <= 1) return null;
-    const allEmp = activeGroupCards.every((c) => c.metric_mode === "funcionario");
-    const hasTon = activeGroupCards.some((c) => c.metric_mode === "tonelada");
-    return aggregateExecutiveCards(activeGroupCards, {
+    const includedCards = activeGroupCards.filter(
+      (c) => includeTrabalhista || !isTrabalhistaCard(c)
+    );
+    if (includedCards.length <= 1) return null;
+    const hasEmp = includedCards.some((c) => c.metric_mode === "funcionario");
+    const hasTon = includedCards.some((c) => c.metric_mode === "tonelada");
+    return aggregateExecutiveCards(includedCards, {
       id: `consolidated-${selectedGroup}`,
       groupKey: selectedGroup,
       name: `Consolidado — ${activeGroupMeta.label}`,
-      metricMode: hasTon ? "tonelada" : allEmp ? "funcionario" : "none",
-      badge2027: `2027: ${activeGroupCards.length} unidades`,
+      metricMode: hasTon ? "tonelada" : hasEmp ? "funcionario" : "none",
+      badge2027: `2027: ${includedCards.length} unidades`,
       badge2026: "2026: Consolidado",
+      includeTrabalhista,
     });
-  }, [activeGroupCards, activeGroupMeta.label, selectedGroup]);
+  }, [activeGroupCards, activeGroupMeta.label, includeTrabalhista, selectedGroup]);
 
   const globalAutoTotals = useMemo(
-    () => computeGlobalTotalsFromUnitCards(unitCards),
-    [unitCards]
+    () => computeGlobalTotalsFromUnitCards(unitCards, { includeTrabalhista }),
+    [unitCards, includeTrabalhista]
   );
 
   const globalCard = useMemo<ExecutiveManualCardRecord>(() => {
@@ -330,6 +336,39 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                 )}
               >
                 Sem Deprec.
+              </button>
+            </div>
+
+            {/* Sem / c/ Trabalhista */}
+            <div
+              className="inline-flex rounded-full bg-slate-100 p-1 border border-slate-300"
+              role="group"
+              aria-label="Incluir Reclamatória Trabalhista nos totais"
+            >
+              <button
+                type="button"
+                onClick={() => setIncludeTrabalhista(false)}
+                className={cn(
+                  "px-3 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer",
+                  !includeTrabalhista
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-700 hover:text-slate-950"
+                )}
+              >
+                Sem Trabalhista
+              </button>
+              <button
+                type="button"
+                onClick={() => setIncludeTrabalhista(true)}
+                className={cn(
+                  "px-3 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer",
+                  includeTrabalhista
+                    ? "bg-violet-600 text-white shadow-xs"
+                    : "text-slate-700 hover:text-slate-950"
+                )}
+                title="Contabilizar o card Orçamento e melhoria/Reclamatória Trabalhista nos totalizadores"
+              >
+                c/ Trabalhista
               </button>
             </div>
 
@@ -525,9 +564,11 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
             ).length;
             const total2027 = list.reduce(
               (sum, c) =>
-                sum +
-                computeExecutiveCardMetrics(c, costBasis).budget.v2027 +
-                (c.support_areas_2027 ?? 0),
+                !includeTrabalhista && isTrabalhistaCard(c)
+                  ? sum
+                  : sum +
+                    computeExecutiveCardMetrics(c, costBasis).budget.v2027 +
+                    (c.support_areas_2027 ?? 0),
               0
             );
 
@@ -647,6 +688,13 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                 costBasis={costBasis}
                 showTons={showTons}
                 editable={RESUMO_EDITING_ENABLED}
+                statusBadge={
+                  isTrabalhistaCard(card)
+                    ? includeTrabalhista
+                      ? { label: "c/ Trabalhista (nos totais)", active: true }
+                      : { label: "Fora dos totais (ative c/ Trabalhista)", active: false }
+                    : undefined
+                }
                 onSaveCard={async (payload) => persistCards([payload])}
               />
             ))}
