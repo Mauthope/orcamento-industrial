@@ -7,7 +7,7 @@ export type ExecutiveGroupKey =
 
 export type ExecutiveMetricMode = "tonelada" | "funcionario" | "none";
 
-export type ExecutiveCardScope = "unit" | "global";
+export type ExecutiveCardScope = "unit" | "global" | "group_consolidated";
 
 export interface ExecutiveManualCardRecord {
   id: string;
@@ -16,6 +16,7 @@ export interface ExecutiveManualCardRecord {
   name: string;
   metric_mode: ExecutiveMetricMode;
   card_scope?: ExecutiveCardScope;
+  manual_override?: boolean;
   budget_2027: number;
   budget_2026: number;
   support_areas_2027?: number;
@@ -28,6 +29,10 @@ export interface ExecutiveManualCardRecord {
   volume_kg_2026: number;
   employee_cost_2027: number;
   employee_cost_2026: number;
+  cost_per_kg_2026_override?: number | null;
+  cost_per_kg_2027_override?: number | null;
+  cost_per_kg_excl_dep_2026_override?: number | null;
+  cost_per_kg_excl_dep_2027_override?: number | null;
   badge_2027: string;
   badge_2026: string;
   notes: string | null;
@@ -45,6 +50,7 @@ export interface ExecutiveManualCardUpsertInput {
   name: string;
   metric_mode: ExecutiveMetricMode;
   card_scope?: ExecutiveCardScope;
+  manual_override?: boolean;
   budget_2027: number;
   budget_2026: number;
   support_areas_2027?: number;
@@ -57,6 +63,10 @@ export interface ExecutiveManualCardUpsertInput {
   volume_kg_2026: number;
   employee_cost_2027: number;
   employee_cost_2026: number;
+  cost_per_kg_2026_override?: number | null;
+  cost_per_kg_2027_override?: number | null;
+  cost_per_kg_excl_dep_2026_override?: number | null;
+  cost_per_kg_excl_dep_2027_override?: number | null;
   badge_2027?: string;
   badge_2026?: string;
   notes?: string | null;

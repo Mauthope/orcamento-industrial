@@ -56,8 +56,22 @@ const GROUP_ICONS: Record<ExecutiveGroupKey, React.ComponentType<{ className?: s
   areas_apoio: Users,
 };
 
-// Edição habilitada para os usuários nos cards (exceto consolidados automáticos)
+// Edição habilitada para os usuários em todos os cards (incluindo consolidados e campos calculados)
 const RESUMO_EDITING_ENABLED = true;
+
+function nearlyEqualAmount(a: number, b: number): boolean {
+  return Math.abs(a - b) < 0.01;
+}
+
+function hasAnyRateOverride(card: ExecutiveManualCardRecord | null | undefined): boolean {
+  if (!card) return false;
+  return (
+    card.cost_per_kg_2026_override != null ||
+    card.cost_per_kg_2027_override != null ||
+    card.cost_per_kg_excl_dep_2026_override != null ||
+    card.cost_per_kg_excl_dep_2027_override != null
+  );
+}
 
 export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoClientProps) {
   const [cards, setCards] = useState<ExecutiveManualCardRecord[]>(initialCards);
@@ -122,7 +136,14 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
   };
 
   const unitCards = useMemo(
-    () => cards.filter((c) => c.card_scope !== "global" && c.slug !== "consolidado-geral"),
+    () =>
+      cards.filter(
+        (c) =>
+          c.card_scope !== "global" &&
+          c.card_scope !== "group_consolidated" &&
+          c.slug !== "consolidado-geral" &&
+          !c.slug.startsWith("consolidated-")
+      ),
     [cards]
   );
 
@@ -152,7 +173,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     [cardsByGroup, selectedGroup]
   );
 
-  const activeGroupConsolidated = useMemo(() => {
+  const groupAutoConsolidated = useMemo(() => {
     const includedCards = activeGroupCards.filter(
       (c) => includeTrabalhista || !isTrabalhistaCard(c)
     );
@@ -170,18 +191,56 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     });
   }, [activeGroupCards, activeGroupMeta.label, includeTrabalhista, selectedGroup]);
 
+  const savedGroupConsolidated = useMemo(() => {
+    const targetSlug = `consolidated-${selectedGroup}`;
+    return (
+      cards.find(
+        (c) =>
+          c.slug === targetSlug ||
+          (c.card_scope === "group_consolidated" && c.group_key === selectedGroup)
+      ) ?? null
+    );
+  }, [cards, selectedGroup]);
+
+  const activeGroupConsolidated = useMemo(() => {
+    if (!groupAutoConsolidated) return null;
+    if (savedGroupConsolidated?.manual_override) {
+      return savedGroupConsolidated;
+    }
+    if (savedGroupConsolidated) {
+      return {
+        ...groupAutoConsolidated,
+        id: savedGroupConsolidated.id,
+        cost_per_kg_2026_override: savedGroupConsolidated.cost_per_kg_2026_override ?? null,
+        cost_per_kg_2027_override: savedGroupConsolidated.cost_per_kg_2027_override ?? null,
+        cost_per_kg_excl_dep_2026_override:
+          savedGroupConsolidated.cost_per_kg_excl_dep_2026_override ?? null,
+        cost_per_kg_excl_dep_2027_override:
+          savedGroupConsolidated.cost_per_kg_excl_dep_2027_override ?? null,
+        notes: savedGroupConsolidated.notes,
+      };
+    }
+    return groupAutoConsolidated;
+  }, [groupAutoConsolidated, savedGroupConsolidated]);
+
   const globalAutoTotals = useMemo(
     () => computeGlobalTotalsFromUnitCards(unitCards, { includeTrabalhista }),
     [unitCards, includeTrabalhista]
   );
 
+  const savedGlobalCard = useMemo(
+    () =>
+      cards.find((c) => c.card_scope === "global" || c.slug === "consolidado-geral") ?? null,
+    [cards]
+  );
+
   const globalCard = useMemo<ExecutiveManualCardRecord>(() => {
-    const found = cards.find(
-      (c) => c.card_scope === "global" || c.slug === "consolidado-geral"
-    );
-    if (found) {
+    if (savedGlobalCard) {
+      if (savedGlobalCard.manual_override) {
+        return savedGlobalCard;
+      }
       return {
-        ...found,
+        ...savedGlobalCard,
         budget_2027: globalAutoTotals.budget2027,
         budget_2026: globalAutoTotals.budget2026,
         depreciation_2027: globalAutoTotals.depreciation2027,
@@ -195,6 +254,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       name: "Consolidado Geral (Todos os 5 Grupos)",
       metric_mode: "tonelada",
       card_scope: "global",
+      manual_override: false,
       budget_2027: globalAutoTotals.budget2027,
       budget_2026: globalAutoTotals.budget2026,
       depreciation_2027: globalAutoTotals.depreciation2027,
@@ -209,7 +269,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
       sort_order: 1,
       is_active: true,
     };
-  }, [cards, globalAutoTotals]);
+  }, [savedGlobalCard, globalAutoTotals]);
 
   const globalMetrics = useMemo(
     () => computeExecutiveCardMetrics(globalCard, costBasis),
@@ -504,27 +564,54 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
             </div>
 
             <ExecutiveManualCard
+              key={globalCard.slug}
               card={globalCard}
               costBasis={costBasis}
               showTons={showTons}
               isHero
               editable={RESUMO_EDITING_ENABLED}
-              lockedBudget2027
-              lockedBudget2026
-              lockedDepreciation
-              onSaveCard={async (payload) =>
-                persistCards([
+              statusBadge={
+                savedGlobalCard?.manual_override
+                  ? { label: "Editado manualmente", active: true }
+                  : undefined
+              }
+              onSaveCard={async (payload) => {
+                const matchesAutoTotals =
+                  nearlyEqualAmount(payload.budget_2027, globalAutoTotals.budget2027) &&
+                  nearlyEqualAmount(payload.budget_2026, globalAutoTotals.budget2026) &&
+                  nearlyEqualAmount(payload.depreciation_2027, globalAutoTotals.depreciation2027) &&
+                  nearlyEqualAmount(payload.depreciation_2026, globalAutoTotals.depreciation2026);
+                await persistCards([
                   {
                     ...payload,
-                    id: globalCard.id || undefined,
+                    id: savedGlobalCard?.id || undefined,
                     slug: "consolidado-geral",
                     card_scope: "global",
-                    budget_2027: globalAutoTotals.budget2027,
-                    budget_2026: globalAutoTotals.budget2026,
-                    depreciation_2027: globalAutoTotals.depreciation2027,
-                    depreciation_2026: globalAutoTotals.depreciation2026,
+                    manual_override: !matchesAutoTotals,
                   },
-                ])
+                ]);
+              }}
+              onRestoreAuto={
+                savedGlobalCard?.manual_override || hasAnyRateOverride(savedGlobalCard)
+                  ? async () =>
+                      persistCards([
+                        {
+                          ...globalCard,
+                          id: savedGlobalCard?.id || undefined,
+                          slug: "consolidado-geral",
+                          card_scope: "global",
+                          manual_override: false,
+                          budget_2027: globalAutoTotals.budget2027,
+                          budget_2026: globalAutoTotals.budget2026,
+                          depreciation_2027: globalAutoTotals.depreciation2027,
+                          depreciation_2026: globalAutoTotals.depreciation2026,
+                          cost_per_kg_2026_override: null,
+                          cost_per_kg_2027_override: null,
+                          cost_per_kg_excl_dep_2026_override: null,
+                          cost_per_kg_excl_dep_2027_override: null,
+                        },
+                      ])
+                  : undefined
               }
             />
           </section>
@@ -643,8 +730,9 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
           </div>
 
           {/* Consolidado do Grupo (quando o grupo possui 2+ cards) */}
-          {activeGroupConsolidated && (
+          {activeGroupConsolidated && groupAutoConsolidated && (
             <ExecutiveManualCard
+              key={activeGroupConsolidated.slug}
               card={activeGroupConsolidated}
               costBasis={costBasis}
               showTons={showTons}
@@ -652,7 +740,67 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               heroCardClassName={GROUP_VISUAL_THEMES[selectedGroup].consolidatedCard}
               heroHeaderClassName={GROUP_VISUAL_THEMES[selectedGroup].consolidatedHeader}
               heroIconClassName={GROUP_VISUAL_THEMES[selectedGroup].consolidatedIcon}
-              editable={false}
+              editable={RESUMO_EDITING_ENABLED}
+              statusBadge={
+                savedGroupConsolidated?.manual_override
+                  ? { label: "Editado manualmente", active: true }
+                  : undefined
+              }
+              onSaveCard={async (payload) => {
+                const matchesAutoTotals =
+                  nearlyEqualAmount(payload.budget_2027, groupAutoConsolidated.budget_2027) &&
+                  nearlyEqualAmount(payload.budget_2026, groupAutoConsolidated.budget_2026) &&
+                  nearlyEqualAmount(
+                    payload.depreciation_2027,
+                    groupAutoConsolidated.depreciation_2027
+                  ) &&
+                  nearlyEqualAmount(
+                    payload.depreciation_2026,
+                    groupAutoConsolidated.depreciation_2026
+                  ) &&
+                  nearlyEqualAmount(payload.volume_kg_2027, groupAutoConsolidated.volume_kg_2027) &&
+                  nearlyEqualAmount(payload.volume_kg_2026, groupAutoConsolidated.volume_kg_2026) &&
+                  nearlyEqualAmount(
+                    payload.employee_cost_2027,
+                    groupAutoConsolidated.employee_cost_2027
+                  ) &&
+                  nearlyEqualAmount(
+                    payload.employee_cost_2026,
+                    groupAutoConsolidated.employee_cost_2026
+                  );
+                await persistCards([
+                  {
+                    ...payload,
+                    id: savedGroupConsolidated?.id || undefined,
+                    group_key: selectedGroup,
+                    slug: `consolidated-${selectedGroup}`,
+                    card_scope: "group_consolidated",
+                    manual_override: !matchesAutoTotals,
+                    sort_order: savedGroupConsolidated?.sort_order ?? 5,
+                  },
+                ]);
+              }}
+              onRestoreAuto={
+                savedGroupConsolidated?.manual_override ||
+                hasAnyRateOverride(savedGroupConsolidated)
+                  ? async () =>
+                      persistCards([
+                        {
+                          ...groupAutoConsolidated,
+                          id: savedGroupConsolidated?.id || undefined,
+                          group_key: selectedGroup,
+                          slug: `consolidated-${selectedGroup}`,
+                          card_scope: "group_consolidated",
+                          manual_override: false,
+                          cost_per_kg_2026_override: null,
+                          cost_per_kg_2027_override: null,
+                          cost_per_kg_excl_dep_2026_override: null,
+                          cost_per_kg_excl_dep_2027_override: null,
+                          sort_order: savedGroupConsolidated?.sort_order ?? 5,
+                        },
+                      ])
+                  : undefined
+              }
             />
           )}
 
@@ -680,6 +828,20 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                     : undefined
                 }
                 onSaveCard={async (payload) => persistCards([payload])}
+                onRestoreAuto={
+                  hasAnyRateOverride(card)
+                    ? async () =>
+                        persistCards([
+                          {
+                            ...card,
+                            cost_per_kg_2026_override: null,
+                            cost_per_kg_2027_override: null,
+                            cost_per_kg_excl_dep_2026_override: null,
+                            cost_per_kg_excl_dep_2027_override: null,
+                          },
+                        ])
+                    : undefined
+                }
               />
             ))}
           </div>

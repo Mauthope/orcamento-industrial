@@ -39,26 +39,22 @@ interface ExecutiveManualCardProps {
   lockedDepreciation?: boolean;
   statusBadge?: { label: string; active: boolean };
   onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
+  onRestoreAuto?: () => Promise<void>;
 }
 
-function LockedAutoValueBox({
-  formattedValue,
-  accentClass = "text-sky-700",
-}: {
-  formattedValue: string;
-  accentClass?: string;
-}) {
-  return (
-    <div
-      className="text-right px-2 py-1 rounded-md bg-slate-100 border border-slate-300 text-slate-700"
-      title="Valor somado automaticamente de todos os cards dos 5 grupos"
-    >
-      <span className="block font-black text-xs">{formattedValue}</span>
-      <span className={cn("block text-[9.5px] font-extrabold", accentClass)}>
-        Automático (5 grupos)
-      </span>
-    </div>
-  );
+function formatEditableRateInput(val: number | null | undefined): string {
+  if (val === null || val === undefined || !Number.isFinite(val)) return "";
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(val);
+}
+
+function parseOptionalNonNegative(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = parsePtBrClipboardNumber(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
 function ExtraCurrencyRow({
@@ -248,6 +244,7 @@ export function ExecutiveManualCard({
   lockedDepreciation = false,
   statusBadge,
   onSaveCard,
+  onRestoreAuto,
 }: ExecutiveManualCardProps) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -275,6 +272,18 @@ export function ExecutiveManualCard({
   const [draftVol2026, setDraftVol2026] = useState(formatEditableInput(card.volume_kg_2026));
   const [draftEmp2027, setDraftEmp2027] = useState(formatEditableInput(card.employee_cost_2027));
   const [draftEmp2026, setDraftEmp2026] = useState(formatEditableInput(card.employee_cost_2026));
+  const [draftCpk2027, setDraftCpk2027] = useState(
+    formatEditableRateInput(card.cost_per_kg_2027_override)
+  );
+  const [draftCpk2026, setDraftCpk2026] = useState(
+    formatEditableRateInput(card.cost_per_kg_2026_override)
+  );
+  const [draftCpkExclDep2027, setDraftCpkExclDep2027] = useState(
+    formatEditableRateInput(card.cost_per_kg_excl_dep_2027_override)
+  );
+  const [draftCpkExclDep2026, setDraftCpkExclDep2026] = useState(
+    formatEditableRateInput(card.cost_per_kg_excl_dep_2026_override)
+  );
   const [draftNotes, setDraftNotes] = useState(card.notes ?? "");
 
   const startEditing = () => {
@@ -292,6 +301,10 @@ export function ExecutiveManualCard({
     setDraftVol2026(formatEditableInput(card.volume_kg_2026));
     setDraftEmp2027(formatEditableInput(card.employee_cost_2027));
     setDraftEmp2026(formatEditableInput(card.employee_cost_2026));
+    setDraftCpk2027(formatEditableRateInput(card.cost_per_kg_2027_override));
+    setDraftCpk2026(formatEditableRateInput(card.cost_per_kg_2026_override));
+    setDraftCpkExclDep2027(formatEditableRateInput(card.cost_per_kg_excl_dep_2027_override));
+    setDraftCpkExclDep2026(formatEditableRateInput(card.cost_per_kg_excl_dep_2026_override));
     setDraftNotes(card.notes ?? "");
     setErrorMsg(null);
     setEditing(true);
@@ -323,6 +336,10 @@ export function ExecutiveManualCard({
       volume_kg_2026: parsePtBrClipboardNumber(draftVol2026),
       employee_cost_2027: parsePtBrClipboardNumber(draftEmp2027),
       employee_cost_2026: parsePtBrClipboardNumber(draftEmp2026),
+      cost_per_kg_2027_override: parseOptionalNonNegative(draftCpk2027),
+      cost_per_kg_2026_override: parseOptionalNonNegative(draftCpk2026),
+      cost_per_kg_excl_dep_2027_override: parseOptionalNonNegative(draftCpkExclDep2027),
+      cost_per_kg_excl_dep_2026_override: parseOptionalNonNegative(draftCpkExclDep2026),
       notes: draftNotes.trim() || null,
     };
   }, [
@@ -345,12 +362,31 @@ export function ExecutiveManualCard({
     draftVol2026,
     draftEmp2027,
     draftEmp2026,
+    draftCpk2027,
+    draftCpk2026,
+    draftCpkExclDep2027,
+    draftCpkExclDep2026,
     draftNotes,
   ]);
 
   const metrics = useMemo(
     () => computeExecutiveCardMetrics(liveSource, editing ? "total" : costBasis),
     [liveSource, editing, costBasis]
+  );
+
+  const autoRateMetrics = useMemo(
+    () =>
+      computeExecutiveCardMetrics(
+        {
+          ...liveSource,
+          cost_per_kg_2026_override: null,
+          cost_per_kg_2027_override: null,
+          cost_per_kg_excl_dep_2026_override: null,
+          cost_per_kg_excl_dep_2027_override: null,
+        },
+        "total"
+      ),
+    [liveSource]
   );
 
   const handleSave = async () => {
@@ -385,6 +421,10 @@ export function ExecutiveManualCard({
         volume_kg_2026: parsePtBrClipboardNumber(draftVol2026),
         employee_cost_2027: parsePtBrClipboardNumber(draftEmp2027),
         employee_cost_2026: parsePtBrClipboardNumber(draftEmp2026),
+        cost_per_kg_2027_override: parseOptionalNonNegative(draftCpk2027),
+        cost_per_kg_2026_override: parseOptionalNonNegative(draftCpk2026),
+        cost_per_kg_excl_dep_2027_override: parseOptionalNonNegative(draftCpkExclDep2027),
+        cost_per_kg_excl_dep_2026_override: parseOptionalNonNegative(draftCpkExclDep2026),
         badge_2027: card.badge_2027,
         badge_2026: card.badge_2026,
         notes: draftNotes.trim() || null,
@@ -394,6 +434,20 @@ export function ExecutiveManualCard({
       setEditing(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Erro ao salvar quadro.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    if (!onRestoreAuto) return;
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      await onRestoreAuto();
+      setEditing(false);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Erro ao restaurar automático.");
     } finally {
       setSaving(false);
     }
@@ -427,7 +481,11 @@ export function ExecutiveManualCard({
   const showCostPerKgExclDepRow =
     activeMode === "tonelada" &&
     showDepreciationRow &&
-    (card.card_scope === "global" || hasDepreciationValues);
+    (card.card_scope === "global" ||
+      editing ||
+      hasDepreciationValues ||
+      card.cost_per_kg_excl_dep_2026_override != null ||
+      card.cost_per_kg_excl_dep_2027_override != null);
   const currencyDecimals = card.card_scope === "global" ? 0 : 2;
 
   return (
@@ -528,7 +586,18 @@ export function ExecutiveManualCard({
           )}
 
           {editing && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {onRestoreAuto && (
+                <button
+                  type="button"
+                  onClick={handleRestore}
+                  disabled={saving}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 transition-colors cursor-pointer disabled:opacity-60"
+                  title="Voltar a somar automaticamente a partir das unidades"
+                >
+                  <span>Restaurar Automático</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleSave}
@@ -580,21 +649,15 @@ export function ExecutiveManualCard({
               </td>
               <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-[#4B5D82] font-mono tabular-nums whitespace-nowrap">
                 {editing ? (
-                  lockedBudget2026 ? (
-                    <LockedAutoValueBox
-                      formattedValue={formatCurrency(card.budget_2026, currencyDecimals)}
-                    />
-                  ) : (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftBudget2026}
-                      onChange={(e) => setDraftBudget2026(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      aria-label="Orçamento 2026"
-                    />
-                  )
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftBudget2026}
+                    onChange={(e) => setDraftBudget2026(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    aria-label="Orçamento 2026"
+                  />
                 ) : metrics.budget.v2026 > 0 ? (
                   formatCurrency(metrics.budget.v2026, currencyDecimals)
                 ) : (
@@ -603,21 +666,15 @@ export function ExecutiveManualCard({
               </td>
               <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
                 {editing ? (
-                  lockedBudget2027 ? (
-                    <LockedAutoValueBox
-                      formattedValue={formatCurrency(card.budget_2027, currencyDecimals)}
-                    />
-                  ) : (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftBudget2027}
-                      onChange={(e) => setDraftBudget2027(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      aria-label="Orçamento 2027"
-                    />
-                  )
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={draftBudget2027}
+                    onChange={(e) => setDraftBudget2027(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    aria-label="Orçamento 2027"
+                  />
                 ) : metrics.budget.v2027 > 0 ? (
                   formatCurrency(metrics.budget.v2027, currencyDecimals)
                 ) : (
@@ -735,11 +792,45 @@ export function ExecutiveManualCard({
                       </span>
                     )}
                   </td>
-                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-[#1D325E] font-mono tabular-nums whitespace-nowrap">
-                    {formatRate(metrics.costPerKg.v2026)}
+                  <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-[#1D325E] font-mono tabular-nums whitespace-nowrap">
+                    {editing ? (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={draftCpk2026}
+                        onChange={(e) => setDraftCpk2026(e.target.value)}
+                        placeholder={
+                          autoRateMetrics.costPerKg.v2026 !== null
+                            ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2026)}`
+                            : "Auto"
+                        }
+                        title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
+                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        aria-label="R$/kg 2026 (opcional)"
+                      />
+                    ) : (
+                      formatRate(metrics.costPerKg.v2026)
+                    )}
                   </td>
-                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-extrabold text-xs sm:text-sm text-[#081940] bg-sky-200/30 font-mono tabular-nums whitespace-nowrap">
-                    {formatRate(metrics.costPerKg.v2027)}
+                  <td className="py-2 px-2 sm:px-2.5 text-right font-extrabold text-xs sm:text-sm text-[#081940] bg-sky-200/30 font-mono tabular-nums whitespace-nowrap">
+                    {editing ? (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={draftCpk2027}
+                        onChange={(e) => setDraftCpk2027(e.target.value)}
+                        placeholder={
+                          autoRateMetrics.costPerKg.v2027 !== null
+                            ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2027)}`
+                            : "Auto"
+                        }
+                        title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
+                        className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        aria-label="R$/kg 2027 (opcional)"
+                      />
+                    ) : (
+                      formatRate(metrics.costPerKg.v2027)
+                    )}
                   </td>
                   <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-[#0B1B3F] font-mono tabular-nums whitespace-nowrap">
                     {formatSignedRate(
@@ -762,11 +853,45 @@ export function ExecutiveManualCard({
                     <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
                       R$ / KG S/depre
                     </td>
-                    <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-slate-800 tabular-nums whitespace-nowrap">
-                      {formatRate(metrics.costPerKgExclDep.v2026)}
+                    <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-slate-800 tabular-nums whitespace-nowrap">
+                      {editing ? (
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={draftCpkExclDep2026}
+                          onChange={(e) => setDraftCpkExclDep2026(e.target.value)}
+                          placeholder={
+                            autoRateMetrics.costPerKgExclDep.v2026 !== null
+                              ? `Auto: ${formatRate(autoRateMetrics.costPerKgExclDep.v2026)}`
+                              : "Auto"
+                          }
+                          title="Opcional: deixe em branco para cálculo automático ((Orçamento - Depreciação) ÷ Tonelada)"
+                          className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          aria-label="R$/kg S/depre 2026 (opcional)"
+                        />
+                      ) : (
+                        formatRate(metrics.costPerKgExclDep.v2026)
+                      )}
                     </td>
-                    <td className="py-2.5 px-2 sm:px-2.5 text-right font-black text-xs sm:text-sm text-slate-950 bg-sky-100/40 tabular-nums whitespace-nowrap">
-                      {formatRate(metrics.costPerKgExclDep.v2027)}
+                    <td className="py-2 px-2 sm:px-2.5 text-right font-black text-xs sm:text-sm text-slate-950 bg-sky-100/40 tabular-nums whitespace-nowrap">
+                      {editing ? (
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={draftCpkExclDep2027}
+                          onChange={(e) => setDraftCpkExclDep2027(e.target.value)}
+                          placeholder={
+                            autoRateMetrics.costPerKgExclDep.v2027 !== null
+                              ? `Auto: ${formatRate(autoRateMetrics.costPerKgExclDep.v2027)}`
+                              : "Auto"
+                          }
+                          title="Opcional: deixe em branco para cálculo automático ((Orçamento - Depreciação) ÷ Tonelada)"
+                          className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          aria-label="R$/kg S/depre 2027 (opcional)"
+                        />
+                      ) : (
+                        formatRate(metrics.costPerKgExclDep.v2027)
+                      )}
                     </td>
                     <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                       {formatSignedRate(
@@ -850,29 +975,15 @@ export function ExecutiveManualCard({
                 </td>
                 <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                   {editing ? (
-                    lockedDepreciation ? (
-                      <div
-                        className="text-right px-2 py-1 rounded-md bg-slate-100 border border-slate-300 text-slate-700"
-                        title="Valor somado automaticamente de todos os cards dos 5 grupos"
-                      >
-                        <span className="block font-black text-xs">
-                          {formatCurrency(card.depreciation_2026, currencyDecimals)}
-                        </span>
-                        <span className="block text-[9.5px] font-extrabold text-amber-700">
-                          Automático (5 grupos)
-                        </span>
-                      </div>
-                    ) : (
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={draftDep2026}
-                        onChange={(e) => setDraftDep2026(e.target.value)}
-                        placeholder="0,00"
-                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                        aria-label="Depreciação 2026"
-                      />
-                    )
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftDep2026}
+                      onChange={(e) => setDraftDep2026(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      aria-label="Depreciação 2026"
+                    />
                   ) : metrics.depreciation.v2026 > 0 ? (
                     formatCurrency(metrics.depreciation.v2026, currencyDecimals)
                   ) : (
@@ -881,29 +992,15 @@ export function ExecutiveManualCard({
                 </td>
                 <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
                   {editing ? (
-                    lockedDepreciation ? (
-                      <div
-                        className="text-right px-2 py-1 rounded-md bg-slate-100 border border-slate-300 text-slate-700"
-                        title="Valor somado automaticamente de todos os cards dos 5 grupos"
-                      >
-                        <span className="block font-black text-xs">
-                          {formatCurrency(card.depreciation_2027, currencyDecimals)}
-                        </span>
-                        <span className="block text-[9.5px] font-extrabold text-amber-700">
-                          Automático (5 grupos)
-                        </span>
-                      </div>
-                    ) : (
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={draftDep2027}
-                        onChange={(e) => setDraftDep2027(e.target.value)}
-                        placeholder="0,00"
-                        className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                        aria-label="Depreciação 2027"
-                      />
-                    )
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={draftDep2027}
+                      onChange={(e) => setDraftDep2027(e.target.value)}
+                      placeholder="0,00"
+                      className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      aria-label="Depreciação 2027"
+                    />
                   ) : metrics.depreciation.v2027 > 0 ? (
                     formatCurrency(metrics.depreciation.v2027, currencyDecimals)
                   ) : (

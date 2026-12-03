@@ -357,7 +357,14 @@ function normalizeExecutiveCard(raw: Record<string, unknown>): ExecutiveManualCa
   const slug = String(raw.slug);
   const rawScope = String(raw.card_scope ?? "");
   const cardScope: ExecutiveCardScope =
-    rawScope === "global" || slug === "consolidado-geral" ? "global" : "unit";
+    rawScope === "global" || slug === "consolidado-geral"
+      ? "global"
+      : rawScope === "group_consolidated" || slug.startsWith("consolidated-")
+        ? "group_consolidated"
+        : "unit";
+
+  const parseOptNum = (v: unknown): number | null =>
+    v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
 
   return {
     id: String(raw.id),
@@ -366,6 +373,7 @@ function normalizeExecutiveCard(raw: Record<string, unknown>): ExecutiveManualCa
     name: String(raw.name),
     metric_mode: metricMode,
     card_scope: cardScope,
+    manual_override: Boolean(raw.manual_override ?? false),
     budget_2027: Number(raw.budget_2027 ?? 0),
     budget_2026: Number(raw.budget_2026 ?? 0),
     support_areas_2027: Number(raw.support_areas_2027 ?? 0),
@@ -378,6 +386,10 @@ function normalizeExecutiveCard(raw: Record<string, unknown>): ExecutiveManualCa
     volume_kg_2026: Number(raw.volume_kg_2026 ?? 0),
     employee_cost_2027: Number(raw.employee_cost_2027 ?? 0),
     employee_cost_2026: Number(raw.employee_cost_2026 ?? 0),
+    cost_per_kg_2026_override: parseOptNum(raw.cost_per_kg_2026_override),
+    cost_per_kg_2027_override: parseOptNum(raw.cost_per_kg_2027_override),
+    cost_per_kg_excl_dep_2026_override: parseOptNum(raw.cost_per_kg_excl_dep_2026_override),
+    cost_per_kg_excl_dep_2027_override: parseOptNum(raw.cost_per_kg_excl_dep_2027_override),
     badge_2027: String(raw.badge_2027 ?? "2027: Orçado"),
     badge_2026: String(raw.badge_2026 ?? "2026: Real. + Proj."),
     notes: raw.notes ? String(raw.notes) : null,

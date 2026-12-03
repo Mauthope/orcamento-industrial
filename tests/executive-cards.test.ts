@@ -262,4 +262,32 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
     expect(globalCom.budget2027).toBe(4_650_000);
     expect(globalCom.budget2026).toBe(3_600_000);
   });
+
+  it("permite sobrescrever R$/kg e R$/kg S/depre mantendo cálculo automático quando nulo", () => {
+    const base = makeCard({
+      id: "consolidado-geral",
+      card_scope: "global",
+      name: "Consolidado Geral",
+      budget_2027: 10_000_000,
+      budget_2026: 8_000_000,
+      depreciation_2027: 1_000_000,
+      depreciation_2026: 800_000,
+      volume_kg_2027: 5_000_000,
+      volume_kg_2026: 4_000_000,
+      cost_per_kg_2027_override: 2.35,
+      cost_per_kg_2026_override: null,
+      cost_per_kg_excl_dep_2027_override: 1.95,
+      cost_per_kg_excl_dep_2026_override: null,
+    });
+
+    const totalBasis = computeExecutiveCardMetrics(base, "total");
+    expect(totalBasis.costPerKg.v2027).toBe(2.35);
+    expect(totalBasis.costPerKg.v2026).toBeCloseTo(2.0, 4);
+    expect(totalBasis.costPerKgExclDep.v2027).toBe(1.95);
+    expect(totalBasis.costPerKgExclDep.v2026).toBeCloseTo(1.8, 4);
+
+    const noDepBasis = computeExecutiveCardMetrics(base, "excl_depreciation");
+    expect(noDepBasis.costPerKg.v2027).toBe(1.95);
+    expect(noDepBasis.costPerKg.v2026).toBeCloseTo(1.8, 4);
+  });
 });

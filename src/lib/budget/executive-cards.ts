@@ -67,6 +67,10 @@ export function computeExecutiveCardMetrics(
     | "volume_kg_2026"
     | "employee_cost_2027"
     | "employee_cost_2026"
+    | "cost_per_kg_2026_override"
+    | "cost_per_kg_2027_override"
+    | "cost_per_kg_excl_dep_2026_override"
+    | "cost_per_kg_excl_dep_2027_override"
   >,
   costBasis: CostBasis = "total"
 ): ExecutiveCardComputedMetrics {
@@ -102,18 +106,32 @@ export function computeExecutiveCardMetrics(
     "lower"
   );
 
-  const cpk2027 = safeRatio(effBudget2027, card.volume_kg_2027);
-  const cpk2026 = safeRatio(effBudget2026, card.volume_kg_2026);
-  const costPerKg = buildRatePair(cpk2027, cpk2026);
-
-  const cpkExclDep2027 = safeRatio(
+  const autoCpk2027 = safeRatio(effBudget2027, card.volume_kg_2027);
+  const autoCpk2026 = safeRatio(effBudget2026, card.volume_kg_2026);
+  const autoCpkExclDep2027 = safeRatio(
     Math.max(0, card.budget_2027 - card.depreciation_2027),
     card.volume_kg_2027
   );
-  const cpkExclDep2026 = safeRatio(
+  const autoCpkExclDep2026 = safeRatio(
     Math.max(0, card.budget_2026 - card.depreciation_2026),
     card.volume_kg_2026
   );
+
+  const cpkExclDep2027 =
+    card.cost_per_kg_excl_dep_2027_override ?? autoCpkExclDep2027;
+  const cpkExclDep2026 =
+    card.cost_per_kg_excl_dep_2026_override ?? autoCpkExclDep2026;
+
+  const cpk2027 =
+    costBasis === "excl_depreciation"
+      ? card.cost_per_kg_excl_dep_2027_override ?? autoCpk2027
+      : card.cost_per_kg_2027_override ?? autoCpk2027;
+  const cpk2026 =
+    costBasis === "excl_depreciation"
+      ? card.cost_per_kg_excl_dep_2026_override ?? autoCpk2026
+      : card.cost_per_kg_2026_override ?? autoCpk2026;
+
+  const costPerKg = buildRatePair(cpk2027, cpk2026);
   const costPerKgExclDep = buildRatePair(cpkExclDep2027, cpkExclDep2026);
 
   const hasAnyData =
@@ -128,7 +146,11 @@ export function computeExecutiveCardMetrics(
     card.volume_kg_2027 > 0 ||
     card.volume_kg_2026 > 0 ||
     card.employee_cost_2027 > 0 ||
-    card.employee_cost_2026 > 0;
+    card.employee_cost_2026 > 0 ||
+    card.cost_per_kg_2027_override != null ||
+    card.cost_per_kg_2026_override != null ||
+    card.cost_per_kg_excl_dep_2027_override != null ||
+    card.cost_per_kg_excl_dep_2026_override != null;
 
   return {
     budget,
