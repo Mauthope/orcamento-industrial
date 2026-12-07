@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 interface MetricCardProps {
   title: string;
   value: string | number | React.ReactNode;
+  comparisonText?: string;
+  comparisonTitle?: string;
   subtitle?: string;
   icon: LucideIcon;
   trend?: {
@@ -42,6 +44,8 @@ const ACCENT_THEMES = {
 export function MetricCard({
   title,
   value,
+  comparisonText,
+  comparisonTitle,
   subtitle,
   icon: Icon,
   trend,
@@ -103,6 +107,16 @@ export function MetricCard({
           </div>
         ) : (
           <div className="mb-1.5">{value}</div>
+        )}
+
+        {comparisonText && (
+          <div
+            className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-orange-50/95 border border-orange-200/90 px-2.5 py-0.5 text-[11px] font-extrabold text-[#C2410C] font-mono tabular-nums shadow-2xs"
+            title={comparisonTitle ?? "Valor salvo no Savepoint"}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#EA580C] shrink-0" />
+            <span>Savepoint: {comparisonText}</span>
+          </div>
         )}
 
         {(subtitle || trend) && (

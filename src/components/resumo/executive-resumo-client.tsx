@@ -7,6 +7,7 @@ import {
   Cog,
   DollarSign,
   Factory,
+  GitCompare,
   Layers,
   Maximize2,
   Minimize2,
@@ -19,6 +20,7 @@ import {
 import { CostBasis, SessionUser } from "@/types/budget";
 import {
   EXECUTIVE_GROUPS,
+  ExecutiveCardBaselineSnapshot,
   ExecutiveGroupKey,
   ExecutiveManualCardRecord,
   ExecutiveManualCardUpsertInput,
@@ -26,9 +28,10 @@ import {
   isTrabalhistaCard,
 } from "@/types/executive-cards";
 import {
-  aggregateExecutiveCards,
   computeExecutiveCardMetrics,
-  computeGlobalTotalsFromUnitCards,
+  isUnitExecutiveCard,
+  resolveGlobalConsolidatedCard,
+  resolveGroupConsolidatedCard,
 } from "@/lib/budget/executive-cards";
 import {
   formatCompactCurrency,
@@ -46,6 +49,7 @@ import { cn } from "@/lib/utils";
 interface ExecutiveResumoClientProps {
   user: SessionUser;
   initialCards: ExecutiveManualCardRecord[];
+  baselineSnapshot?: ExecutiveCardBaselineSnapshot | null;
 }
 
 const GROUP_ICONS: Record<ExecutiveGroupKey, React.ComponentType<{ className?: string }>> = {
@@ -73,13 +77,101 @@ function hasAnyRateOverride(card: ExecutiveManualCardRecord | null | undefined):
   );
 }
 
-export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoClientProps) {
+function makeZeroedBaselineCard(card: ExecutiveManualCardRecord): ExecutiveManualCardRecord {
+  return {
+    ...card,
+    budget_2027: 0,
+    budget_2026: 0,
+    support_areas_2027: 0,
+    support_areas_2026: 0,
+    reclamatoria_2027: 0,
+    reclamatoria_2026: 0,
+    depreciation_2027: 0,
+    depreciation_2026: 0,
+    volume_kg_2027: 0,
+    volume_kg_2026: 0,
+    employee_cost_2027: 0,
+    employee_cost_2026: 0,
+    cost_per_kg_2026_override: null,
+    cost_per_kg_2027_override: null,
+    cost_per_kg_excl_dep_2026_override: null,
+    cost_per_kg_excl_dep_2027_override: null,
+  };
+}
+
+function buildResumoViewData(
+  sourceCards: ExecutiveManualCardRecord[],
+  selectedGroup: ExecutiveGroupKey,
+  includeTrabalhista: boolean
+) {
+  const unitCards = sourceCards.filter(isUnitExecutiveCard);
+  const unitCardsBySlug = new Map<string, ExecutiveManualCardRecord>();
+  const cardsByGroup: Record<ExecutiveGroupKey, ExecutiveManualCardRecord[]> = {
+    big_bag: [],
+    implamerica: [],
+    curitiba: [],
+    xaxim: [],
+    areas_apoio: [],
+  };
+
+  for (const card of unitCards) {
+    unitCardsBySlug.set(card.slug, card);
+    if (cardsByGroup[card.group_key]) {
+      cardsByGroup[card.group_key].push(card);
+    }
+  }
+
+  const activeGroupCards = cardsByGroup[selectedGroup] ?? [];
+  const targetGroupSlug = `consolidated-${selectedGroup}`;
+  const savedGroupConsolidated =
+    sourceCards.find(
+      (c) =>
+        c.slug === targetGroupSlug ||
+        (c.card_scope === "group_consolidated" && c.group_key === selectedGroup)
+    ) ?? null;
+
+  const { autoCard: groupAutoConsolidated, effectiveCard: activeGroupConsolidated } =
+    resolveGroupConsolidatedCard(
+      selectedGroup,
+      activeGroupCards,
+      savedGroupConsolidated,
+      includeTrabalhista
+    );
+
+  const savedGlobalCard =
+    sourceCards.find((c) => c.card_scope === "global" || c.slug === "consolidado-geral") ?? null;
+  const { autoTotals: globalAutoTotals, globalCard } = resolveGlobalConsolidatedCard(
+    unitCards,
+    savedGlobalCard,
+    includeTrabalhista
+  );
+
+  return {
+    unitCards,
+    unitCardsBySlug,
+    cardsByGroup,
+    activeGroupCards,
+    savedGroupConsolidated,
+    groupAutoConsolidated,
+    activeGroupConsolidated,
+    savedGlobalCard,
+    globalAutoTotals,
+    globalCard,
+  };
+}
+
+export function ExecutiveResumoClient({
+  user,
+  initialCards,
+  baselineSnapshot = null,
+}: ExecutiveResumoClientProps) {
   const [cards, setCards] = useState<ExecutiveManualCardRecord[]>(initialCards);
   const [selectedGroup, setSelectedGroup] = useState<ExecutiveGroupKey>("implamerica");
   const [costBasis, setCostBasis] = useState<CostBasis>("total");
   const [includeTrabalhista, setIncludeTrabalhista] = useState<boolean>(false);
   const [showTons, setShowTons] = useState<boolean>(false);
   const [showGlobalConsolidated, setShowGlobalConsolidated] = useState<boolean>(true);
+  const [showComparativo, setShowComparativo] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -135,141 +227,34 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     }
   };
 
-  const unitCards = useMemo(
-    () =>
-      cards.filter(
-        (c) =>
-          c.card_scope !== "global" &&
-          c.card_scope !== "group_consolidated" &&
-          c.slug !== "consolidado-geral" &&
-          !c.slug.startsWith("consolidated-")
-      ),
-    [cards]
-  );
-
-  const cardsByGroup = useMemo(() => {
-    const map: Record<ExecutiveGroupKey, ExecutiveManualCardRecord[]> = {
-      big_bag: [],
-      implamerica: [],
-      curitiba: [],
-      xaxim: [],
-      areas_apoio: [],
-    };
-    for (const c of unitCards) {
-      if (map[c.group_key]) {
-        map[c.group_key].push(c);
-      }
-    }
-    return map;
-  }, [unitCards]);
-
   const activeGroupMeta = useMemo(
     () => EXECUTIVE_GROUPS.find((g) => g.key === selectedGroup) ?? EXECUTIVE_GROUPS[0],
     [selectedGroup]
   );
 
-  const activeGroupCards = useMemo(
-    () => cardsByGroup[selectedGroup] ?? [],
-    [cardsByGroup, selectedGroup]
+  const liveView = useMemo(
+    () => buildResumoViewData(cards, selectedGroup, includeTrabalhista),
+    [cards, selectedGroup, includeTrabalhista]
   );
 
-  const groupAutoConsolidated = useMemo(() => {
-    const includedCards = activeGroupCards.filter(
-      (c) => includeTrabalhista || !isTrabalhistaCard(c)
-    );
-    if (includedCards.length <= 1) return null;
-    const hasEmp = includedCards.some((c) => c.metric_mode === "funcionario");
-    const hasTon = includedCards.some((c) => c.metric_mode === "tonelada");
-    return aggregateExecutiveCards(includedCards, {
-      id: `consolidated-${selectedGroup}`,
-      groupKey: selectedGroup,
-      name: `Consolidado — ${activeGroupMeta.label}`,
-      metricMode: hasTon ? "tonelada" : hasEmp ? "funcionario" : "none",
-      badge2027: `2027: ${includedCards.length} unidades`,
-      badge2026: "2026: Consolidado",
-      includeTrabalhista,
-    });
-  }, [activeGroupCards, activeGroupMeta.label, includeTrabalhista, selectedGroup]);
-
-  const savedGroupConsolidated = useMemo(() => {
-    const targetSlug = `consolidated-${selectedGroup}`;
-    return (
-      cards.find(
-        (c) =>
-          c.slug === targetSlug ||
-          (c.card_scope === "group_consolidated" && c.group_key === selectedGroup)
-      ) ?? null
-    );
-  }, [cards, selectedGroup]);
-
-  const activeGroupConsolidated = useMemo(() => {
-    if (!groupAutoConsolidated) return null;
-    if (savedGroupConsolidated?.manual_override) {
-      return savedGroupConsolidated;
-    }
-    if (savedGroupConsolidated) {
-      return {
-        ...groupAutoConsolidated,
-        id: savedGroupConsolidated.id,
-        cost_per_kg_2026_override: savedGroupConsolidated.cost_per_kg_2026_override ?? null,
-        cost_per_kg_2027_override: savedGroupConsolidated.cost_per_kg_2027_override ?? null,
-        cost_per_kg_excl_dep_2026_override:
-          savedGroupConsolidated.cost_per_kg_excl_dep_2026_override ?? null,
-        cost_per_kg_excl_dep_2027_override:
-          savedGroupConsolidated.cost_per_kg_excl_dep_2027_override ?? null,
-        notes: savedGroupConsolidated.notes,
-      };
-    }
-    return groupAutoConsolidated;
-  }, [groupAutoConsolidated, savedGroupConsolidated]);
-
-  const globalAutoTotals = useMemo(
-    () => computeGlobalTotalsFromUnitCards(unitCards, { includeTrabalhista }),
-    [unitCards, includeTrabalhista]
-  );
-
-  const savedGlobalCard = useMemo(
+  const baselineView = useMemo(
     () =>
-      cards.find((c) => c.card_scope === "global" || c.slug === "consolidado-geral") ?? null,
-    [cards]
+      showComparativo && baselineSnapshot
+        ? buildResumoViewData(baselineSnapshot.cards, selectedGroup, includeTrabalhista)
+        : null,
+    [showComparativo, baselineSnapshot, selectedGroup, includeTrabalhista]
   );
 
-  const globalCard = useMemo<ExecutiveManualCardRecord>(() => {
-    if (savedGlobalCard) {
-      if (savedGlobalCard.manual_override) {
-        return savedGlobalCard;
-      }
-      return {
-        ...savedGlobalCard,
-        budget_2027: globalAutoTotals.budget2027,
-        budget_2026: globalAutoTotals.budget2026,
-        depreciation_2027: globalAutoTotals.depreciation2027,
-        depreciation_2026: globalAutoTotals.depreciation2026,
-      };
-    }
-    return {
-      id: "",
-      group_key: "implamerica",
-      slug: "consolidado-geral",
-      name: "Consolidado Geral (Todos os 5 Grupos)",
-      metric_mode: "tonelada",
-      card_scope: "global",
-      manual_override: false,
-      budget_2027: globalAutoTotals.budget2027,
-      budget_2026: globalAutoTotals.budget2026,
-      depreciation_2027: globalAutoTotals.depreciation2027,
-      depreciation_2026: globalAutoTotals.depreciation2026,
-      volume_kg_2027: 0,
-      volume_kg_2026: 0,
-      employee_cost_2027: 0,
-      employee_cost_2026: 0,
-      badge_2027: "2027: Orçado",
-      badge_2026: "2026: Real. + Proj.",
-      notes: null,
-      sort_order: 1,
-      is_active: true,
-    };
-  }, [savedGlobalCard, globalAutoTotals]);
+  const {
+    cardsByGroup,
+    activeGroupCards,
+    savedGroupConsolidated,
+    groupAutoConsolidated,
+    activeGroupConsolidated,
+    savedGlobalCard,
+    globalAutoTotals,
+    globalCard,
+  } = liveView;
 
   const globalMetrics = useMemo(
     () => computeExecutiveCardMetrics(globalCard, costBasis),
@@ -280,6 +265,34 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
     () => computeExecutiveCardMetrics(globalCard, "excl_depreciation"),
     [globalCard]
   );
+
+  const baselineGlobalMetrics = useMemo(
+    () =>
+      baselineView
+        ? computeExecutiveCardMetrics(baselineView.globalCard, costBasis)
+        : null,
+    [baselineView, costBasis]
+  );
+
+  const baselineGlobalNoDepMetrics = useMemo(
+    () =>
+      baselineView
+        ? computeExecutiveCardMetrics(baselineView.globalCard, "excl_depreciation")
+        : null,
+    [baselineView]
+  );
+
+  const computeGroupTotal2027 = (list: ExecutiveManualCardRecord[]) =>
+    list.reduce(
+      (sum, c) =>
+        !includeTrabalhista && isTrabalhistaCard(c)
+          ? sum
+          : sum +
+            computeExecutiveCardMetrics(c, costBasis).budget.v2027 +
+            (c.support_areas_2027 ?? 0) +
+            (c.reclamatoria_2027 ?? 0),
+      0
+    );
 
   const costBasisLabel =
     costBasis === "excl_depreciation" ? "Gasto S/ Depreciação" : "Gasto Total";
@@ -331,6 +344,12 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                 <Layers className="w-3 h-3" />
                 BASE ISOLADA • QUADROS MANUAIS
               </span>
+              {showComparativo && baselineSnapshot && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-50 text-[#C2410C] border border-orange-300">
+                  <span className="h-2 w-2 rounded-full bg-[#EA580C]" />
+                  Comparativo ativo • Laranja = {baselineSnapshot.label}
+                </span>
+              )}
               {feedbackMsg && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -436,6 +455,37 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               <span>Consolidado Geral</span>
             </button>
 
+            {/* Comparativo Savepoint */}
+            <button
+              type="button"
+              onClick={() => {
+                if (baselineSnapshot) {
+                  setShowComparativo((prev) => !prev);
+                }
+              }}
+              disabled={!baselineSnapshot}
+              aria-pressed={showComparativo}
+              title={
+                baselineSnapshot
+                  ? showComparativo
+                    ? `Ocultar números do ${baselineSnapshot.label}`
+                    : `Exibir números do ${baselineSnapshot.label} junto aos valores atuais`
+                  : "Savepoint comparativo não disponível no momento"
+              }
+              className={cn(
+                "glossy-pill px-3.5 py-2 text-xs gap-1.5 cursor-pointer",
+                showComparativo ? "glossy-pill-amber" : "glossy-pill-white"
+              )}
+            >
+              <GitCompare
+                className={cn(
+                  "w-3.5 h-3.5",
+                  showComparativo ? "text-white" : "text-[#C2410C]"
+                )}
+              />
+              <span>Comparativo</span>
+            </button>
+
             {/* Atualizar Dados */}
             <button
               type="button"
@@ -489,6 +539,13 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                     ? formatUnitCurrency(globalMetrics.costPerKg.v2027, "kg")
                     : "-"
                 }
+                comparisonText={
+                  baselineGlobalMetrics
+                    ? baselineGlobalMetrics.costPerKg.v2027 !== null
+                      ? formatUnitCurrency(baselineGlobalMetrics.costPerKg.v2027, "kg")
+                      : "-"
+                    : undefined
+                }
                 icon={Scale}
                 accentColor="cyan"
                 trend={{
@@ -508,6 +565,13 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                   globalMetrics.budget.v2027 > 0
                     ? formatCompactCurrency(globalMetrics.budget.v2027)
                     : "-"
+                }
+                comparisonText={
+                  baselineGlobalMetrics
+                    ? baselineGlobalMetrics.budget.v2027 > 0
+                      ? formatCompactCurrency(baselineGlobalMetrics.budget.v2027)
+                      : "-"
+                    : undefined
                 }
                 icon={DollarSign}
                 accentColor="violet"
@@ -529,6 +593,13 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                     ? formatWeightKg(globalMetrics.volumeKg.v2027)
                     : "-"
                 }
+                comparisonText={
+                  baselineGlobalMetrics
+                    ? baselineGlobalMetrics.volumeKg.v2027 > 0
+                      ? formatWeightKg(baselineGlobalMetrics.volumeKg.v2027)
+                      : "-"
+                    : undefined
+                }
                 icon={Layers}
                 accentColor="emerald"
                 trend={{
@@ -549,6 +620,13 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                     ? formatUnitCurrency(globalNoDepMetrics.costPerKg.v2027, "kg")
                     : "-"
                 }
+                comparisonText={
+                  baselineGlobalNoDepMetrics
+                    ? baselineGlobalNoDepMetrics.costPerKg.v2027 !== null
+                      ? formatUnitCurrency(baselineGlobalNoDepMetrics.costPerKg.v2027, "kg")
+                      : "-"
+                    : undefined
+                }
                 icon={Package}
                 accentColor="amber"
                 trend={{
@@ -566,6 +644,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
             <ExecutiveManualCard
               key={globalCard.slug}
               card={globalCard}
+              baselineCard={baselineView?.globalCard ?? null}
               costBasis={costBasis}
               showTons={showTons}
               isHero
@@ -629,16 +708,10 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
             const filledCount = list.filter(
               (c) => computeExecutiveCardMetrics(c, costBasis).hasAnyData
             ).length;
-            const total2027 = list.reduce(
-              (sum, c) =>
-                !includeTrabalhista && isTrabalhistaCard(c)
-                  ? sum
-                  : sum +
-                    computeExecutiveCardMetrics(c, costBasis).budget.v2027 +
-                    (c.support_areas_2027 ?? 0) +
-                    (c.reclamatoria_2027 ?? 0),
-              0
-            );
+            const total2027 = computeGroupTotal2027(list);
+            const baselineTotal2027 = baselineView
+              ? computeGroupTotal2027(baselineView.cardsByGroup[group.key] ?? [])
+              : null;
 
             return (
               <button
@@ -699,7 +772,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
 
                 <div
                   className={cn(
-                    "mt-2.5 pt-2 border-t text-[11px] font-black tabular-nums flex items-center justify-between",
+                    "mt-2.5 pt-2 border-t text-[11px] font-black tabular-nums flex items-start justify-between gap-2",
                     isSelected
                       ? "border-white/15 text-white/95"
                       : "border-slate-100 text-slate-700"
@@ -708,7 +781,20 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
                   <span className={isSelected ? "text-white/70 font-bold" : "text-slate-400 font-bold"}>
                     2027
                   </span>
-                  <span>{total2027 > 0 ? formatCurrency(total2027, 0) : "A preencher"}</span>
+                  <div className="text-right">
+                    <div>{total2027 > 0 ? formatCurrency(total2027, 0) : "A preencher"}</div>
+                    {baselineTotal2027 !== null && (
+                      <div
+                        className={cn(
+                          "text-[10px] font-extrabold font-mono leading-tight mt-0.5",
+                          isSelected ? "text-amber-200" : "text-[#C2410C]"
+                        )}
+                        title="Total 2027 salvo no Savepoint"
+                      >
+                        {baselineTotal2027 > 0 ? formatCurrency(baselineTotal2027, 0) : "R$ 0"}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </button>
             );
@@ -734,6 +820,7 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
             <ExecutiveManualCard
               key={activeGroupConsolidated.slug}
               card={activeGroupConsolidated}
+              baselineCard={baselineView?.activeGroupConsolidated ?? null}
               costBasis={costBasis}
               showTons={showTons}
               isHero
@@ -817,6 +904,11 @@ export function ExecutiveResumoClient({ user, initialCards }: ExecutiveResumoCli
               <ExecutiveManualCard
                 key={card.id}
                 card={card}
+                baselineCard={
+                  baselineView
+                    ? (baselineView.unitCardsBySlug.get(card.slug) ?? makeZeroedBaselineCard(card))
+                    : null
+                }
                 costBasis={costBasis}
                 showTons={showTons}
                 editable={RESUMO_EDITING_ENABLED}

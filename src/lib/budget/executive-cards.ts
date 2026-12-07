@@ -1,6 +1,8 @@
 import { CostBasis } from "@/types/budget";
 import {
+  EXECUTIVE_GROUPS,
   ExecutiveCardComputedMetrics,
+  ExecutiveCardScope,
   ExecutiveDeltaPair,
   ExecutiveGroupKey,
   ExecutiveManualCardRecord,
@@ -351,4 +353,180 @@ export function slugifyCardName(name: string, groupKey: ExecutiveGroupKey): stri
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   return base || `${groupKey}-card`;
+}
+
+export function normalizeExecutiveCardRecord(
+  raw: Record<string, unknown>
+): ExecutiveManualCardRecord {
+  const rawMode = String(raw.metric_mode ?? "tonelada");
+  const metricMode: ExecutiveMetricMode =
+    rawMode === "funcionario" ? "funcionario" : rawMode === "none" ? "none" : "tonelada";
+  const slug = String(raw.slug ?? "");
+  const rawScope = String(raw.card_scope ?? "");
+  const cardScope: ExecutiveCardScope =
+    rawScope === "global" || slug === "consolidado-geral"
+      ? "global"
+      : rawScope === "group_consolidated" || slug.startsWith("consolidated-")
+        ? "group_consolidated"
+        : "unit";
+
+  const parseOptNum = (v: unknown): number | null =>
+    v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
+
+  return {
+    id: String(raw.id ?? ""),
+    group_key: String(raw.group_key ?? "implamerica") as ExecutiveGroupKey,
+    slug,
+    name: String(raw.name ?? ""),
+    metric_mode: metricMode,
+    card_scope: cardScope,
+    manual_override: Boolean(raw.manual_override ?? false),
+    budget_2027: Number(raw.budget_2027 ?? 0),
+    budget_2026: Number(raw.budget_2026 ?? 0),
+    support_areas_2027: Number(raw.support_areas_2027 ?? 0),
+    support_areas_2026: Number(raw.support_areas_2026 ?? 0),
+    reclamatoria_2027: Number(raw.reclamatoria_2027 ?? 0),
+    reclamatoria_2026: Number(raw.reclamatoria_2026 ?? 0),
+    depreciation_2027: Number(raw.depreciation_2027 ?? 0),
+    depreciation_2026: Number(raw.depreciation_2026 ?? 0),
+    volume_kg_2027: Number(raw.volume_kg_2027 ?? 0),
+    volume_kg_2026: Number(raw.volume_kg_2026 ?? 0),
+    employee_cost_2027: Number(raw.employee_cost_2027 ?? 0),
+    employee_cost_2026: Number(raw.employee_cost_2026 ?? 0),
+    cost_per_kg_2026_override: parseOptNum(raw.cost_per_kg_2026_override),
+    cost_per_kg_2027_override: parseOptNum(raw.cost_per_kg_2027_override),
+    cost_per_kg_excl_dep_2026_override: parseOptNum(raw.cost_per_kg_excl_dep_2026_override),
+    cost_per_kg_excl_dep_2027_override: parseOptNum(raw.cost_per_kg_excl_dep_2027_override),
+    badge_2027: String(raw.badge_2027 ?? "2027: Orçado"),
+    badge_2026: String(raw.badge_2026 ?? "2026: Real. + Proj."),
+    notes: raw.notes ? String(raw.notes) : null,
+    sort_order: Number(raw.sort_order ?? 100),
+    is_active: Boolean(raw.is_active ?? true),
+    updated_by: raw.updated_by ? String(raw.updated_by) : null,
+    created_at: raw.created_at ? String(raw.created_at) : undefined,
+    updated_at: raw.updated_at ? String(raw.updated_at) : undefined,
+  };
+}
+
+export function isUnitExecutiveCard(card: ExecutiveManualCardRecord): boolean {
+  return (
+    card.card_scope !== "global" &&
+    card.card_scope !== "group_consolidated" &&
+    card.slug !== "consolidado-geral" &&
+    !card.slug.startsWith("consolidated-")
+  );
+}
+
+/**
+ * Resolve o card Consolidado de um grupo (soma automática das unidades ou override manual salvo).
+ */
+export function resolveGroupConsolidatedCard(
+  groupKey: ExecutiveGroupKey,
+  groupUnitCards: ExecutiveManualCardRecord[],
+  savedGroupCard: ExecutiveManualCardRecord | null,
+  includeTrabalhista: boolean
+): {
+  autoCard: ExecutiveManualCardRecord | null;
+  effectiveCard: ExecutiveManualCardRecord | null;
+} {
+  const includedCards = groupUnitCards.filter(
+    (c) => includeTrabalhista || !isTrabalhistaCard(c)
+  );
+  if (includedCards.length <= 1) {
+    return { autoCard: null, effectiveCard: null };
+  }
+
+  const groupLabel =
+    EXECUTIVE_GROUPS.find((g) => g.key === groupKey)?.label ?? groupKey;
+  const hasEmp = includedCards.some((c) => c.metric_mode === "funcionario");
+  const hasTon = includedCards.some((c) => c.metric_mode === "tonelada");
+
+  const autoCard = aggregateExecutiveCards(includedCards, {
+    id: `consolidated-${groupKey}`,
+    groupKey,
+    name: `Consolidado — ${groupLabel}`,
+    metricMode: hasTon ? "tonelada" : hasEmp ? "funcionario" : "none",
+    badge2027: `2027: ${includedCards.length} unidades`,
+    badge2026: "2026: Consolidado",
+    includeTrabalhista,
+  });
+
+  if (savedGroupCard?.manual_override) {
+    return { autoCard, effectiveCard: savedGroupCard };
+  }
+
+  if (savedGroupCard) {
+    return {
+      autoCard,
+      effectiveCard: {
+        ...autoCard,
+        id: savedGroupCard.id,
+        cost_per_kg_2026_override: savedGroupCard.cost_per_kg_2026_override ?? null,
+        cost_per_kg_2027_override: savedGroupCard.cost_per_kg_2027_override ?? null,
+        cost_per_kg_excl_dep_2026_override:
+          savedGroupCard.cost_per_kg_excl_dep_2026_override ?? null,
+        cost_per_kg_excl_dep_2027_override:
+          savedGroupCard.cost_per_kg_excl_dep_2027_override ?? null,
+        notes: savedGroupCard.notes,
+      },
+    };
+  }
+
+  return { autoCard, effectiveCard: autoCard };
+}
+
+/**
+ * Resolve o card Consolidado Geral (todos os 5 grupos ou override manual salvo).
+ */
+export function resolveGlobalConsolidatedCard(
+  unitCards: ExecutiveManualCardRecord[],
+  savedGlobalCard: ExecutiveManualCardRecord | null,
+  includeTrabalhista: boolean
+): {
+  autoTotals: ReturnType<typeof computeGlobalTotalsFromUnitCards>;
+  globalCard: ExecutiveManualCardRecord;
+} {
+  const autoTotals = computeGlobalTotalsFromUnitCards(unitCards, { includeTrabalhista });
+
+  if (savedGlobalCard) {
+    if (savedGlobalCard.manual_override) {
+      return { autoTotals, globalCard: savedGlobalCard };
+    }
+    return {
+      autoTotals,
+      globalCard: {
+        ...savedGlobalCard,
+        budget_2027: autoTotals.budget2027,
+        budget_2026: autoTotals.budget2026,
+        depreciation_2027: autoTotals.depreciation2027,
+        depreciation_2026: autoTotals.depreciation2026,
+      },
+    };
+  }
+
+  return {
+    autoTotals,
+    globalCard: {
+      id: "",
+      group_key: "implamerica",
+      slug: "consolidado-geral",
+      name: "Consolidado Geral (Todos os 5 Grupos)",
+      metric_mode: "tonelada",
+      card_scope: "global",
+      manual_override: false,
+      budget_2027: autoTotals.budget2027,
+      budget_2026: autoTotals.budget2026,
+      depreciation_2027: autoTotals.depreciation2027,
+      depreciation_2026: autoTotals.depreciation2026,
+      volume_kg_2027: 0,
+      volume_kg_2026: 0,
+      employee_cost_2027: 0,
+      employee_cost_2026: 0,
+      badge_2027: "2027: Orçado",
+      badge_2026: "2026: Real. + Proj.",
+      notes: null,
+      sort_order: 1,
+      is_active: true,
+    },
+  };
 }

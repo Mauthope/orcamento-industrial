@@ -16,6 +16,7 @@ import {
   ExecutiveManualCardRecord,
   ExecutiveManualCardUpsertInput,
   ExecutiveMetricMode,
+  ExecutiveRatePair,
   isTrabalhistaCard,
 } from "@/types/executive-cards";
 import {
@@ -38,6 +39,7 @@ interface ExecutiveManualCardProps {
   lockedBudget2026?: boolean;
   lockedDepreciation?: boolean;
   statusBadge?: { label: string; active: boolean };
+  baselineCard?: ExecutiveManualCardRecord | null;
   onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
   onRestoreAuto?: () => Promise<void>;
 }
@@ -57,6 +59,139 @@ function parseOptionalNonNegative(raw: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
+interface PairHintSpec {
+  text: string;
+  changed: boolean;
+  titlePrefix: string;
+}
+
+interface RowBaselineHints {
+  c2026: PairHintSpec | null;
+  c2027: PairHintSpec | null;
+  diff: PairHintSpec | null;
+  pct: PairHintSpec | null;
+}
+
+function nearlyEqualNumber(a: number, b: number, tolerance = 0.01): boolean {
+  return Math.abs(a - b) < tolerance;
+}
+
+function nearlyEqualNullable(a: number | null, b: number | null, tolerance = 0.0001): boolean {
+  if (a === null && b === null) return true;
+  if (a === null || b === null) return false;
+  return Math.abs(a - b) < tolerance;
+}
+
+function SavepointHint({
+  spec,
+  align = "right",
+}: {
+  spec: PairHintSpec | null | undefined;
+  align?: "right" | "center";
+}) {
+  if (!spec) return null;
+  return (
+    <span className={cn("mt-0.5 flex", align === "center" ? "justify-center" : "justify-end")}>
+      <span
+        title={`${spec.titlePrefix}: ${spec.text}`}
+        className={cn(
+          "inline-block text-[10px] leading-tight font-extrabold font-mono tabular-nums whitespace-nowrap",
+          spec.changed
+            ? "text-[#9A3412] bg-orange-100/90 px-1.5 py-0.5 rounded border border-orange-200/80"
+            : "text-[#C2410C]"
+        )}
+      >
+        {spec.text}
+      </span>
+    </span>
+  );
+}
+
+function getNumericPairHints(
+  pair: ExecutiveDeltaPair,
+  baselinePair: ExecutiveDeltaPair | undefined,
+  formatVal: (val: number) => string,
+  formatSigned: (diff: number) => string,
+  tolerance = 0.01
+): RowBaselineHints | null {
+  if (!baselinePair) return null;
+  const hasAny =
+    pair.v2026 > 0 || pair.v2027 > 0 || baselinePair.v2026 > 0 || baselinePair.v2027 > 0;
+  const hasBaseBoth = baselinePair.v2026 > 0 || baselinePair.v2027 > 0;
+  return {
+    c2026:
+      pair.v2026 > 0 || baselinePair.v2026 > 0
+        ? {
+            text: formatVal(baselinePair.v2026),
+            changed: !nearlyEqualNumber(pair.v2026, baselinePair.v2026, tolerance),
+            titlePrefix: "Savepoint 2026",
+          }
+        : null,
+    c2027:
+      pair.v2027 > 0 || baselinePair.v2027 > 0
+        ? {
+            text: formatVal(baselinePair.v2027),
+            changed: !nearlyEqualNumber(pair.v2027, baselinePair.v2027, tolerance),
+            titlePrefix: "Savepoint 2027",
+          }
+        : null,
+    diff: hasAny
+      ? {
+          text: hasBaseBoth ? formatSigned(baselinePair.diff) : "-",
+          changed: !nearlyEqualNumber(pair.diff, baselinePair.diff, tolerance),
+          titlePrefix: "Diferença Savepoint",
+        }
+      : null,
+    pct: hasAny
+      ? {
+          text: formatPct(baselinePair.pct, 1),
+          changed: !nearlyEqualNullable(pair.pct, baselinePair.pct, 0.0005),
+          titlePrefix: "% Savepoint",
+        }
+      : null,
+  };
+}
+
+function getRatePairHints(
+  pair: ExecutiveRatePair,
+  baselinePair: ExecutiveRatePair | undefined
+): RowBaselineHints | null {
+  if (!baselinePair) return null;
+  const has2026 = pair.v2026 !== null || baselinePair.v2026 !== null;
+  const has2027 = pair.v2027 !== null || baselinePair.v2027 !== null;
+  const hasBoth = has2026 || has2027;
+  return {
+    c2026: has2026
+      ? {
+          text: formatRate(baselinePair.v2026),
+          changed: !nearlyEqualNullable(pair.v2026, baselinePair.v2026, 0.0001),
+          titlePrefix: "Savepoint 2026",
+        }
+      : null,
+    c2027: has2027
+      ? {
+          text: formatRate(baselinePair.v2027),
+          changed: !nearlyEqualNullable(pair.v2027, baselinePair.v2027, 0.0001),
+          titlePrefix: "Savepoint 2027",
+        }
+      : null,
+    diff: hasBoth
+      ? {
+          text: formatSignedRate(baselinePair.diff, baselinePair.v2027, baselinePair.v2026),
+          changed: !nearlyEqualNullable(pair.diff, baselinePair.diff, 0.0001),
+          titlePrefix: "Diferença Savepoint",
+        }
+      : null,
+    pct: hasBoth
+      ? {
+          text: formatPct(baselinePair.pct, 2),
+          changed: !nearlyEqualNullable(pair.pct, baselinePair.pct, 0.00005),
+          titlePrefix: "% Savepoint",
+        }
+      : null,
+  };
+}
+
 function ExtraCurrencyRow({
   label,
   subtitle,
@@ -66,6 +201,7 @@ function ExtraCurrencyRow({
   onChange2026,
   onChange2027,
   pair,
+  baselinePair,
   currencyDecimals,
   rowClassName,
   subtitleClassName,
@@ -79,11 +215,18 @@ function ExtraCurrencyRow({
   onChange2026: (val: string) => void;
   onChange2027: (val: string) => void;
   pair: ExecutiveDeltaPair;
+  baselinePair?: ExecutiveDeltaPair;
   currencyDecimals: number;
   rowClassName: string;
   subtitleClassName?: string;
   ariaPrefix: string;
 }) {
+  const hints = getNumericPairHints(
+    pair,
+    baselinePair,
+    (v) => formatCurrency(v, currencyDecimals),
+    (d) => formatSignedCurrency(d, currencyDecimals)
+  );
   return (
     <tr className={cn("transition-colors", rowClassName)}>
       <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#0B1B3F] leading-tight">
@@ -110,6 +253,7 @@ function ExtraCurrencyRow({
         ) : (
           <span className="text-slate-400">-</span>
         )}
+        <SavepointHint spec={hints?.c2026} />
       </td>
       <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
         {editing ? (
@@ -127,14 +271,17 @@ function ExtraCurrencyRow({
         ) : (
           <span className="text-slate-400 font-semibold">-</span>
         )}
+        <SavepointHint spec={hints?.c2027} />
       </td>
       <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
         {pair.v2027 > 0 || pair.v2026 > 0
           ? formatSignedCurrency(pair.diff, currencyDecimals)
           : "-"}
+        <SavepointHint spec={hints?.diff} />
       </td>
       <td className="py-2.5 px-2 text-center">
         <SentimentPill pct={pair.pct} sentiment={pair.sentiment} />
+        <SavepointHint spec={hints?.pct} align="center" />
       </td>
     </tr>
   );
@@ -243,6 +390,7 @@ export function ExecutiveManualCard({
   lockedBudget2026 = false,
   lockedDepreciation = false,
   statusBadge,
+  baselineCard = null,
   onSaveCard,
   onRestoreAuto,
 }: ExecutiveManualCardProps) {
@@ -372,6 +520,14 @@ export function ExecutiveManualCard({
   const metrics = useMemo(
     () => computeExecutiveCardMetrics(liveSource, editing ? "total" : costBasis),
     [liveSource, editing, costBasis]
+  );
+
+  const baselineMetrics = useMemo(
+    () =>
+      baselineCard
+        ? computeExecutiveCardMetrics(baselineCard, editing ? "total" : costBasis)
+        : null,
+    [baselineCard, editing, costBasis]
   );
 
   const autoRateMetrics = useMemo(
@@ -642,384 +798,452 @@ export function ExecutiveManualCard({
             </tr>
           </thead>
           <tbody className="divide-y divide-[#0B1B3F]/[0.07]">
-            {/* Linha 1: ORÇAMENTO */}
-            <tr className="hover:bg-white/55 transition-colors">
-              <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#0B1B3F] leading-tight">
-                {budgetRowLabel}
-              </td>
-              <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-[#4B5D82] font-mono tabular-nums whitespace-nowrap">
-                {editing ? (
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={draftBudget2026}
-                    onChange={(e) => setDraftBudget2026(e.target.value)}
-                    placeholder="0,00"
-                    className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                    aria-label="Orçamento 2026"
-                  />
-                ) : metrics.budget.v2026 > 0 ? (
-                  formatCurrency(metrics.budget.v2026, currencyDecimals)
-                ) : (
-                  <span className="text-slate-400">-</span>
-                )}
-              </td>
-              <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
-                {editing ? (
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={draftBudget2027}
-                    onChange={(e) => setDraftBudget2027(e.target.value)}
-                    placeholder="0,00"
-                    className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                    aria-label="Orçamento 2027"
-                  />
-                ) : metrics.budget.v2027 > 0 ? (
-                  formatCurrency(metrics.budget.v2027, currencyDecimals)
-                ) : (
-                  <span className="text-slate-400 font-semibold">-</span>
-                )}
-              </td>
-              <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
-                {metrics.budget.v2027 > 0 || metrics.budget.v2026 > 0
-                  ? formatSignedCurrency(metrics.budget.diff, currencyDecimals)
-                  : "-"}
-              </td>
-              <td className="py-2.5 px-2 text-center">
-                <SentimentPill pct={metrics.budget.pct} sentiment={metrics.budget.sentiment} />
-              </td>
-            </tr>
+            {(() => {
+              const formatCurr = (v: number) => formatCurrency(v, currencyDecimals);
+              const formatSignedCurr = (d: number) => formatSignedCurrency(d, currencyDecimals);
+              const formatVol = (v: number) => (showTons ? formatTons(v) : formatWeightKg(v));
+              const formatSignedVol = (d: number) => formatSignedKg(d, showTons);
 
-            {/* Exceção exclusiva Esplanada: ÁREAS DE APOIO (conta apenas nos totalizadores) */}
-            {isEsplanadaSupportRowVisible && (
-              <ExtraCurrencyRow
-                label="ÁREAS DE APOIO"
-                subtitle="Soma nos totalizadores"
-                editing={editing}
-                draft2026={draftSupport2026}
-                draft2027={draftSupport2027}
-                onChange2026={setDraftSupport2026}
-                onChange2027={setDraftSupport2027}
-                pair={metrics.supportAreas}
-                currencyDecimals={currencyDecimals}
-                rowClassName="bg-violet-50/35 hover:bg-violet-50/60"
-                subtitleClassName="text-violet-700"
-                ariaPrefix="Áreas de apoio"
-              />
-            )}
+              const budgetHints = getNumericPairHints(
+                metrics.budget,
+                baselineMetrics?.budget,
+                formatCurr,
+                formatSignedCurr
+              );
+              const volumeHints = getNumericPairHints(
+                metrics.volumeKg,
+                baselineMetrics?.volumeKg,
+                formatVol,
+                formatSignedVol,
+                0.5
+              );
+              const cpkHints = getRatePairHints(metrics.costPerKg, baselineMetrics?.costPerKg);
+              const cpkExclDepHints = getRatePairHints(
+                metrics.costPerKgExclDep,
+                baselineMetrics?.costPerKgExclDep
+              );
+              const employeeHints = getNumericPairHints(
+                metrics.employeeCost,
+                baselineMetrics?.employeeCost,
+                (v) => formatCurrency(v, 2),
+                (d) => formatSignedCurrency(d)
+              );
+              const depreciationHints = getNumericPairHints(
+                metrics.depreciation,
+                baselineMetrics?.depreciation,
+                formatCurr,
+                formatSignedCurr
+              );
 
-            {/* Linha exclusiva do card Reclamatória Trabalhista */}
-            {isReclamatoriaRowVisible && (
-              <ExtraCurrencyRow
-                label="RECLAMATÓRIA"
-                editing={editing}
-                draft2026={draftReclamatoria2026}
-                draft2027={draftReclamatoria2027}
-                onChange2026={setDraftReclamatoria2026}
-                onChange2027={setDraftReclamatoria2027}
-                pair={metrics.reclamatoria}
-                currencyDecimals={currencyDecimals}
-                rowClassName="bg-purple-50/35 hover:bg-purple-50/60"
-                ariaPrefix="Reclamatória"
-              />
-            )}
-
-            {/* Linha 2A: TONELADA (kg / t) + Linha 3: R$ / KG */}
-            {activeMode === "tonelada" && (
-              <>
-                <tr className="hover:bg-slate-50/60 transition-colors">
-                  <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
-                    {volumeRowLabel}
-                  </td>
-                  <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-                    {editing ? (
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={draftVol2026}
-                        onChange={(e) => setDraftVol2026(e.target.value)}
-                        placeholder="0"
-                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                        aria-label="Tonelada em kg 2026"
-                      />
-                    ) : metrics.volumeKg.v2026 > 0 ? (
-                      showTons
-                        ? formatTons(metrics.volumeKg.v2026)
-                        : formatWeightKg(metrics.volumeKg.v2026)
-                    ) : (
-                      <span className="text-slate-400">-</span>
-                    )}
-                  </td>
-                  <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
-                    {editing ? (
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={draftVol2027}
-                        onChange={(e) => setDraftVol2027(e.target.value)}
-                        placeholder="0"
-                        className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                        aria-label="Tonelada em kg 2027"
-                      />
-                    ) : metrics.volumeKg.v2027 > 0 ? (
-                      showTons
-                        ? formatTons(metrics.volumeKg.v2027)
-                        : formatWeightKg(metrics.volumeKg.v2027)
-                    ) : (
-                      <span className="text-slate-400 font-semibold">-</span>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
-                    {metrics.volumeKg.v2027 > 0 || metrics.volumeKg.v2026 > 0
-                      ? formatSignedKg(metrics.volumeKg.diff, showTons)
-                      : "-"}
-                  </td>
-                  <td className="py-2.5 px-2 text-center">
-                    <SentimentPill
-                      pct={metrics.volumeKg.pct}
-                      sentiment={metrics.volumeKg.sentiment}
-                    />
-                  </td>
-                </tr>
-
-                <tr className="bg-gradient-to-r from-[#2563EB]/[0.07] via-[#00D2FF]/[0.06] to-white/40 hover:from-[#2563EB]/[0.11] transition-colors">
-                  <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#081940] leading-tight">
-                    R$ / KG
-                    {!editing && costBasis === "excl_depreciation" && (
-                      <span className="block text-[10px] font-bold text-amber-700">
-                        Base S/ Depreciação
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-[#1D325E] font-mono tabular-nums whitespace-nowrap">
-                    {editing ? (
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={draftCpk2026}
-                        onChange={(e) => setDraftCpk2026(e.target.value)}
-                        placeholder={
-                          autoRateMetrics.costPerKg.v2026 !== null
-                            ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2026)}`
-                            : "Auto"
-                        }
-                        title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
-                        className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                        aria-label="R$/kg 2026 (opcional)"
-                      />
-                    ) : (
-                      formatRate(metrics.costPerKg.v2026)
-                    )}
-                  </td>
-                  <td className="py-2 px-2 sm:px-2.5 text-right font-extrabold text-xs sm:text-sm text-[#081940] bg-sky-200/30 font-mono tabular-nums whitespace-nowrap">
-                    {editing ? (
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={draftCpk2027}
-                        onChange={(e) => setDraftCpk2027(e.target.value)}
-                        placeholder={
-                          autoRateMetrics.costPerKg.v2027 !== null
-                            ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2027)}`
-                            : "Auto"
-                        }
-                        title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
-                        className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                        aria-label="R$/kg 2027 (opcional)"
-                      />
-                    ) : (
-                      formatRate(metrics.costPerKg.v2027)
-                    )}
-                  </td>
-                  <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-[#0B1B3F] font-mono tabular-nums whitespace-nowrap">
-                    {formatSignedRate(
-                      metrics.costPerKg.diff,
-                      metrics.costPerKg.v2027,
-                      metrics.costPerKg.v2026
-                    )}
-                  </td>
-                  <td className="py-2.5 px-2 text-center">
-                    <SentimentPill
-                      pct={metrics.costPerKg.pct}
-                      sentiment={metrics.costPerKg.sentiment}
-                      decimals={2}
-                    />
-                  </td>
-                </tr>
-
-                {showCostPerKgExclDepRow && (
-                  <tr className="bg-amber-50/35 hover:bg-amber-50/60 transition-colors">
-                    <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
-                      R$ / KG S/depre
+              return (
+                <>
+                  {/* Linha 1: ORÇAMENTO */}
+                  <tr className="hover:bg-white/55 transition-colors">
+                    <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#0B1B3F] leading-tight">
+                      {budgetRowLabel}
                     </td>
-                    <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-slate-800 tabular-nums whitespace-nowrap">
+                    <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-[#4B5D82] font-mono tabular-nums whitespace-nowrap">
                       {editing ? (
                         <input
                           type="text"
                           inputMode="decimal"
-                          value={draftCpkExclDep2026}
-                          onChange={(e) => setDraftCpkExclDep2026(e.target.value)}
-                          placeholder={
-                            autoRateMetrics.costPerKgExclDep.v2026 !== null
-                              ? `Auto: ${formatRate(autoRateMetrics.costPerKgExclDep.v2026)}`
-                              : "Auto"
-                          }
-                          title="Opcional: deixe em branco para cálculo automático ((Orçamento - Depreciação) ÷ Tonelada)"
-                          className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                          aria-label="R$/kg S/depre 2026 (opcional)"
+                          value={draftBudget2026}
+                          onChange={(e) => setDraftBudget2026(e.target.value)}
+                          placeholder="0,00"
+                          className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          aria-label="Orçamento 2026"
                         />
+                      ) : metrics.budget.v2026 > 0 ? (
+                        formatCurrency(metrics.budget.v2026, currencyDecimals)
                       ) : (
-                        formatRate(metrics.costPerKgExclDep.v2026)
+                        <span className="text-slate-400">-</span>
                       )}
+                      <SavepointHint spec={budgetHints?.c2026} />
                     </td>
-                    <td className="py-2 px-2 sm:px-2.5 text-right font-black text-xs sm:text-sm text-slate-950 bg-sky-100/40 tabular-nums whitespace-nowrap">
+                    <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
                       {editing ? (
                         <input
                           type="text"
                           inputMode="decimal"
-                          value={draftCpkExclDep2027}
-                          onChange={(e) => setDraftCpkExclDep2027(e.target.value)}
-                          placeholder={
-                            autoRateMetrics.costPerKgExclDep.v2027 !== null
-                              ? `Auto: ${formatRate(autoRateMetrics.costPerKgExclDep.v2027)}`
-                              : "Auto"
-                          }
-                          title="Opcional: deixe em branco para cálculo automático ((Orçamento - Depreciação) ÷ Tonelada)"
-                          className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                          aria-label="R$/kg S/depre 2027 (opcional)"
+                          value={draftBudget2027}
+                          onChange={(e) => setDraftBudget2027(e.target.value)}
+                          placeholder="0,00"
+                          className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          aria-label="Orçamento 2027"
                         />
+                      ) : metrics.budget.v2027 > 0 ? (
+                        formatCurrency(metrics.budget.v2027, currencyDecimals)
                       ) : (
-                        formatRate(metrics.costPerKgExclDep.v2027)
+                        <span className="text-slate-400 font-semibold">-</span>
                       )}
+                      <SavepointHint spec={budgetHints?.c2027} />
                     </td>
                     <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
-                      {formatSignedRate(
-                        metrics.costPerKgExclDep.diff,
-                        metrics.costPerKgExclDep.v2027,
-                        metrics.costPerKgExclDep.v2026
-                      )}
+                      {metrics.budget.v2027 > 0 || metrics.budget.v2026 > 0
+                        ? formatSignedCurrency(metrics.budget.diff, currencyDecimals)
+                        : "-"}
+                      <SavepointHint spec={budgetHints?.diff} />
                     </td>
                     <td className="py-2.5 px-2 text-center">
-                      <SentimentPill
-                        pct={metrics.costPerKgExclDep.pct}
-                        sentiment={metrics.costPerKgExclDep.sentiment}
-                        decimals={2}
-                      />
+                      <SentimentPill pct={metrics.budget.pct} sentiment={metrics.budget.sentiment} />
+                      <SavepointHint spec={budgetHints?.pct} align="center" />
                     </td>
                   </tr>
-                )}
-              </>
-            )}
 
-            {/* Linha 2B: CUSTO FUNCIONÁRIO (Áreas de apoio) */}
-            {activeMode === "funcionario" && (
-              <tr className="bg-violet-50/35 hover:bg-violet-50/60 transition-colors">
-                <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-950 leading-tight">
-                  CUSTO FUNCIONÁRIO
-                  <span className="block text-[10px] font-bold text-violet-700">R$ / func.</span>
-                </td>
-                <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-                  {editing ? (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftEmp2026}
-                      onChange={(e) => setDraftEmp2026(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
-                      aria-label="Custo Funcionário 2026"
+                  {/* Exceção exclusiva Esplanada: ÁREAS DE APOIO (conta apenas nos totalizadores) */}
+                  {isEsplanadaSupportRowVisible && (
+                    <ExtraCurrencyRow
+                      label="ÁREAS DE APOIO"
+                      subtitle="Soma nos totalizadores"
+                      editing={editing}
+                      draft2026={draftSupport2026}
+                      draft2027={draftSupport2027}
+                      onChange2026={setDraftSupport2026}
+                      onChange2027={setDraftSupport2027}
+                      pair={metrics.supportAreas}
+                      baselinePair={baselineMetrics?.supportAreas}
+                      currencyDecimals={currencyDecimals}
+                      rowClassName="bg-violet-50/35 hover:bg-violet-50/60"
+                      subtitleClassName="text-violet-700"
+                      ariaPrefix="Áreas de apoio"
                     />
-                  ) : metrics.employeeCost.v2026 > 0 ? (
-                    formatCurrency(metrics.employeeCost.v2026, 2)
-                  ) : (
-                    <span className="text-slate-400">-</span>
                   )}
-                </td>
-                <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
-                  {editing ? (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftEmp2027}
-                      onChange={(e) => setDraftEmp2027(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-violet-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
-                      aria-label="Custo Funcionário 2027"
-                    />
-                  ) : metrics.employeeCost.v2027 > 0 ? (
-                    formatCurrency(metrics.employeeCost.v2027, 2)
-                  ) : (
-                    <span className="text-slate-400 font-semibold">-</span>
-                  )}
-                </td>
-                <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
-                  {metrics.employeeCost.v2027 > 0 || metrics.employeeCost.v2026 > 0
-                    ? formatSignedCurrency(metrics.employeeCost.diff)
-                    : "-"}
-                </td>
-                <td className="py-2.5 px-2 text-center">
-                  <SentimentPill
-                    pct={metrics.employeeCost.pct}
-                    sentiment={metrics.employeeCost.sentiment}
-                  />
-                </td>
-              </tr>
-            )}
 
-            {/* Última linha: DEPRECIAÇÃO (oculta nas Áreas de apoio) */}
-            {showDepreciationRow && (
-              <tr className="bg-amber-50/25 hover:bg-amber-50/45 transition-colors">
-                <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-slate-800 leading-tight">
-                  DEPRECIAÇÃO
-                </td>
-                <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-                  {editing ? (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftDep2026}
-                      onChange={(e) => setDraftDep2026(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      aria-label="Depreciação 2026"
+                  {/* Linha exclusiva do card Reclamatória Trabalhista */}
+                  {isReclamatoriaRowVisible && (
+                    <ExtraCurrencyRow
+                      label="RECLAMATÓRIA"
+                      editing={editing}
+                      draft2026={draftReclamatoria2026}
+                      draft2027={draftReclamatoria2027}
+                      onChange2026={setDraftReclamatoria2026}
+                      onChange2027={setDraftReclamatoria2027}
+                      pair={metrics.reclamatoria}
+                      baselinePair={baselineMetrics?.reclamatoria}
+                      currencyDecimals={currencyDecimals}
+                      rowClassName="bg-purple-50/35 hover:bg-purple-50/60"
+                      ariaPrefix="Reclamatória"
                     />
-                  ) : metrics.depreciation.v2026 > 0 ? (
-                    formatCurrency(metrics.depreciation.v2026, currencyDecimals)
-                  ) : (
-                    <span className="text-slate-400">-</span>
                   )}
-                </td>
-                <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
-                  {editing ? (
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={draftDep2027}
-                      onChange={(e) => setDraftDep2027(e.target.value)}
-                      placeholder="0,00"
-                      className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      aria-label="Depreciação 2027"
-                    />
-                  ) : metrics.depreciation.v2027 > 0 ? (
-                    formatCurrency(metrics.depreciation.v2027, currencyDecimals)
-                  ) : (
-                    <span className="text-slate-400 font-semibold">-</span>
+
+                  {/* Linha 2A: TONELADA (kg / t) + Linha 3: R$ / KG */}
+                  {activeMode === "tonelada" && (
+                    <>
+                      <tr className="hover:bg-slate-50/60 transition-colors">
+                        <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
+                          {volumeRowLabel}
+                        </td>
+                        <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                          {editing ? (
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={draftVol2026}
+                              onChange={(e) => setDraftVol2026(e.target.value)}
+                              placeholder="0"
+                              className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                              aria-label="Tonelada em kg 2026"
+                            />
+                          ) : metrics.volumeKg.v2026 > 0 ? (
+                            showTons
+                              ? formatTons(metrics.volumeKg.v2026)
+                              : formatWeightKg(metrics.volumeKg.v2026)
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                          <SavepointHint spec={volumeHints?.c2026} />
+                        </td>
+                        <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                          {editing ? (
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={draftVol2027}
+                              onChange={(e) => setDraftVol2027(e.target.value)}
+                              placeholder="0"
+                              className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                              aria-label="Tonelada em kg 2027"
+                            />
+                          ) : metrics.volumeKg.v2027 > 0 ? (
+                            showTons
+                              ? formatTons(metrics.volumeKg.v2027)
+                              : formatWeightKg(metrics.volumeKg.v2027)
+                          ) : (
+                            <span className="text-slate-400 font-semibold">-</span>
+                          )}
+                          <SavepointHint spec={volumeHints?.c2027} />
+                        </td>
+                        <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                          {metrics.volumeKg.v2027 > 0 || metrics.volumeKg.v2026 > 0
+                            ? formatSignedKg(metrics.volumeKg.diff, showTons)
+                            : "-"}
+                          <SavepointHint spec={volumeHints?.diff} />
+                        </td>
+                        <td className="py-2.5 px-2 text-center">
+                          <SentimentPill
+                            pct={metrics.volumeKg.pct}
+                            sentiment={metrics.volumeKg.sentiment}
+                          />
+                          <SavepointHint spec={volumeHints?.pct} align="center" />
+                        </td>
+                      </tr>
+
+                      <tr className="bg-gradient-to-r from-[#2563EB]/[0.07] via-[#00D2FF]/[0.06] to-white/40 hover:from-[#2563EB]/[0.11] transition-colors">
+                        <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#081940] leading-tight">
+                          R$ / KG
+                          {!editing && costBasis === "excl_depreciation" && (
+                            <span className="block text-[10px] font-bold text-amber-700">
+                              Base S/ Depreciação
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-[#1D325E] font-mono tabular-nums whitespace-nowrap">
+                          {editing ? (
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={draftCpk2026}
+                              onChange={(e) => setDraftCpk2026(e.target.value)}
+                              placeholder={
+                                autoRateMetrics.costPerKg.v2026 !== null
+                                  ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2026)}`
+                                  : "Auto"
+                              }
+                              title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
+                              className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                              aria-label="R$/kg 2026 (opcional)"
+                            />
+                          ) : (
+                            formatRate(metrics.costPerKg.v2026)
+                          )}
+                          <SavepointHint spec={cpkHints?.c2026} />
+                        </td>
+                        <td className="py-2 px-2 sm:px-2.5 text-right font-extrabold text-xs sm:text-sm text-[#081940] bg-sky-200/30 font-mono tabular-nums whitespace-nowrap">
+                          {editing ? (
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={draftCpk2027}
+                              onChange={(e) => setDraftCpk2027(e.target.value)}
+                              placeholder={
+                                autoRateMetrics.costPerKg.v2027 !== null
+                                  ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2027)}`
+                                  : "Auto"
+                              }
+                              title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
+                              className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                              aria-label="R$/kg 2027 (opcional)"
+                            />
+                          ) : (
+                            formatRate(metrics.costPerKg.v2027)
+                          )}
+                          <SavepointHint spec={cpkHints?.c2027} />
+                        </td>
+                        <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-[#0B1B3F] font-mono tabular-nums whitespace-nowrap">
+                          {formatSignedRate(
+                            metrics.costPerKg.diff,
+                            metrics.costPerKg.v2027,
+                            metrics.costPerKg.v2026
+                          )}
+                          <SavepointHint spec={cpkHints?.diff} />
+                        </td>
+                        <td className="py-2.5 px-2 text-center">
+                          <SentimentPill
+                            pct={metrics.costPerKg.pct}
+                            sentiment={metrics.costPerKg.sentiment}
+                            decimals={2}
+                          />
+                          <SavepointHint spec={cpkHints?.pct} align="center" />
+                        </td>
+                      </tr>
+
+                      {showCostPerKgExclDepRow && (
+                        <tr className="bg-amber-50/35 hover:bg-amber-50/60 transition-colors">
+                          <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
+                            R$ / KG S/depre
+                          </td>
+                          <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-slate-800 tabular-nums whitespace-nowrap">
+                            {editing ? (
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={draftCpkExclDep2026}
+                                onChange={(e) => setDraftCpkExclDep2026(e.target.value)}
+                                placeholder={
+                                  autoRateMetrics.costPerKgExclDep.v2026 !== null
+                                    ? `Auto: ${formatRate(autoRateMetrics.costPerKgExclDep.v2026)}`
+                                    : "Auto"
+                                }
+                                title="Opcional: deixe em branco para cálculo automático ((Orçamento - Depreciação) ÷ Tonelada)"
+                                className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                                aria-label="R$/kg S/depre 2026 (opcional)"
+                              />
+                            ) : (
+                              formatRate(metrics.costPerKgExclDep.v2026)
+                            )}
+                            <SavepointHint spec={cpkExclDepHints?.c2026} />
+                          </td>
+                          <td className="py-2 px-2 sm:px-2.5 text-right font-black text-xs sm:text-sm text-slate-950 bg-sky-100/40 tabular-nums whitespace-nowrap">
+                            {editing ? (
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={draftCpkExclDep2027}
+                                onChange={(e) => setDraftCpkExclDep2027(e.target.value)}
+                                placeholder={
+                                  autoRateMetrics.costPerKgExclDep.v2027 !== null
+                                    ? `Auto: ${formatRate(autoRateMetrics.costPerKgExclDep.v2027)}`
+                                    : "Auto"
+                                }
+                                title="Opcional: deixe em branco para cálculo automático ((Orçamento - Depreciação) ÷ Tonelada)"
+                                className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                                aria-label="R$/kg S/depre 2027 (opcional)"
+                              />
+                            ) : (
+                              formatRate(metrics.costPerKgExclDep.v2027)
+                            )}
+                            <SavepointHint spec={cpkExclDepHints?.c2027} />
+                          </td>
+                          <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                            {formatSignedRate(
+                              metrics.costPerKgExclDep.diff,
+                              metrics.costPerKgExclDep.v2027,
+                              metrics.costPerKgExclDep.v2026
+                            )}
+                            <SavepointHint spec={cpkExclDepHints?.diff} />
+                          </td>
+                          <td className="py-2.5 px-2 text-center">
+                            <SentimentPill
+                              pct={metrics.costPerKgExclDep.pct}
+                              sentiment={metrics.costPerKgExclDep.sentiment}
+                              decimals={2}
+                            />
+                            <SavepointHint spec={cpkExclDepHints?.pct} align="center" />
+                          </td>
+                        </tr>
+                      )}
+                    </>
                   )}
-                </td>
-                <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
-                  {metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0
-                    ? formatSignedCurrency(metrics.depreciation.diff, currencyDecimals)
-                    : "-"}
-                </td>
-                <td className="py-2.5 px-2 text-center">
-                  <SentimentPill
-                    pct={metrics.depreciation.pct}
-                    sentiment={metrics.depreciation.sentiment}
-                  />
-                </td>
-              </tr>
-            )}
+
+                  {/* Linha 2B: CUSTO FUNCIONÁRIO (Áreas de apoio) */}
+                  {activeMode === "funcionario" && (
+                    <tr className="bg-violet-50/35 hover:bg-violet-50/60 transition-colors">
+                      <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-950 leading-tight">
+                        CUSTO FUNCIONÁRIO
+                        <span className="block text-[10px] font-bold text-violet-700">R$ / func.</span>
+                      </td>
+                      <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                        {editing ? (
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={draftEmp2026}
+                            onChange={(e) => setDraftEmp2026(e.target.value)}
+                            placeholder="0,00"
+                            className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                            aria-label="Custo Funcionário 2026"
+                          />
+                        ) : metrics.employeeCost.v2026 > 0 ? (
+                          formatCurrency(metrics.employeeCost.v2026, 2)
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
+                        <SavepointHint spec={employeeHints?.c2026} />
+                      </td>
+                      <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                        {editing ? (
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={draftEmp2027}
+                            onChange={(e) => setDraftEmp2027(e.target.value)}
+                            placeholder="0,00"
+                            className="w-full text-right font-bold text-xs bg-white border border-violet-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                            aria-label="Custo Funcionário 2027"
+                          />
+                        ) : metrics.employeeCost.v2027 > 0 ? (
+                          formatCurrency(metrics.employeeCost.v2027, 2)
+                        ) : (
+                          <span className="text-slate-400 font-semibold">-</span>
+                        )}
+                        <SavepointHint spec={employeeHints?.c2027} />
+                      </td>
+                      <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                        {metrics.employeeCost.v2027 > 0 || metrics.employeeCost.v2026 > 0
+                          ? formatSignedCurrency(metrics.employeeCost.diff)
+                          : "-"}
+                        <SavepointHint spec={employeeHints?.diff} />
+                      </td>
+                      <td className="py-2.5 px-2 text-center">
+                        <SentimentPill
+                          pct={metrics.employeeCost.pct}
+                          sentiment={metrics.employeeCost.sentiment}
+                        />
+                        <SavepointHint spec={employeeHints?.pct} align="center" />
+                      </td>
+                    </tr>
+                  )}
+
+                  {/* Última linha: DEPRECIAÇÃO (oculta nas Áreas de apoio) */}
+                  {showDepreciationRow && (
+                    <tr className="bg-amber-50/25 hover:bg-amber-50/45 transition-colors">
+                      <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-slate-800 leading-tight">
+                        DEPRECIAÇÃO
+                      </td>
+                      <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                        {editing ? (
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={draftDep2026}
+                            onChange={(e) => setDraftDep2026(e.target.value)}
+                            placeholder="0,00"
+                            className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                            aria-label="Depreciação 2026"
+                          />
+                        ) : metrics.depreciation.v2026 > 0 ? (
+                          formatCurrency(metrics.depreciation.v2026, currencyDecimals)
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
+                        <SavepointHint spec={depreciationHints?.c2026} />
+                      </td>
+                      <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-slate-900 bg-sky-50/30 tabular-nums whitespace-nowrap">
+                        {editing ? (
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={draftDep2027}
+                            onChange={(e) => setDraftDep2027(e.target.value)}
+                            placeholder="0,00"
+                            className="w-full text-right font-bold text-xs bg-white border border-amber-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                            aria-label="Depreciação 2027"
+                          />
+                        ) : metrics.depreciation.v2027 > 0 ? (
+                          formatCurrency(metrics.depreciation.v2027, currencyDecimals)
+                        ) : (
+                          <span className="text-slate-400 font-semibold">-</span>
+                        )}
+                        <SavepointHint spec={depreciationHints?.c2027} />
+                      </td>
+                      <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">
+                        {metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0
+                          ? formatSignedCurrency(metrics.depreciation.diff, currencyDecimals)
+                          : "-"}
+                        <SavepointHint spec={depreciationHints?.diff} />
+                      </td>
+                      <td className="py-2.5 px-2 text-center">
+                        <SentimentPill
+                          pct={metrics.depreciation.pct}
+                          sentiment={metrics.depreciation.sentiment}
+                        />
+                        <SavepointHint spec={depreciationHints?.pct} align="center" />
+                      </td>
+                    </tr>
+                  )}
+                </>
+              );
+            })()}
           </tbody>
         </table>
       </div>

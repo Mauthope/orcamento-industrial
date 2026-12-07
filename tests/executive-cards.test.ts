@@ -3,8 +3,12 @@ import {
   aggregateExecutiveCards,
   computeExecutiveCardMetrics,
   computeGlobalTotalsFromUnitCards,
+  isUnitExecutiveCard,
+  normalizeExecutiveCardRecord,
   parseExcelTabBlock,
   parsePtBrClipboardNumber,
+  resolveGlobalConsolidatedCard,
+  resolveGroupConsolidatedCard,
 } from "../src/lib/budget/executive-cards";
 import {
   ExecutiveManualCardRecord,
@@ -289,5 +293,89 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
     const noDepBasis = computeExecutiveCardMetrics(base, "excl_depreciation");
     expect(noDepBasis.costPerKg.v2027).toBe(1.95);
     expect(noDepBasis.costPerKg.v2026).toBeCloseTo(1.8, 4);
+  });
+
+  it("normaliza snapshot JSONB e resolve consolidados igualmente entre Savepoint e cards ao vivo", () => {
+    const rawUnit1 = normalizeExecutiveCardRecord({
+      id: "u1",
+      group_key: "big_bag",
+      slug: "beltrao-unit",
+      name: "Beltrão",
+      metric_mode: "tonelada",
+      card_scope: "unit",
+      budget_2027: "12000000",
+      budget_2026: 10000000,
+      depreciation_2027: "600000",
+      depreciation_2026: 500000,
+      volume_kg_2027: 4000000,
+      volume_kg_2026: 3500000,
+      cost_per_kg_2027_override: "3.25",
+    });
+    const rawUnit2 = normalizeExecutiveCardRecord({
+      id: "u2",
+      group_key: "big_bag",
+      slug: "marialva-unit",
+      name: "Marialva",
+      metric_mode: "tonelada",
+      budget_2027: 8000000,
+      budget_2026: 7000000,
+      volume_kg_2027: 2000000,
+      volume_kg_2026: 1800000,
+    });
+    const savedGroup = normalizeExecutiveCardRecord({
+      id: "g-bb",
+      group_key: "big_bag",
+      slug: "consolidated-big_bag",
+      name: "Consolidado — Big Bag",
+      card_scope: "group_consolidated",
+      manual_override: false,
+      cost_per_kg_2027_override: 3.4,
+    });
+    const savedGlobal = normalizeExecutiveCardRecord({
+      id: "global-1",
+      group_key: "implamerica",
+      slug: "consolidado-geral",
+      name: "Consolidado Geral (Todos os 5 Grupos)",
+      card_scope: "global",
+      manual_override: true,
+      budget_2027: 25000000,
+      budget_2026: 20000000,
+      volume_kg_2027: 6000000,
+      volume_kg_2026: 5300000,
+    });
+
+    const snapshotCards = [rawUnit1, rawUnit2, savedGroup, savedGlobal];
+    const snapshotUnits = snapshotCards.filter(isUnitExecutiveCard);
+    expect(snapshotUnits.map((c) => c.slug)).toEqual(["beltrao-unit", "marialva-unit"]);
+
+    const resolvedGroup = resolveGroupConsolidatedCard(
+      "big_bag",
+      snapshotUnits,
+      savedGroup,
+      false
+    );
+    expect(resolvedGroup.effectiveCard?.budget_2027).toBe(20000000);
+    expect(resolvedGroup.effectiveCard?.cost_per_kg_2027_override).toBe(3.4);
+    expect(
+      computeExecutiveCardMetrics(resolvedGroup.effectiveCard!, "total").costPerKg.v2027
+    ).toBe(3.4);
+
+    // Sem alteração no Savepoint ao editar valores ao vivo separados
+    const liveUnits = [
+      { ...rawUnit1, budget_2027: 15000000 },
+      rawUnit2,
+    ];
+    const resolvedLiveGroup = resolveGroupConsolidatedCard(
+      "big_bag",
+      liveUnits,
+      savedGroup,
+      false
+    );
+    expect(resolvedLiveGroup.effectiveCard?.budget_2027).toBe(23000000);
+    expect(resolvedGroup.effectiveCard?.budget_2027).toBe(20000000);
+
+    const resolvedGlobal = resolveGlobalConsolidatedCard(snapshotUnits, savedGlobal, false);
+    expect(resolvedGlobal.globalCard.budget_2027).toBe(25000000);
+    expect(resolvedGlobal.autoTotals.budget2027).toBe(20000000);
   });
 });

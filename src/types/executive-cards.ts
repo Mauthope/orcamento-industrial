@@ -102,6 +102,13 @@ export interface ExecutiveCardComputedMetrics {
   hasAnyData: boolean;
 }
 
+export interface ExecutiveCardBaselineSnapshot {
+  slug: string;
+  label: string;
+  cards: ExecutiveManualCardRecord[];
+  created_at: string;
+}
+
 export interface ExecutiveGroupMeta {
   key: ExecutiveGroupKey;
   label: string;
