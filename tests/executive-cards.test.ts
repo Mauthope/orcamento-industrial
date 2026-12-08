@@ -379,6 +379,16 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
     const resolvedGlobal = resolveGlobalConsolidatedCard(snapshotUnits, savedGlobal, false);
     expect(resolvedGlobal.globalCard.budget_2027).toBe(25000000);
     expect(resolvedGlobal.autoTotals.budget2027).toBe(20000000);
+
+    // Grupo de unidade única (ex.: Implamerica) não gera card consolidado separado
+    const singleGroup = resolveGroupConsolidatedCard(
+      "implamerica",
+      [{ ...rawUnit1, group_key: "implamerica", slug: "implamerica", name: "Implamerica" }],
+      null,
+      false
+    );
+    expect(singleGroup.autoCard).toBeNull();
+    expect(singleGroup.effectiveCard).toBeNull();
   });
 
   it("calcula corretamente Savepoint − Atual e variação % para consolidados", () => {

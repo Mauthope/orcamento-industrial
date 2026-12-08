@@ -347,7 +347,7 @@ export function ExecutiveResumoClient({
               {showComparativo && baselineSnapshot && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-50 text-[#C2410C] border border-orange-300">
                   <span className="h-2 w-2 rounded-full bg-[#EA580C]" />
-                  Comparativo ativo • Laranja = {baselineSnapshot.label} • Verde/Vermelho (consolidados) = Savepoint − Atual
+                  Comparativo ativo • Laranja = {baselineSnapshot.label} • Verde/Vermelho (consolidados / Implamerica) = Savepoint − Atual
                 </span>
               )}
               {feedbackMsg && (
@@ -911,6 +911,7 @@ export function ExecutiveResumoClient({
                     ? (baselineView.unitCardsBySlug.get(card.slug) ?? makeZeroedBaselineCard(card))
                     : null
                 }
+                showSavepointVariance={!activeGroupConsolidated}
                 costBasis={costBasis}
                 showTons={showTons}
                 editable={RESUMO_EDITING_ENABLED}
