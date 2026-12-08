@@ -335,37 +335,30 @@ export function ExecutiveResumoClient({
         )}
       >
         {/* Barra Superior de Ações */}
-        <section className="chrome-card px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-sky-100 text-sky-900 border border-sky-300">
-                <Layers className="w-3 h-3" />
-                BASE ISOLADA • QUADROS MANUAIS
-              </span>
-              {showComparativo && baselineSnapshot && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-50 text-[#C2410C] border border-orange-300">
-                  <span className="h-2 w-2 rounded-full bg-[#EA580C]" />
-                  Comparativo ativo • Laranja = {baselineSnapshot.label} • Verde/Vermelho (consolidados / Implamerica) = Savepoint − Atual
-                </span>
-              )}
-              {feedbackMsg && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {feedbackMsg}
-                </span>
-              )}
-            </div>
-            <h2 className="font-heading font-black text-xl sm:text-2xl text-slate-950 tracking-tight mt-1">
+        <section className="chrome-card px-4 sm:px-6 py-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
+            <h2 className="font-heading font-black text-lg sm:text-xl text-slate-950 tracking-tight leading-tight sm:whitespace-nowrap">
               Resumo Diretoria — 2027 vs. 2026
             </h2>
-            <p className="text-xs sm:text-sm font-medium text-slate-600">
-              {RESUMO_EDITING_ENABLED
-                ? "Selecione uma das 5 frentes abaixo para visualizar ou alimentar os quadros com Orçamento, Depreciação, Tonelada/Funcionário e R$/kg."
-                : "Selecione uma das 5 frentes abaixo para visualizar os quadros com Orçamento, Depreciação, Tonelada/Funcionário e R$/kg."}
-            </p>
+            {((showComparativo && baselineSnapshot) || feedbackMsg) && (
+              <div className="flex items-center gap-2 flex-wrap">
+                {showComparativo && baselineSnapshot && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-50 text-[#C2410C] border border-orange-300">
+                    <span className="h-2 w-2 rounded-full bg-[#EA580C]" />
+                    Comparativo ativo • Laranja = {baselineSnapshot.label} • Verde/Vermelho (consolidados / Implamerica) = Savepoint − Atual
+                  </span>
+                )}
+                {feedbackMsg && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {feedbackMsg}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 xl:justify-end">
             {/* Com / Sem Depreciação */}
             <div
               className="inline-flex rounded-full bg-slate-100 p-1 border border-slate-300"
