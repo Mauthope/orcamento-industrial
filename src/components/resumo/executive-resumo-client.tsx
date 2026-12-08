@@ -786,7 +786,7 @@ export function ExecutiveResumoClient({
                     {baselineTotal2027 !== null && (
                       <div
                         className={cn(
-                          "text-[10px] font-extrabold font-mono leading-tight mt-0.5",
+                          "text-[11px] font-bold font-sans tabular-nums lining-nums leading-tight mt-0.5",
                           isSelected ? "text-amber-200" : "text-[#C2410C]"
                         )}
                         title="Total 2027 salvo no Savepoint"

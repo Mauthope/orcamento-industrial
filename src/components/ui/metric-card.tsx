@@ -111,7 +111,7 @@ export function MetricCard({
 
         {comparisonText && (
           <div
-            className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-orange-50/95 border border-orange-200/90 px-2.5 py-0.5 text-[11px] font-extrabold text-[#C2410C] font-mono tabular-nums shadow-2xs"
+            className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-orange-50/95 border border-orange-200/90 px-2.5 py-0.5 text-[11px] font-bold text-[#C2410C] font-sans tabular-nums lining-nums shadow-2xs"
             title={comparisonTitle ?? "Valor salvo no Savepoint"}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-[#EA580C] shrink-0" />

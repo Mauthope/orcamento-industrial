@@ -95,7 +95,7 @@ function SavepointHint({
       <span
         title={`${spec.titlePrefix}: ${spec.text}`}
         className={cn(
-          "inline-block text-[10px] leading-tight font-extrabold font-mono tabular-nums whitespace-nowrap",
+          "inline-block text-[11px] leading-tight font-bold font-sans tabular-nums lining-nums whitespace-nowrap",
           spec.changed
             ? "text-[#9A3412] bg-orange-100/90 px-1.5 py-0.5 rounded border border-orange-200/80"
             : "text-[#C2410C]"
