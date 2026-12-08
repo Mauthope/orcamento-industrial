@@ -335,31 +335,11 @@ export function ExecutiveResumoClient({
         )}
       >
         {/* Barra Superior de Ações */}
-        <section className="chrome-card px-4 sm:px-6 py-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <h2 className="font-heading font-black text-lg sm:text-xl text-slate-950 tracking-tight leading-tight sm:whitespace-nowrap">
-              Resumo Diretoria — 2027 vs. 2026
-            </h2>
-            {((showComparativo && baselineSnapshot) || feedbackMsg) && (
-              <div className="flex items-center gap-2 flex-wrap">
-                {showComparativo && baselineSnapshot && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-50 text-[#C2410C] border border-orange-300">
-                    <span className="h-2 w-2 rounded-full bg-[#EA580C]" />
-                    Comparativo ativo • Laranja = {baselineSnapshot.label} • Verde/Vermelho (consolidados / Implamerica) = Savepoint − Atual
-                  </span>
-                )}
-                {feedbackMsg && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    {feedbackMsg}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-            {/* Com / Sem Depreciação */}
+        <section className="chrome-card px-4 sm:px-5 py-3 flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Filtros de base */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Com / Sem Depreciação */}
             <div
               className="inline-flex rounded-full bg-slate-100 p-1 border border-slate-300"
               role="group"
@@ -434,7 +414,10 @@ export function ExecutiveResumoClient({
               <Scale className="w-3.5 h-3.5 text-slate-700" />
               <span>{showTons ? "Toneladas (t)" : "Quilos (kg)"}</span>
             </button>
+            </div>
 
+            {/* Ações e visualizações */}
+            <div className="flex flex-wrap items-center gap-2">
             {/* Consolidado Geral */}
             <button
               type="button"
@@ -518,7 +501,25 @@ export function ExecutiveResumoClient({
                 </>
               )}
             </button>
+            </div>
           </div>
+
+          {((showComparativo && baselineSnapshot) || feedbackMsg) && (
+            <div className="flex items-center gap-2 flex-wrap pt-0.5 border-t border-slate-200/70">
+              {showComparativo && baselineSnapshot && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-50 text-[#C2410C] border border-orange-300">
+                  <span className="h-2 w-2 rounded-full bg-[#EA580C]" />
+                  Comparativo ativo • Laranja = {baselineSnapshot.label} • Verde/Vermelho (consolidados / Implamerica) = Savepoint − Atual
+                </span>
+              )}
+              {feedbackMsg && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {feedbackMsg}
+                </span>
+              )}
+            </div>
+          )}
         </section>
 
         {/* KPIs Executivos + Consolidado Geral (editável manualmente) */}
