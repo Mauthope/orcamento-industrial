@@ -530,3 +530,63 @@ export function resolveGlobalConsolidatedCard(
     },
   };
 }
+
+export interface SavepointVarianceResult {
+  diff: number | null;
+  pct: number | null;
+  sentiment: "positive" | "negative" | "neutral";
+}
+
+/**
+ * Calcula a diferença Savepoint − Atual (cenário 2027) e seu percentual relativo ao Savepoint.
+ */
+export function computeNumericSavepointVariance(
+  current2027: number,
+  baseline2027: number,
+  favorableWhen: "lower" | "higher" = "lower"
+): SavepointVarianceResult {
+  if (!Number.isFinite(current2027) || !Number.isFinite(baseline2027)) {
+    return { diff: null, pct: null, sentiment: "neutral" };
+  }
+  const diff = baseline2027 - current2027;
+  const pct = baseline2027 > 0 ? diff / baseline2027 : null;
+  let sentiment: "positive" | "negative" | "neutral" = "neutral";
+  if (
+    (pct !== null && Math.abs(pct) >= 0.0005) ||
+    (baseline2027 === 0 && Math.abs(diff) >= 0.01)
+  ) {
+    if (favorableWhen === "lower") {
+      sentiment = diff > 0 ? "positive" : "negative";
+    } else {
+      sentiment = diff < 0 ? "positive" : "negative";
+    }
+  }
+  return { diff, pct, sentiment };
+}
+
+/**
+ * Calcula a diferença Savepoint − Atual (cenário 2027) para taxas (ex.: R$/kg).
+ */
+export function computeRateSavepointVariance(
+  currentRate2027: number | null,
+  baselineRate2027: number | null
+): SavepointVarianceResult {
+  if (
+    currentRate2027 === null ||
+    baselineRate2027 === null ||
+    !Number.isFinite(currentRate2027) ||
+    !Number.isFinite(baselineRate2027)
+  ) {
+    return { diff: null, pct: null, sentiment: "neutral" };
+  }
+  const diff = baselineRate2027 - currentRate2027;
+  const pct = baselineRate2027 > 0 ? diff / baselineRate2027 : null;
+  let sentiment: "positive" | "negative" | "neutral" = "neutral";
+  if (
+    (pct !== null && Math.abs(pct) >= 0.0005) ||
+    (baselineRate2027 === 0 && Math.abs(diff) >= 0.0001)
+  ) {
+    sentiment = diff > 0 ? "positive" : "negative";
+  }
+  return { diff, pct, sentiment };
+}

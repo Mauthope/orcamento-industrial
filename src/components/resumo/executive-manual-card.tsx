@@ -21,7 +21,10 @@ import {
 } from "@/types/executive-cards";
 import {
   computeExecutiveCardMetrics,
+  computeNumericSavepointVariance,
+  computeRateSavepointVariance,
   parsePtBrClipboardNumber,
+  SavepointVarianceResult,
 } from "@/lib/budget/executive-cards";
 import { formatCurrency, formatTons, formatWeightKg } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
@@ -40,6 +43,7 @@ interface ExecutiveManualCardProps {
   lockedDepreciation?: boolean;
   statusBadge?: { label: string; active: boolean };
   baselineCard?: ExecutiveManualCardRecord | null;
+  showSavepointVariance?: boolean;
   onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
   onRestoreAuto?: () => Promise<void>;
 }
@@ -65,11 +69,20 @@ interface PairHintSpec {
   titlePrefix: string;
 }
 
+interface VarianceHintSpec {
+  text: string;
+  prefix?: string;
+  sentiment: "positive" | "negative" | "neutral";
+  title: string;
+}
+
 interface RowBaselineHints {
   c2026: PairHintSpec | null;
   c2027: PairHintSpec | null;
   diff: PairHintSpec | null;
   pct: PairHintSpec | null;
+  varianceDiff: VarianceHintSpec | null;
+  variancePct: VarianceHintSpec | null;
 }
 
 function nearlyEqualNumber(a: number, b: number, tolerance = 0.01): boolean {
@@ -80,6 +93,35 @@ function nearlyEqualNullable(a: number | null, b: number | null, tolerance = 0.0
   if (a === null && b === null) return true;
   if (a === null || b === null) return false;
   return Math.abs(a - b) < tolerance;
+}
+
+function buildVarianceHintPair(
+  variance: SavepointVarianceResult | null,
+  formatSignedDiff: (diff: number) => string,
+  pctDecimals: number
+): { varianceDiff: VarianceHintSpec | null; variancePct: VarianceHintSpec | null } {
+  if (!variance || variance.diff === null) {
+    return { varianceDiff: null, variancePct: null };
+  }
+  const diffText = formatSignedDiff(variance.diff);
+  const pctTolerance = pctDecimals >= 2 ? 0.00005 : 0.0005;
+  const normalizedPct =
+    variance.pct !== null && Math.abs(variance.pct) < pctTolerance ? 0 : variance.pct;
+  const pctText = formatPct(normalizedPct, pctDecimals);
+
+  return {
+    varianceDiff: {
+      text: diffText,
+      prefix: "SP−At",
+      sentiment: variance.sentiment,
+      title: `Savepoint − Atual (2027): ${diffText}`,
+    },
+    variancePct: {
+      text: pctText,
+      sentiment: variance.sentiment,
+      title: `Variação % Savepoint vs Atual (2027): ${pctText}`,
+    },
+  };
 }
 
 function SavepointHint({
@@ -107,17 +149,63 @@ function SavepointHint({
   );
 }
 
+function SavepointVarianceHint({
+  spec,
+  align = "right",
+}: {
+  spec: VarianceHintSpec | null | undefined;
+  align?: "right" | "center";
+}) {
+  if (!spec) return null;
+  const tone =
+    spec.sentiment === "positive"
+      ? "text-emerald-800 bg-emerald-50 border-emerald-300/80"
+      : spec.sentiment === "negative"
+        ? "text-rose-800 bg-rose-50 border-rose-300/80"
+        : "text-slate-600 bg-slate-100/90 border-slate-300/75";
+
+  return (
+    <span className={cn("mt-0.5 flex", align === "center" ? "justify-center" : "justify-end")}>
+      <span
+        title={spec.title}
+        className={cn(
+          "inline-flex items-center gap-1 text-[10.5px] leading-tight font-bold font-sans tabular-nums lining-nums whitespace-nowrap px-1.5 py-0.5 rounded border",
+          tone
+        )}
+      >
+        {spec.prefix && <span className="opacity-75 font-extrabold">{spec.prefix}</span>}
+        <span>{spec.text}</span>
+      </span>
+    </span>
+  );
+}
+
 function getNumericPairHints(
   pair: ExecutiveDeltaPair,
   baselinePair: ExecutiveDeltaPair | undefined,
   formatVal: (val: number) => string,
   formatSigned: (diff: number) => string,
-  tolerance = 0.01
+  options?: {
+    tolerance?: number;
+    showVariance?: boolean;
+    favorableWhen?: "lower" | "higher";
+  }
 ): RowBaselineHints | null {
   if (!baselinePair) return null;
+  const tolerance = options?.tolerance ?? 0.01;
   const hasAny =
     pair.v2026 > 0 || pair.v2027 > 0 || baselinePair.v2026 > 0 || baselinePair.v2027 > 0;
   const hasBaseBoth = baselinePair.v2026 > 0 || baselinePair.v2027 > 0;
+  const numericVariance =
+    options?.showVariance && (pair.v2027 > 0 || baselinePair.v2027 > 0)
+      ? computeNumericSavepointVariance(
+          pair.v2027,
+          baselinePair.v2027,
+          options.favorableWhen ?? "lower"
+        )
+      : null;
+  const varianceHints = buildVarianceHintPair(numericVariance, formatSigned, 1);
+
   return {
     c2026:
       pair.v2026 > 0 || baselinePair.v2026 > 0
@@ -149,17 +237,29 @@ function getNumericPairHints(
           titlePrefix: "% Savepoint",
         }
       : null,
+    ...varianceHints,
   };
 }
 
 function getRatePairHints(
   pair: ExecutiveRatePair,
-  baselinePair: ExecutiveRatePair | undefined
+  baselinePair: ExecutiveRatePair | undefined,
+  options?: { showVariance?: boolean }
 ): RowBaselineHints | null {
   if (!baselinePair) return null;
   const has2026 = pair.v2026 !== null || baselinePair.v2026 !== null;
   const has2027 = pair.v2027 !== null || baselinePair.v2027 !== null;
   const hasBoth = has2026 || has2027;
+  const rateVariance =
+    options?.showVariance && pair.v2027 !== null && baselinePair.v2027 !== null
+      ? computeRateSavepointVariance(pair.v2027, baselinePair.v2027)
+      : null;
+  const varianceHints = buildVarianceHintPair(
+    rateVariance,
+    (d) => formatSignedRate(d, baselinePair.v2027, pair.v2027),
+    2
+  );
+
   return {
     c2026: has2026
       ? {
@@ -189,6 +289,7 @@ function getRatePairHints(
           titlePrefix: "% Savepoint",
         }
       : null,
+    ...varianceHints,
   };
 }
 
@@ -202,6 +303,7 @@ function ExtraCurrencyRow({
   onChange2027,
   pair,
   baselinePair,
+  showSavepointVariance = false,
   currencyDecimals,
   rowClassName,
   subtitleClassName,
@@ -216,6 +318,7 @@ function ExtraCurrencyRow({
   onChange2027: (val: string) => void;
   pair: ExecutiveDeltaPair;
   baselinePair?: ExecutiveDeltaPair;
+  showSavepointVariance?: boolean;
   currencyDecimals: number;
   rowClassName: string;
   subtitleClassName?: string;
@@ -225,7 +328,8 @@ function ExtraCurrencyRow({
     pair,
     baselinePair,
     (v) => formatCurrency(v, currencyDecimals),
-    (d) => formatSignedCurrency(d, currencyDecimals)
+    (d) => formatSignedCurrency(d, currencyDecimals),
+    { showVariance: showSavepointVariance }
   );
   return (
     <tr className={cn("transition-colors", rowClassName)}>
@@ -278,10 +382,12 @@ function ExtraCurrencyRow({
           ? formatSignedCurrency(pair.diff, currencyDecimals)
           : "-"}
         <SavepointHint spec={hints?.diff} />
+        <SavepointVarianceHint spec={hints?.varianceDiff} />
       </td>
       <td className="py-2.5 px-2 text-center">
         <SentimentPill pct={pair.pct} sentiment={pair.sentiment} />
         <SavepointHint spec={hints?.pct} align="center" />
+        <SavepointVarianceHint spec={hints?.variancePct} align="center" />
       </td>
     </tr>
   );
@@ -391,6 +497,7 @@ export function ExecutiveManualCard({
   lockedDepreciation = false,
   statusBadge,
   baselineCard = null,
+  showSavepointVariance = false,
   onSaveCard,
   onRestoreAuto,
 }: ExecutiveManualCardProps) {
@@ -808,31 +915,37 @@ export function ExecutiveManualCard({
                 metrics.budget,
                 baselineMetrics?.budget,
                 formatCurr,
-                formatSignedCurr
+                formatSignedCurr,
+                { showVariance: showSavepointVariance }
               );
               const volumeHints = getNumericPairHints(
                 metrics.volumeKg,
                 baselineMetrics?.volumeKg,
                 formatVol,
                 formatSignedVol,
-                0.5
+                { tolerance: 0.5, showVariance: showSavepointVariance, favorableWhen: "higher" }
               );
-              const cpkHints = getRatePairHints(metrics.costPerKg, baselineMetrics?.costPerKg);
+              const cpkHints = getRatePairHints(metrics.costPerKg, baselineMetrics?.costPerKg, {
+                showVariance: showSavepointVariance,
+              });
               const cpkExclDepHints = getRatePairHints(
                 metrics.costPerKgExclDep,
-                baselineMetrics?.costPerKgExclDep
+                baselineMetrics?.costPerKgExclDep,
+                { showVariance: showSavepointVariance }
               );
               const employeeHints = getNumericPairHints(
                 metrics.employeeCost,
                 baselineMetrics?.employeeCost,
                 (v) => formatCurrency(v, 2),
-                (d) => formatSignedCurrency(d)
+                (d) => formatSignedCurrency(d),
+                { showVariance: showSavepointVariance }
               );
               const depreciationHints = getNumericPairHints(
                 metrics.depreciation,
                 baselineMetrics?.depreciation,
                 formatCurr,
-                formatSignedCurr
+                formatSignedCurr,
+                { showVariance: showSavepointVariance }
               );
 
               return (
@@ -883,10 +996,12 @@ export function ExecutiveManualCard({
                         ? formatSignedCurrency(metrics.budget.diff, currencyDecimals)
                         : "-"}
                       <SavepointHint spec={budgetHints?.diff} />
+                      <SavepointVarianceHint spec={budgetHints?.varianceDiff} />
                     </td>
                     <td className="py-2.5 px-2 text-center">
                       <SentimentPill pct={metrics.budget.pct} sentiment={metrics.budget.sentiment} />
                       <SavepointHint spec={budgetHints?.pct} align="center" />
+                      <SavepointVarianceHint spec={budgetHints?.variancePct} align="center" />
                     </td>
                   </tr>
 
@@ -902,6 +1017,7 @@ export function ExecutiveManualCard({
                       onChange2027={setDraftSupport2027}
                       pair={metrics.supportAreas}
                       baselinePair={baselineMetrics?.supportAreas}
+                      showSavepointVariance={showSavepointVariance}
                       currencyDecimals={currencyDecimals}
                       rowClassName="bg-violet-50/35 hover:bg-violet-50/60"
                       subtitleClassName="text-violet-700"
@@ -920,6 +1036,7 @@ export function ExecutiveManualCard({
                       onChange2027={setDraftReclamatoria2027}
                       pair={metrics.reclamatoria}
                       baselinePair={baselineMetrics?.reclamatoria}
+                      showSavepointVariance={showSavepointVariance}
                       currencyDecimals={currencyDecimals}
                       rowClassName="bg-purple-50/35 hover:bg-purple-50/60"
                       ariaPrefix="Reclamatória"
@@ -978,6 +1095,7 @@ export function ExecutiveManualCard({
                             ? formatSignedKg(metrics.volumeKg.diff, showTons)
                             : "-"}
                           <SavepointHint spec={volumeHints?.diff} />
+                          <SavepointVarianceHint spec={volumeHints?.varianceDiff} />
                         </td>
                         <td className="py-2.5 px-2 text-center">
                           <SentimentPill
@@ -985,6 +1103,7 @@ export function ExecutiveManualCard({
                             sentiment={metrics.volumeKg.sentiment}
                           />
                           <SavepointHint spec={volumeHints?.pct} align="center" />
+                          <SavepointVarianceHint spec={volumeHints?.variancePct} align="center" />
                         </td>
                       </tr>
 
@@ -1046,6 +1165,7 @@ export function ExecutiveManualCard({
                             metrics.costPerKg.v2026
                           )}
                           <SavepointHint spec={cpkHints?.diff} />
+                          <SavepointVarianceHint spec={cpkHints?.varianceDiff} />
                         </td>
                         <td className="py-2.5 px-2 text-center">
                           <SentimentPill
@@ -1054,6 +1174,7 @@ export function ExecutiveManualCard({
                             decimals={2}
                           />
                           <SavepointHint spec={cpkHints?.pct} align="center" />
+                          <SavepointVarianceHint spec={cpkHints?.variancePct} align="center" />
                         </td>
                       </tr>
 
@@ -1111,6 +1232,7 @@ export function ExecutiveManualCard({
                               metrics.costPerKgExclDep.v2026
                             )}
                             <SavepointHint spec={cpkExclDepHints?.diff} />
+                            <SavepointVarianceHint spec={cpkExclDepHints?.varianceDiff} />
                           </td>
                           <td className="py-2.5 px-2 text-center">
                             <SentimentPill
@@ -1119,6 +1241,10 @@ export function ExecutiveManualCard({
                               decimals={2}
                             />
                             <SavepointHint spec={cpkExclDepHints?.pct} align="center" />
+                            <SavepointVarianceHint
+                              spec={cpkExclDepHints?.variancePct}
+                              align="center"
+                            />
                           </td>
                         </tr>
                       )}
@@ -1173,6 +1299,7 @@ export function ExecutiveManualCard({
                           ? formatSignedCurrency(metrics.employeeCost.diff)
                           : "-"}
                         <SavepointHint spec={employeeHints?.diff} />
+                        <SavepointVarianceHint spec={employeeHints?.varianceDiff} />
                       </td>
                       <td className="py-2.5 px-2 text-center">
                         <SentimentPill
@@ -1180,6 +1307,7 @@ export function ExecutiveManualCard({
                           sentiment={metrics.employeeCost.sentiment}
                         />
                         <SavepointHint spec={employeeHints?.pct} align="center" />
+                        <SavepointVarianceHint spec={employeeHints?.variancePct} align="center" />
                       </td>
                     </tr>
                   )}
@@ -1231,6 +1359,7 @@ export function ExecutiveManualCard({
                           ? formatSignedCurrency(metrics.depreciation.diff, currencyDecimals)
                           : "-"}
                         <SavepointHint spec={depreciationHints?.diff} />
+                        <SavepointVarianceHint spec={depreciationHints?.varianceDiff} />
                       </td>
                       <td className="py-2.5 px-2 text-center">
                         <SentimentPill
@@ -1238,6 +1367,7 @@ export function ExecutiveManualCard({
                           sentiment={metrics.depreciation.sentiment}
                         />
                         <SavepointHint spec={depreciationHints?.pct} align="center" />
+                        <SavepointVarianceHint spec={depreciationHints?.variancePct} align="center" />
                       </td>
                     </tr>
                   )}

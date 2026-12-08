@@ -3,6 +3,8 @@ import {
   aggregateExecutiveCards,
   computeExecutiveCardMetrics,
   computeGlobalTotalsFromUnitCards,
+  computeNumericSavepointVariance,
+  computeRateSavepointVariance,
   isUnitExecutiveCard,
   normalizeExecutiveCardRecord,
   parseExcelTabBlock,
@@ -377,5 +379,59 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
     const resolvedGlobal = resolveGlobalConsolidatedCard(snapshotUnits, savedGlobal, false);
     expect(resolvedGlobal.globalCard.budget_2027).toBe(25000000);
     expect(resolvedGlobal.autoTotals.budget2027).toBe(20000000);
+  });
+
+  it("calcula corretamente Savepoint − Atual e variação % para consolidados", () => {
+    const geralBudget = computeNumericSavepointVariance(383460479.88, 401260420.06, "lower");
+    expect(geralBudget.diff).toBeCloseTo(17799940.18, 2);
+    expect(geralBudget.pct).toBeCloseTo(17799940.18 / 401260420.06, 6);
+    expect(geralBudget.sentiment).toBe("positive");
+
+    const bigBagBudget = computeNumericSavepointVariance(94608799.78, 99488337.76, "lower");
+    expect(bigBagBudget.diff).toBeCloseTo(4879537.98, 2);
+    expect(bigBagBudget.pct).toBeCloseTo(4879537.98 / 99488337.76, 6);
+    expect(bigBagBudget.sentiment).toBe("positive");
+
+    const overrun = computeNumericSavepointVariance(102000000, 99488337.76, "lower");
+    expect(overrun.diff).toBeCloseTo(-2511662.24, 2);
+    expect(overrun.pct).toBeLessThan(0);
+    expect(overrun.sentiment).toBe("negative");
+
+    const volumeEqual = computeNumericSavepointVariance(22926960, 22926960, "higher");
+    expect(volumeEqual).toEqual({ diff: 0, pct: 0, sentiment: "neutral" });
+
+    const volumeUp = computeNumericSavepointVariance(23500000, 22926960, "higher");
+    expect(volumeUp.diff).toBe(-573040);
+    expect(volumeUp.sentiment).toBe("positive");
+
+    const volumeDown = computeNumericSavepointVariance(21000000, 22926960, "higher");
+    expect(volumeDown.diff).toBe(1926960);
+    expect(volumeDown.sentiment).toBe("negative");
+
+    const zeroBaseline = computeNumericSavepointVariance(1000, 0, "lower");
+    expect(zeroBaseline).toEqual({ diff: -1000, pct: null, sentiment: "negative" });
+
+    expect(computeNumericSavepointVariance(Number.NaN, 100, "lower")).toEqual({
+      diff: null,
+      pct: null,
+      sentiment: "neutral",
+    });
+
+    const bigBagRate = computeRateSavepointVariance(4.1265, 4.3394);
+    expect(bigBagRate.diff).toBeCloseTo(0.2129, 4);
+    expect(bigBagRate.pct).toBeCloseTo(0.2129 / 4.3394, 5);
+    expect(bigBagRate.sentiment).toBe("positive");
+
+    expect(computeRateSavepointVariance(4.5, 4.34).sentiment).toBe("negative");
+    expect(computeRateSavepointVariance(4.34, 4.34)).toEqual({
+      diff: 0,
+      pct: 0,
+      sentiment: "neutral",
+    });
+    expect(computeRateSavepointVariance(null, 4.34)).toEqual({
+      diff: null,
+      pct: null,
+      sentiment: "neutral",
+    });
   });
 });
