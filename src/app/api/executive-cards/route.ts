@@ -8,6 +8,7 @@ import {
   dbWriteAuditLog,
 } from "@/lib/supabase/server";
 import { slugifyCardName } from "@/lib/budget/executive-cards";
+import { RESUMO_EDITING_ENABLED } from "@/lib/budget/editing-flags";
 import { assertSameOrigin, getClientIpHash, safeErrorLog } from "@/lib/security/http";
 
 const nonNegativeAmount = z.coerce.number().finite().min(0).max(999_999_999_999);
@@ -81,6 +82,13 @@ export async function PUT(request: NextRequest) {
 
     if (!assertSameOrigin(request)) {
       return NextResponse.json({ error: "Origem da requisição inválida." }, { status: 403 });
+    }
+
+    if (!RESUMO_EDITING_ENABLED) {
+      return NextResponse.json(
+        { error: "A edição dos quadros executivos está temporariamente desabilitada." },
+        { status: 403 }
+      );
     }
 
     const ipHash = getClientIpHash(request);

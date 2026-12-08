@@ -33,6 +33,7 @@ import {
   resolveGlobalConsolidatedCard,
   resolveGroupConsolidatedCard,
 } from "@/lib/budget/executive-cards";
+import { RESUMO_EDITING_ENABLED } from "@/lib/budget/editing-flags";
 import {
   formatCompactCurrency,
   formatCurrency,
@@ -59,9 +60,6 @@ const GROUP_ICONS: Record<ExecutiveGroupKey, React.ComponentType<{ className?: s
   xaxim: Cog,
   areas_apoio: Users,
 };
-
-// Edição habilitada para os usuários em todos os cards (incluindo consolidados e campos calculados)
-const RESUMO_EDITING_ENABLED = true;
 
 function nearlyEqualAmount(a: number, b: number): boolean {
   return Math.abs(a - b) < 0.01;
@@ -361,7 +359,9 @@ export function ExecutiveResumoClient({
               Resumo Diretoria — 2027 vs. 2026
             </h2>
             <p className="text-xs sm:text-sm font-medium text-slate-600">
-              Selecione uma das 5 frentes abaixo para visualizar ou alimentar os quadros com Orçamento, Depreciação, Tonelada/Funcionário e R$/kg.
+              {RESUMO_EDITING_ENABLED
+                ? "Selecione uma das 5 frentes abaixo para visualizar ou alimentar os quadros com Orçamento, Depreciação, Tonelada/Funcionário e R$/kg."
+                : "Selecione uma das 5 frentes abaixo para visualizar os quadros com Orçamento, Depreciação, Tonelada/Funcionário e R$/kg."}
             </p>
           </div>
 

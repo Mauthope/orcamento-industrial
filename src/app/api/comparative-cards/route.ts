@@ -9,6 +9,7 @@ import {
   dbWriteAuditLog,
 } from "@/lib/supabase/server";
 import { slugifyCardName } from "@/lib/budget/executive-cards";
+import { JUSTIFICATIVA_EDITING_ENABLED } from "@/lib/budget/editing-flags";
 import { ExecutiveGroupKey } from "@/types/executive-cards";
 import { ComparativeJustifications, JustificationRowItem } from "@/types/comparative-cards";
 
@@ -118,6 +119,13 @@ export async function PUT(request: NextRequest) {
     const session = await getCurrentSession();
     if (!session) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    if (!JUSTIFICATIVA_EDITING_ENABLED) {
+      return NextResponse.json(
+        { error: "A edição dos quadros de justificativa está temporariamente desabilitada." },
+        { status: 403 }
+      );
     }
 
     const limit = await dbCheckRateLimit({

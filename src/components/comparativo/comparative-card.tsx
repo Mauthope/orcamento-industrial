@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 interface ComparativeCardProps {
   card: ComparativeCardRecord;
+  editable?: boolean;
   onSaveCard: (payload: ComparativeCardUpsertInput) => Promise<void>;
 }
 
@@ -114,7 +115,11 @@ function AutoResizeTextarea({
   );
 }
 
-export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
+export function ComparativeCard({
+  card,
+  editable = true,
+  onSaveCard,
+}: ComparativeCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -156,6 +161,7 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
   );
 
   const startEdit = () => {
+    if (!editable) return;
     setDraftRows(
       card.custom_rows.length > 0
         ? toDraftRows(card.custom_rows)
@@ -166,6 +172,7 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
   };
 
   const handleAddRow = () => {
+    if (!editable) return;
     const newId = `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     pendingFocusRowIdRef.current = newId;
     if (!isEditing) {
@@ -249,53 +256,55 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleAddRow}
-            disabled={saving}
-            className="glossy-pill glossy-pill-blue px-3 py-1.5 text-xs gap-1 min-h-[36px]"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Linha</span>
-          </button>
-
-          {isEditing ? (
-            <>
-              <button
-                type="button"
-                onClick={cancelEdit}
-                disabled={saving}
-                className="glossy-pill glossy-pill-white px-3 py-1.5 text-xs gap-1 min-h-[36px]"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Cancelar</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving}
-                className="glossy-pill glossy-pill-emerald px-3.5 py-1.5 text-xs gap-1 min-h-[36px]"
-              >
-                {saving ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Check className="w-3.5 h-3.5" />
-                )}
-                <span>Salvar</span>
-              </button>
-            </>
-          ) : (
+        {editable && (
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={startEdit}
-              className="glossy-pill glossy-pill-white px-3 py-1.5 text-xs gap-1.5 min-h-[36px] text-slate-900"
+              onClick={handleAddRow}
+              disabled={saving}
+              className="glossy-pill glossy-pill-blue px-3 py-1.5 text-xs gap-1 min-h-[36px]"
             >
-              <Pencil className="w-3.5 h-3.5" />
-              <span>Editar</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Linha</span>
             </button>
-          )}
-        </div>
+
+            {isEditing ? (
+              <>
+                <button
+                  type="button"
+                  onClick={cancelEdit}
+                  disabled={saving}
+                  className="glossy-pill glossy-pill-white px-3 py-1.5 text-xs gap-1 min-h-[36px]"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Cancelar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="glossy-pill glossy-pill-emerald px-3.5 py-1.5 text-xs gap-1 min-h-[36px]"
+                >
+                  {saving ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5" />
+                  )}
+                  <span>Salvar</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={startEdit}
+                className="glossy-pill glossy-pill-white px-3 py-1.5 text-xs gap-1.5 min-h-[36px] text-slate-900"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Editar</span>
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       {errorMsg && (
@@ -309,14 +318,16 @@ export function ComparativeCard({ card, onSaveCard }: ComparativeCardProps) {
           <p className="text-sm font-semibold text-[#4B5D82]">
             Nenhuma conta ou indicador adicionado ainda neste quadro.
           </p>
-          <button
-            type="button"
-            onClick={handleAddRow}
-            className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold bg-white/85 text-[#0F2B7B] border border-blue-300/65 hover:bg-white shadow-xs transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Adicionar primeira linha</span>
-          </button>
+          {editable && (
+            <button
+              type="button"
+              onClick={handleAddRow}
+              className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold bg-white/85 text-[#0F2B7B] border border-blue-300/65 hover:bg-white shadow-xs transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Adicionar primeira linha</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="relative z-10 bg-white/40 overflow-x-auto">
