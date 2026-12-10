@@ -47,13 +47,14 @@ interface ExecutiveManualCardProps {
   baselineCard?: ExecutiveManualCardRecord | null;
   showSavepointVariance?: boolean;
   presentationMode?: boolean;
+  isFullWidth?: boolean;
   isExpanded?: boolean;
   onToggleExpand?: () => void;
   onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
   onRestoreAuto?: () => Promise<void>;
 }
 
-type CardDisplaySize = "default" | "presentation" | "expanded";
+type CardDisplaySize = "default" | "presentation" | "presentation_wide" | "expanded";
 
 const CARD_SIZE_STYLES: Record<
   CardDisplaySize,
@@ -101,24 +102,45 @@ const CARD_SIZE_STYLES: Record<
     subtitleText: "text-[9.5px]",
   },
   presentation: {
-    tableText: "text-[13px] sm:text-sm xl:text-[15px] font-sans",
-    thRow: "text-[11px] sm:text-xs",
-    thPad: "py-3 px-2.5 xl:px-3.5",
-    thBadge: "px-2.5 py-0.5 text-xs sm:text-[13px]",
-    tdLabel: "py-3.5 px-3 sm:px-4 text-xs sm:text-sm",
-    tdValue: "py-3.5 px-2.5 sm:px-3.5 text-sm sm:text-[15px] font-sans lining-nums",
+    tableText: "text-[11px] xl:text-[12.5px] 2xl:text-[13.5px] font-sans",
+    thRow: "text-[10px] xl:text-[11px]",
+    thPad: "py-2.5 px-1.5 xl:px-2",
+    thBadge: "px-1.5 xl:px-2 py-0.5 text-[10px] xl:text-[11px]",
+    tdLabel: "py-3 px-2 xl:px-2.5 text-[11px] xl:text-xs",
+    tdValue: "py-3 px-1.5 xl:px-2 text-[11.5px] xl:text-[12.5px] 2xl:text-[13.5px] font-sans lining-nums",
     tdValue2026Font: "font-sans lining-nums",
-    tdDiff: "py-3.5 px-2.5 sm:px-3.5 text-sm sm:text-[15px] font-sans lining-nums",
-    tdCpkLabel: "py-4 px-3 sm:px-4 text-sm sm:text-base font-black",
-    tdCpkValue: "py-4 px-2.5 sm:px-3.5 text-base sm:text-lg xl:text-xl font-sans lining-nums",
-    tdCpkDiff: "py-4 px-2.5 sm:px-3.5 text-sm sm:text-base font-sans lining-nums",
-    tdPct: "py-3.5 px-2.5",
-    headerPad: "px-4 sm:px-5 py-3.5",
+    tdDiff: "py-3 px-1.5 xl:px-2 text-[11.5px] xl:text-[12.5px] 2xl:text-[13.5px] font-sans lining-nums",
+    tdCpkLabel: "py-3.5 px-2 xl:px-2.5 text-xs xl:text-sm font-black",
+    tdCpkValue: "py-3.5 px-1.5 xl:px-2 text-sm sm:text-base xl:text-lg font-sans lining-nums",
+    tdCpkDiff: "py-3.5 px-1.5 xl:px-2 text-xs sm:text-sm xl:text-base font-sans lining-nums",
+    tdPct: "py-3 px-1 xl:px-1.5",
+    headerPad: "px-4 py-3",
+    headerIconBox: "w-9 h-9",
+    headerIcon: "w-4 h-4",
+    hintText: "text-[10.5px] xl:text-[11.5px]",
+    varianceText: "text-[10px] xl:text-[11px] px-1.5 py-0.5",
+    pillText: "px-1.5 xl:px-2 py-0.5 text-[10.5px] xl:text-[11.5px]",
+    subtitleText: "text-[10px]",
+  },
+  presentation_wide: {
+    tableText: "text-[13px] sm:text-sm xl:text-[16px] font-sans",
+    thRow: "text-[11px] sm:text-xs",
+    thPad: "py-3 px-2.5 xl:px-4",
+    thBadge: "px-2.5 py-0.5 text-xs sm:text-[13px]",
+    tdLabel: "py-3.5 px-3 sm:px-5 text-xs sm:text-sm xl:text-base",
+    tdValue: "py-3.5 px-2.5 sm:px-4 text-sm sm:text-base xl:text-[17px] font-sans lining-nums",
+    tdValue2026Font: "font-sans lining-nums",
+    tdDiff: "py-3.5 px-2.5 sm:px-4 text-sm sm:text-base xl:text-[17px] font-sans lining-nums",
+    tdCpkLabel: "py-4 px-3 sm:px-5 text-sm sm:text-base xl:text-lg font-black",
+    tdCpkValue: "py-4 px-2.5 sm:px-4 text-lg sm:text-xl xl:text-2xl font-sans lining-nums",
+    tdCpkDiff: "py-4 px-2.5 sm:px-4 text-base sm:text-lg xl:text-xl font-sans lining-nums",
+    tdPct: "py-3.5 px-2.5 sm:px-3",
+    headerPad: "px-5 sm:px-6 py-3.5",
     headerIconBox: "w-10 h-10",
     headerIcon: "w-5 h-5",
-    hintText: "text-xs sm:text-[13px]",
-    varianceText: "text-[11.5px] sm:text-xs px-2 py-0.5",
-    pillText: "px-2.5 py-1 text-xs sm:text-[13px]",
+    hintText: "text-xs sm:text-sm",
+    varianceText: "text-xs px-2 py-0.5",
+    pillText: "px-2.5 py-1 text-xs sm:text-sm",
     subtitleText: "text-[11px]",
   },
   expanded: {
@@ -623,6 +645,7 @@ export function ExecutiveManualCard({
   baselineCard = null,
   showSavepointVariance = false,
   presentationMode = false,
+  isFullWidth = false,
   isExpanded = false,
   onToggleExpand,
   onSaveCard,
@@ -868,7 +891,9 @@ export function ExecutiveManualCard({
   const displaySize: CardDisplaySize = isExpanded
     ? "expanded"
     : presentationMode
-      ? "presentation"
+      ? isHero || isFullWidth
+        ? "presentation_wide"
+        : "presentation"
       : "default";
   const sz = CARD_SIZE_STYLES[displaySize];
   const canToggleExpand = Boolean(onToggleExpand && !editing);
@@ -1100,7 +1125,7 @@ export function ExecutiveManualCard({
                 sz.thRow
               )}
             >
-              <th className={cn("text-left align-middle w-[22%]", sz.thPad)}>ANO</th>
+              <th className={cn("text-left align-middle w-[19%]", sz.thPad)}>ANO</th>
               <th
                 className={cn(
                   "text-right align-middle bg-indigo-50/40 text-[#0B1B3F] w-[22%]",
@@ -1118,7 +1143,7 @@ export function ExecutiveManualCard({
               </th>
               <th
                 className={cn(
-                  "text-right align-middle bg-sky-50/55 text-[#081940] w-[22%]",
+                  "text-right align-middle bg-sky-50/55 text-[#081940] w-[23%]",
                   sz.thPad
                 )}
               >
@@ -1131,8 +1156,8 @@ export function ExecutiveManualCard({
                   {card.badge_2027}
                 </span>
               </th>
-              <th className={cn("text-right align-middle w-[21%]", sz.thPad)}>DIFERENÇA</th>
-              <th className={cn("text-center align-middle w-[13%]", sz.thPad)}>%</th>
+              <th className={cn("text-right align-middle w-[22%]", sz.thPad)}>DIFERENÇA</th>
+              <th className={cn("text-center align-middle w-[14%]", sz.thPad)}>%</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#0B1B3F]/[0.07]">

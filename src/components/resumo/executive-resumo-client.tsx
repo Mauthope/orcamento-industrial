@@ -1062,6 +1062,7 @@ export function ExecutiveResumoClient({
                 }
                 showSavepointVariance={!activeGroupConsolidated}
                 presentationMode={presentationMode}
+                isFullWidth={activeGroupCards.length === 1}
                 onToggleExpand={
                   presentationMode ? () => toggleExpandCard(`unit:${card.slug}`) : undefined
                 }
