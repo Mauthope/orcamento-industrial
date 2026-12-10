@@ -6,6 +6,8 @@ import {
   Check,
   Layers,
   Loader2,
+  Maximize2,
+  Minimize2,
   Pencil,
   Users,
   X,
@@ -44,9 +46,103 @@ interface ExecutiveManualCardProps {
   statusBadge?: { label: string; active: boolean };
   baselineCard?: ExecutiveManualCardRecord | null;
   showSavepointVariance?: boolean;
+  presentationMode?: boolean;
+  isExpanded?: boolean;
+  onToggleExpand?: () => void;
   onSaveCard?: (payload: ExecutiveManualCardUpsertInput) => Promise<void>;
   onRestoreAuto?: () => Promise<void>;
 }
+
+type CardDisplaySize = "default" | "presentation" | "expanded";
+
+const CARD_SIZE_STYLES: Record<
+  CardDisplaySize,
+  {
+    tableText: string;
+    thRow: string;
+    thPad: string;
+    thBadge: string;
+    tdLabel: string;
+    tdValue: string;
+    tdValue2026Font: string;
+    tdDiff: string;
+    tdCpkLabel: string;
+    tdCpkValue: string;
+    tdCpkDiff: string;
+    tdPct: string;
+    headerPad: string;
+    headerIconBox: string;
+    headerIcon: string;
+    hintText: string;
+    varianceText: string;
+    pillText: string;
+    subtitleText: string;
+  }
+> = {
+  default: {
+    tableText: "text-[10.5px] xl:text-xs",
+    thRow: "text-[10px]",
+    thPad: "py-2.5 px-1.5 xl:px-2.5",
+    thBadge: "px-1.5 xl:px-2 py-0.5 text-[10px] xl:text-[10.5px]",
+    tdLabel: "py-2.5 px-2.5 sm:px-3",
+    tdValue: "py-2 px-2 sm:px-2.5",
+    tdValue2026Font: "font-mono",
+    tdDiff: "py-2.5 px-2 sm:px-2.5",
+    tdCpkLabel: "py-2.5 px-2.5 sm:px-3 font-extrabold",
+    tdCpkValue: "py-2 px-2 sm:px-2.5 text-xs sm:text-sm font-mono",
+    tdCpkDiff: "py-2.5 px-2 sm:px-2.5 font-mono",
+    tdPct: "py-2.5 px-2",
+    headerPad: "px-4 py-3.5",
+    headerIconBox: "w-9 h-9",
+    headerIcon: "w-4 h-4",
+    hintText: "text-[11px]",
+    varianceText: "text-[10.5px] px-1.5 py-0.5",
+    pillText: "px-2 py-0.5 text-[10.5px]",
+    subtitleText: "text-[9.5px]",
+  },
+  presentation: {
+    tableText: "text-[13px] sm:text-sm xl:text-[15px] font-sans",
+    thRow: "text-[11px] sm:text-xs",
+    thPad: "py-3 px-2.5 xl:px-3.5",
+    thBadge: "px-2.5 py-0.5 text-xs sm:text-[13px]",
+    tdLabel: "py-3.5 px-3 sm:px-4 text-xs sm:text-sm",
+    tdValue: "py-3.5 px-2.5 sm:px-3.5 text-sm sm:text-[15px] font-sans lining-nums",
+    tdValue2026Font: "font-sans lining-nums",
+    tdDiff: "py-3.5 px-2.5 sm:px-3.5 text-sm sm:text-[15px] font-sans lining-nums",
+    tdCpkLabel: "py-4 px-3 sm:px-4 text-sm sm:text-base font-black",
+    tdCpkValue: "py-4 px-2.5 sm:px-3.5 text-base sm:text-lg xl:text-xl font-sans lining-nums",
+    tdCpkDiff: "py-4 px-2.5 sm:px-3.5 text-sm sm:text-base font-sans lining-nums",
+    tdPct: "py-3.5 px-2.5",
+    headerPad: "px-4 sm:px-5 py-3.5",
+    headerIconBox: "w-10 h-10",
+    headerIcon: "w-5 h-5",
+    hintText: "text-xs sm:text-[13px]",
+    varianceText: "text-[11.5px] sm:text-xs px-2 py-0.5",
+    pillText: "px-2.5 py-1 text-xs sm:text-[13px]",
+    subtitleText: "text-[11px]",
+  },
+  expanded: {
+    tableText: "text-base sm:text-lg font-sans",
+    thRow: "text-xs sm:text-sm",
+    thPad: "py-3.5 px-3.5 sm:px-5",
+    thBadge: "px-3 py-1 text-sm sm:text-base",
+    tdLabel: "py-4 sm:py-5 px-4 sm:px-6 text-sm sm:text-lg",
+    tdValue: "py-4 sm:py-5 px-3.5 sm:px-5 text-base sm:text-xl font-sans lining-nums",
+    tdValue2026Font: "font-sans lining-nums",
+    tdDiff: "py-4 sm:py-5 px-3.5 sm:px-5 text-base sm:text-xl font-sans lining-nums",
+    tdCpkLabel: "py-5 sm:py-6 px-4 sm:px-6 text-base sm:text-xl font-black",
+    tdCpkValue: "py-5 sm:py-6 px-3.5 sm:px-5 text-xl sm:text-3xl font-sans lining-nums",
+    tdCpkDiff: "py-5 sm:py-6 px-3.5 sm:px-5 text-lg sm:text-2xl font-sans lining-nums",
+    tdPct: "py-4 sm:py-5 px-3 sm:px-4",
+    headerPad: "px-5 sm:px-7 py-4 sm:py-5",
+    headerIconBox: "w-11 h-11",
+    headerIcon: "w-5 h-5",
+    hintText: "text-sm sm:text-base",
+    varianceText: "text-xs sm:text-sm px-2.5 py-0.5",
+    pillText: "px-3 py-1 text-sm sm:text-base",
+    subtitleText: "text-xs",
+  },
+};
 
 function formatEditableRateInput(val: number | null | undefined): string {
   if (val === null || val === undefined || !Number.isFinite(val)) return "";
@@ -127,9 +223,11 @@ function buildVarianceHintPair(
 function SavepointHint({
   spec,
   align = "right",
+  displaySize = "default",
 }: {
   spec: PairHintSpec | null | undefined;
   align?: "right" | "center";
+  displaySize?: CardDisplaySize;
 }) {
   if (!spec) return null;
   return (
@@ -137,7 +235,8 @@ function SavepointHint({
       <span
         title={`${spec.titlePrefix}: ${spec.text}`}
         className={cn(
-          "inline-block text-[11px] leading-tight font-bold font-sans tabular-nums lining-nums whitespace-nowrap",
+          "inline-block leading-tight font-bold font-sans tabular-nums lining-nums whitespace-nowrap",
+          CARD_SIZE_STYLES[displaySize].hintText,
           spec.changed
             ? "text-[#9A3412] bg-orange-100/90 px-1.5 py-0.5 rounded border border-orange-200/80"
             : "text-[#C2410C]"
@@ -152,9 +251,11 @@ function SavepointHint({
 function SavepointVarianceHint({
   spec,
   align = "right",
+  displaySize = "default",
 }: {
   spec: VarianceHintSpec | null | undefined;
   align?: "right" | "center";
+  displaySize?: CardDisplaySize;
 }) {
   if (!spec) return null;
   const tone =
@@ -169,7 +270,8 @@ function SavepointVarianceHint({
       <span
         title={spec.title}
         className={cn(
-          "inline-flex items-center gap-1 text-[10.5px] leading-tight font-bold font-sans tabular-nums lining-nums whitespace-nowrap px-1.5 py-0.5 rounded border",
+          "inline-flex items-center gap-1 leading-tight font-bold font-sans tabular-nums lining-nums whitespace-nowrap rounded border",
+          CARD_SIZE_STYLES[displaySize].varianceText,
           tone
         )}
       >
@@ -304,6 +406,7 @@ function ExtraCurrencyRow({
   pair,
   baselinePair,
   showSavepointVariance = false,
+  displaySize = "default",
   currencyDecimals,
   rowClassName,
   subtitleClassName,
@@ -319,11 +422,13 @@ function ExtraCurrencyRow({
   pair: ExecutiveDeltaPair;
   baselinePair?: ExecutiveDeltaPair;
   showSavepointVariance?: boolean;
+  displaySize?: CardDisplaySize;
   currencyDecimals: number;
   rowClassName: string;
   subtitleClassName?: string;
   ariaPrefix: string;
 }) {
+  const sz = CARD_SIZE_STYLES[displaySize];
   const hints = getNumericPairHints(
     pair,
     baselinePair,
@@ -333,15 +438,21 @@ function ExtraCurrencyRow({
   );
   return (
     <tr className={cn("transition-colors", rowClassName)}>
-      <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#0B1B3F] leading-tight">
+      <td className={cn("font-extrabold text-[#0B1B3F] leading-tight", sz.tdLabel)}>
         {label}
         {subtitle && (
-          <span className={cn("block text-[9.5px] font-bold", subtitleClassName)}>
+          <span className={cn("block font-bold", sz.subtitleText, subtitleClassName)}>
             {subtitle}
           </span>
         )}
       </td>
-      <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-[#4B5D82] font-mono tabular-nums whitespace-nowrap">
+      <td
+        className={cn(
+          "text-right font-semibold text-[#4B5D82] tabular-nums whitespace-nowrap",
+          sz.tdValue,
+          sz.tdValue2026Font
+        )}
+      >
         {editing ? (
           <input
             type="text"
@@ -357,9 +468,14 @@ function ExtraCurrencyRow({
         ) : (
           <span className="text-slate-400">-</span>
         )}
-        <SavepointHint spec={hints?.c2026} />
+        <SavepointHint spec={hints?.c2026} displaySize={displaySize} />
       </td>
-      <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+      <td
+        className={cn(
+          "text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap",
+          sz.tdValue
+        )}
+      >
         {editing ? (
           <input
             type="text"
@@ -375,19 +491,24 @@ function ExtraCurrencyRow({
         ) : (
           <span className="text-slate-400 font-semibold">-</span>
         )}
-        <SavepointHint spec={hints?.c2027} />
+        <SavepointHint spec={hints?.c2027} displaySize={displaySize} />
       </td>
-      <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+      <td
+        className={cn(
+          "text-right font-bold text-slate-900 tabular-nums whitespace-nowrap",
+          sz.tdDiff
+        )}
+      >
         {pair.v2027 > 0 || pair.v2026 > 0
           ? formatSignedCurrency(pair.diff, currencyDecimals)
           : "-"}
-        <SavepointHint spec={hints?.diff} />
-        <SavepointVarianceHint spec={hints?.varianceDiff} />
+        <SavepointHint spec={hints?.diff} displaySize={displaySize} />
+        <SavepointVarianceHint spec={hints?.varianceDiff} displaySize={displaySize} />
       </td>
-      <td className="py-2.5 px-2 text-center">
-        <SentimentPill pct={pair.pct} sentiment={pair.sentiment} />
-        <SavepointHint spec={hints?.pct} align="center" />
-        <SavepointVarianceHint spec={hints?.variancePct} align="center" />
+      <td className={cn("text-center", sz.tdPct)}>
+        <SentimentPill pct={pair.pct} sentiment={pair.sentiment} displaySize={displaySize} />
+        <SavepointHint spec={hints?.pct} align="center" displaySize={displaySize} />
+        <SavepointVarianceHint spec={hints?.variancePct} align="center" displaySize={displaySize} />
       </td>
     </tr>
   );
@@ -449,10 +570,12 @@ function SentimentPill({
   pct,
   sentiment,
   decimals = 1,
+  displaySize = "default",
 }: {
   pct: number | null;
   sentiment: "positive" | "negative" | "neutral";
   decimals?: number;
+  displaySize?: CardDisplaySize;
 }) {
   const tone =
     sentiment === "positive"
@@ -471,7 +594,8 @@ function SentimentPill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold border whitespace-nowrap backdrop-blur-md",
+        "inline-flex items-center gap-1 rounded-full font-bold font-sans tabular-nums lining-nums border whitespace-nowrap backdrop-blur-md",
+        CARD_SIZE_STYLES[displaySize].pillText,
         tone
       )}
     >
@@ -498,6 +622,9 @@ export function ExecutiveManualCard({
   statusBadge,
   baselineCard = null,
   showSavepointVariance = false,
+  presentationMode = false,
+  isExpanded = false,
+  onToggleExpand,
   onSaveCard,
   onRestoreAuto,
 }: ExecutiveManualCardProps) {
@@ -738,10 +865,24 @@ export function ExecutiveManualCard({
       : "ORÇAMENTO";
   const volumeRowLabel = showTons ? "TONELADA (t)" : "TONELADA (kg)";
   const activeMode = editing ? draftMode : card.metric_mode;
-  const showDepreciationRow = !isSupportArea && activeMode !== "funcionario";
+  const displaySize: CardDisplaySize = isExpanded
+    ? "expanded"
+    : presentationMode
+      ? "presentation"
+      : "default";
+  const sz = CARD_SIZE_STYLES[displaySize];
+  const canToggleExpand = Boolean(onToggleExpand && !editing);
+  const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!canToggleExpand || !onToggleExpand) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, input, select, textarea, a")) return;
+    onToggleExpand();
+  };
+  const showDepreciationRow = !presentationMode && !isSupportArea && activeMode !== "funcionario";
   const hasDepreciationValues =
     metrics.depreciation.v2027 > 0 || metrics.depreciation.v2026 > 0;
   const showCostPerKgExclDepRow =
+    !presentationMode &&
     activeMode === "tonelada" &&
     showDepreciationRow &&
     (card.card_scope === "global" ||
@@ -756,8 +897,18 @@ export function ExecutiveManualCard({
       className={cn(
         "glass-panel glass-panel-hover overflow-hidden min-w-0 flex flex-col transition-all relative",
         isHero && (heroCardClassName || "ring-1 ring-[#38BDF8]/40"),
-        editing && "ring-2 ring-[#2563EB]/60 shadow-lg"
+        editing && "ring-2 ring-[#2563EB]/60 shadow-lg",
+        canToggleExpand && !isExpanded && "cursor-pointer hover:ring-2 hover:ring-sky-400/75 hover:shadow-xl",
+        canToggleExpand && isExpanded && "cursor-pointer ring-2 ring-sky-400/80 shadow-2xl"
       )}
+      onClick={canToggleExpand ? handleCardClick : undefined}
+      title={
+        canToggleExpand
+          ? isExpanded
+            ? "Clique novamente para voltar ao lugar"
+            : "Clique para ampliar na tela"
+          : undefined
+      }
       onKeyDown={editing ? handleKeyDown : undefined}
     >
       {/* Auroras sutis por trás do vidro fosco */}
@@ -775,7 +926,8 @@ export function ExecutiveManualCard({
       {/* Cabeçalho do Card */}
       <div
         className={cn(
-          "relative z-10 px-4 py-3.5 border-b flex flex-wrap items-center justify-between gap-2",
+          "relative z-10 border-b flex flex-wrap items-center justify-between gap-2",
+          sz.headerPad,
           isHero
             ? heroHeaderClassName || "glass-navy border-[#7DD3FC]/25 text-white"
             : editing
@@ -787,20 +939,31 @@ export function ExecutiveManualCard({
           {isHero ? (
             <div
               className={cn(
-                "w-9 h-9 rounded-2xl flex items-center justify-center text-white ring-1 ring-white/30 shrink-0",
+                "rounded-2xl flex items-center justify-center text-white ring-1 ring-white/30 shrink-0",
+                sz.headerIconBox,
                 heroIconClassName ||
                   "bg-gradient-to-br from-[#00D2FF] to-[#2563EB] shadow-[0_8px_18px_-4px_rgba(0,210,255,0.45)]"
               )}
             >
-              <Layers className="w-4 h-4" />
+              <Layers className={sz.headerIcon} />
             </div>
           ) : activeMode === "funcionario" ? (
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#3730A3] to-[#818CF8] flex items-center justify-center text-white shadow-[0_8px_18px_-6px_rgba(79,70,229,0.5)] ring-2 ring-white/80 shrink-0">
-              <Users className="w-4 h-4" />
+            <div
+              className={cn(
+                "rounded-2xl bg-gradient-to-br from-[#3730A3] to-[#818CF8] flex items-center justify-center text-white shadow-[0_8px_18px_-6px_rgba(79,70,229,0.5)] ring-2 ring-white/80 shrink-0",
+                sz.headerIconBox
+              )}
+            >
+              <Users className={sz.headerIcon} />
             </div>
           ) : (
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#0F2B7B] via-[#2563EB] to-[#00D2FF] flex items-center justify-center text-white shadow-[0_8px_18px_-6px_rgba(15,43,123,0.45)] ring-2 ring-white/80 shrink-0">
-              <Building2 className="w-4 h-4" />
+            <div
+              className={cn(
+                "rounded-2xl bg-gradient-to-br from-[#0F2B7B] via-[#2563EB] to-[#00D2FF] flex items-center justify-center text-white shadow-[0_8px_18px_-6px_rgba(15,43,123,0.45)] ring-2 ring-white/80 shrink-0",
+                sz.headerIconBox
+              )}
+            >
+              <Building2 className={sz.headerIcon} />
             </div>
           )}
           {editing ? (
@@ -815,7 +978,17 @@ export function ExecutiveManualCard({
             <h3
               className={cn(
                 "font-heading font-extrabold leading-tight tracking-tight",
-                isHero ? "text-base sm:text-lg text-white" : "text-sm sm:text-base text-[#081940]"
+                isExpanded
+                  ? isHero
+                    ? "text-xl sm:text-2xl text-white"
+                    : "text-xl sm:text-2xl text-[#081940]"
+                  : presentationMode
+                    ? isHero
+                      ? "text-lg sm:text-xl text-white"
+                      : "text-base sm:text-lg text-[#081940]"
+                    : isHero
+                      ? "text-base sm:text-lg text-white"
+                      : "text-sm sm:text-base text-[#081940]"
               )}
             >
               {card.name}
@@ -824,6 +997,34 @@ export function ExecutiveManualCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {canToggleExpand && onToggleExpand && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleExpand();
+              }}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold border transition-colors cursor-pointer",
+                isHero
+                  ? "bg-white/15 hover:bg-white/25 text-white border-white/30"
+                  : "bg-white/90 hover:bg-sky-50 text-[#0F2B7B] border-sky-300/80"
+              )}
+              title={isExpanded ? "Voltar ao lugar" : "Ampliar na tela"}
+            >
+              {isExpanded ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span>Voltar</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span>Ampliar</span>
+                </>
+              )}
+            </button>
+          )}
           {statusBadge && !editing && (
             <span
               className={cn(
@@ -886,22 +1087,47 @@ export function ExecutiveManualCard({
 
       {/* Tabela 5 colunas (ANO | 2026 | 2027 | DIFERENÇA | %) */}
       <div className="relative z-10 overflow-x-auto">
-        <table className="w-full text-[10.5px] xl:text-xs border-collapse">
+        <table className={cn("w-full border-collapse", sz.tableText)}>
           <thead>
-            <tr className="border-b border-[#0B1B3F]/[0.08] bg-white/45 text-[10px] font-extrabold uppercase tracking-[0.09em] text-[#52658B]">
-              <th className="text-left align-middle py-2.5 px-2 xl:px-3 w-[22%]">ANO</th>
-              <th className="text-right align-middle py-2.5 px-1.5 xl:px-2.5 bg-indigo-50/40 text-[#0B1B3F] w-[22%]">
-                <span className="inline-block px-1.5 xl:px-2 py-0.5 rounded-full text-[10px] xl:text-[10.5px] font-bold normal-case tracking-normal border bg-white/80 text-[#3730A3] border-indigo-300/65 shadow-2xs whitespace-nowrap">
+            <tr
+              className={cn(
+                "border-b border-[#0B1B3F]/[0.08] bg-white/45 font-extrabold uppercase tracking-[0.09em] text-[#52658B]",
+                sz.thRow
+              )}
+            >
+              <th className={cn("text-left align-middle w-[22%]", sz.thPad)}>ANO</th>
+              <th
+                className={cn(
+                  "text-right align-middle bg-indigo-50/40 text-[#0B1B3F] w-[22%]",
+                  sz.thPad
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-block rounded-full font-bold normal-case tracking-normal border bg-white/80 text-[#3730A3] border-indigo-300/65 shadow-2xs whitespace-nowrap",
+                    sz.thBadge
+                  )}
+                >
                   {card.badge_2026}
                 </span>
               </th>
-              <th className="text-right align-middle py-2.5 px-1.5 xl:px-2.5 bg-sky-50/55 text-[#081940] w-[22%]">
-                <span className="inline-block px-1.5 xl:px-2 py-0.5 rounded-full text-[10px] xl:text-[10.5px] font-bold normal-case tracking-normal border bg-gradient-to-r from-[#0F2B7B]/10 to-[#00D2FF]/15 text-[#0A2463] border-sky-400/50 whitespace-nowrap">
+              <th
+                className={cn(
+                  "text-right align-middle bg-sky-50/55 text-[#081940] w-[22%]",
+                  sz.thPad
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-block rounded-full font-bold normal-case tracking-normal border bg-gradient-to-r from-[#0F2B7B]/10 to-[#00D2FF]/15 text-[#0A2463] border-sky-400/50 whitespace-nowrap",
+                    sz.thBadge
+                  )}
+                >
                   {card.badge_2027}
                 </span>
               </th>
-              <th className="text-right align-middle py-2.5 px-1.5 xl:px-2.5 w-[21%]">DIFERENÇA</th>
-              <th className="text-center align-middle py-2.5 px-1.5 xl:px-2 w-[13%]">%</th>
+              <th className={cn("text-right align-middle w-[21%]", sz.thPad)}>DIFERENÇA</th>
+              <th className={cn("text-center align-middle w-[13%]", sz.thPad)}>%</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#0B1B3F]/[0.07]">
@@ -948,14 +1174,124 @@ export function ExecutiveManualCard({
                 { showVariance: showSavepointVariance }
               );
 
+              const costPerKgRow =
+                activeMode === "tonelada" ? (
+                  <tr className="bg-gradient-to-r from-[#2563EB]/[0.09] via-[#00D2FF]/[0.08] to-white/45 hover:from-[#2563EB]/[0.13] transition-colors">
+                    <td className={cn("text-[#081940] leading-tight", sz.tdCpkLabel)}>
+                      R$ / KG
+                      {!editing && costBasis === "excl_depreciation" && (
+                        <span className={cn("block font-bold text-amber-700", sz.subtitleText)}>
+                          Base S/ Depreciação
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      className={cn(
+                        "text-right font-bold text-[#1D325E] tabular-nums whitespace-nowrap",
+                        sz.tdCpkValue
+                      )}
+                    >
+                      {editing ? (
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={draftCpk2026}
+                          onChange={(e) => setDraftCpk2026(e.target.value)}
+                          placeholder={
+                            autoRateMetrics.costPerKg.v2026 !== null
+                              ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2026)}`
+                              : "Auto"
+                          }
+                          title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
+                          className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          aria-label="R$/kg 2026 (opcional)"
+                        />
+                      ) : (
+                        formatRate(metrics.costPerKg.v2026)
+                      )}
+                      <SavepointHint spec={cpkHints?.c2026} displaySize={displaySize} />
+                    </td>
+                    <td
+                      className={cn(
+                        "text-right font-extrabold text-[#081940] bg-sky-200/35 tabular-nums whitespace-nowrap",
+                        sz.tdCpkValue
+                      )}
+                    >
+                      {editing ? (
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={draftCpk2027}
+                          onChange={(e) => setDraftCpk2027(e.target.value)}
+                          placeholder={
+                            autoRateMetrics.costPerKg.v2027 !== null
+                              ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2027)}`
+                              : "Auto"
+                          }
+                          title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
+                          className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          aria-label="R$/kg 2027 (opcional)"
+                        />
+                      ) : (
+                        formatRate(metrics.costPerKg.v2027)
+                      )}
+                      <SavepointHint spec={cpkHints?.c2027} displaySize={displaySize} />
+                    </td>
+                    <td
+                      className={cn(
+                        "text-right font-bold text-[#0B1B3F] tabular-nums whitespace-nowrap",
+                        sz.tdCpkDiff
+                      )}
+                    >
+                      {formatSignedRate(
+                        metrics.costPerKg.diff,
+                        metrics.costPerKg.v2027,
+                        metrics.costPerKg.v2026
+                      )}
+                      <SavepointHint spec={cpkHints?.diff} displaySize={displaySize} />
+                      <SavepointVarianceHint
+                        spec={cpkHints?.varianceDiff}
+                        displaySize={displaySize}
+                      />
+                    </td>
+                    <td className={cn("text-center", sz.tdPct)}>
+                      <SentimentPill
+                        pct={metrics.costPerKg.pct}
+                        sentiment={metrics.costPerKg.sentiment}
+                        decimals={2}
+                        displaySize={displaySize}
+                      />
+                      <SavepointHint
+                        spec={cpkHints?.pct}
+                        align="center"
+                        displaySize={displaySize}
+                      />
+                      <SavepointVarianceHint
+                        spec={cpkHints?.variancePct}
+                        align="center"
+                        displaySize={displaySize}
+                      />
+                    </td>
+                  </tr>
+                ) : null;
+
               return (
                 <>
+                  {/* No Modo Apresentação, R$ / KG aparece como 1ª linha da tabela */}
+                  {presentationMode && costPerKgRow}
+
                   {/* Linha 1: ORÇAMENTO */}
                   <tr className="hover:bg-white/55 transition-colors">
-                    <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#0B1B3F] leading-tight">
+                    <td className={cn("font-extrabold text-[#0B1B3F] leading-tight", sz.tdLabel)}>
                       {budgetRowLabel}
                     </td>
-                    <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-[#4B5D82] font-mono tabular-nums whitespace-nowrap">
+                    <td
+                      className={cn(
+                        "text-right font-semibold text-[#4B5D82] tabular-nums whitespace-nowrap",
+                        sz.tdValue,
+                        sz.tdValue2026Font
+                      )}
+                    >
                       {editing ? (
                         <input
                           type="text"
@@ -971,9 +1307,14 @@ export function ExecutiveManualCard({
                       ) : (
                         <span className="text-slate-400">-</span>
                       )}
-                      <SavepointHint spec={budgetHints?.c2026} />
+                      <SavepointHint spec={budgetHints?.c2026} displaySize={displaySize} />
                     </td>
-                    <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                    <td
+                      className={cn(
+                        "text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap",
+                        sz.tdValue
+                      )}
+                    >
                       {editing ? (
                         <input
                           type="text"
@@ -989,19 +1330,39 @@ export function ExecutiveManualCard({
                       ) : (
                         <span className="text-slate-400 font-semibold">-</span>
                       )}
-                      <SavepointHint spec={budgetHints?.c2027} />
+                      <SavepointHint spec={budgetHints?.c2027} displaySize={displaySize} />
                     </td>
-                    <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                    <td
+                      className={cn(
+                        "text-right font-bold text-slate-900 tabular-nums whitespace-nowrap",
+                        sz.tdDiff
+                      )}
+                    >
                       {metrics.budget.v2027 > 0 || metrics.budget.v2026 > 0
                         ? formatSignedCurrency(metrics.budget.diff, currencyDecimals)
                         : "-"}
-                      <SavepointHint spec={budgetHints?.diff} />
-                      <SavepointVarianceHint spec={budgetHints?.varianceDiff} />
+                      <SavepointHint spec={budgetHints?.diff} displaySize={displaySize} />
+                      <SavepointVarianceHint
+                        spec={budgetHints?.varianceDiff}
+                        displaySize={displaySize}
+                      />
                     </td>
-                    <td className="py-2.5 px-2 text-center">
-                      <SentimentPill pct={metrics.budget.pct} sentiment={metrics.budget.sentiment} />
-                      <SavepointHint spec={budgetHints?.pct} align="center" />
-                      <SavepointVarianceHint spec={budgetHints?.variancePct} align="center" />
+                    <td className={cn("text-center", sz.tdPct)}>
+                      <SentimentPill
+                        pct={metrics.budget.pct}
+                        sentiment={metrics.budget.sentiment}
+                        displaySize={displaySize}
+                      />
+                      <SavepointHint
+                        spec={budgetHints?.pct}
+                        align="center"
+                        displaySize={displaySize}
+                      />
+                      <SavepointVarianceHint
+                        spec={budgetHints?.variancePct}
+                        align="center"
+                        displaySize={displaySize}
+                      />
                     </td>
                   </tr>
 
@@ -1018,6 +1379,7 @@ export function ExecutiveManualCard({
                       pair={metrics.supportAreas}
                       baselinePair={baselineMetrics?.supportAreas}
                       showSavepointVariance={showSavepointVariance}
+                      displaySize={displaySize}
                       currencyDecimals={currencyDecimals}
                       rowClassName="bg-violet-50/35 hover:bg-violet-50/60"
                       subtitleClassName="text-violet-700"
@@ -1037,6 +1399,7 @@ export function ExecutiveManualCard({
                       pair={metrics.reclamatoria}
                       baselinePair={baselineMetrics?.reclamatoria}
                       showSavepointVariance={showSavepointVariance}
+                      displaySize={displaySize}
                       currencyDecimals={currencyDecimals}
                       rowClassName="bg-purple-50/35 hover:bg-purple-50/60"
                       ariaPrefix="Reclamatória"
@@ -1047,10 +1410,15 @@ export function ExecutiveManualCard({
                   {activeMode === "tonelada" && (
                     <>
                       <tr className="hover:bg-slate-50/60 transition-colors">
-                        <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-900 leading-tight">
+                        <td className={cn("font-black text-slate-900 leading-tight", sz.tdLabel)}>
                           {volumeRowLabel}
                         </td>
-                        <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                        <td
+                          className={cn(
+                            "text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap",
+                            sz.tdValue
+                          )}
+                        >
                           {editing ? (
                             <input
                               type="text"
@@ -1068,9 +1436,14 @@ export function ExecutiveManualCard({
                           ) : (
                             <span className="text-slate-400">-</span>
                           )}
-                          <SavepointHint spec={volumeHints?.c2026} />
+                          <SavepointHint spec={volumeHints?.c2026} displaySize={displaySize} />
                         </td>
-                        <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                        <td
+                          className={cn(
+                            "text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap",
+                            sz.tdValue
+                          )}
+                        >
                           {editing ? (
                             <input
                               type="text"
@@ -1088,95 +1461,43 @@ export function ExecutiveManualCard({
                           ) : (
                             <span className="text-slate-400 font-semibold">-</span>
                           )}
-                          <SavepointHint spec={volumeHints?.c2027} />
+                          <SavepointHint spec={volumeHints?.c2027} displaySize={displaySize} />
                         </td>
-                        <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                        <td
+                          className={cn(
+                            "text-right font-bold text-slate-900 tabular-nums whitespace-nowrap",
+                            sz.tdDiff
+                          )}
+                        >
                           {metrics.volumeKg.v2027 > 0 || metrics.volumeKg.v2026 > 0
                             ? formatSignedKg(metrics.volumeKg.diff, showTons)
                             : "-"}
-                          <SavepointHint spec={volumeHints?.diff} />
-                          <SavepointVarianceHint spec={volumeHints?.varianceDiff} />
+                          <SavepointHint spec={volumeHints?.diff} displaySize={displaySize} />
+                          <SavepointVarianceHint
+                            spec={volumeHints?.varianceDiff}
+                            displaySize={displaySize}
+                          />
                         </td>
-                        <td className="py-2.5 px-2 text-center">
+                        <td className={cn("text-center", sz.tdPct)}>
                           <SentimentPill
                             pct={metrics.volumeKg.pct}
                             sentiment={metrics.volumeKg.sentiment}
+                            displaySize={displaySize}
                           />
-                          <SavepointHint spec={volumeHints?.pct} align="center" />
-                          <SavepointVarianceHint spec={volumeHints?.variancePct} align="center" />
+                          <SavepointHint
+                            spec={volumeHints?.pct}
+                            align="center"
+                            displaySize={displaySize}
+                          />
+                          <SavepointVarianceHint
+                            spec={volumeHints?.variancePct}
+                            align="center"
+                            displaySize={displaySize}
+                          />
                         </td>
                       </tr>
 
-                      <tr className="bg-gradient-to-r from-[#2563EB]/[0.07] via-[#00D2FF]/[0.06] to-white/40 hover:from-[#2563EB]/[0.11] transition-colors">
-                        <td className="py-2.5 px-2.5 sm:px-3 font-extrabold text-[#081940] leading-tight">
-                          R$ / KG
-                          {!editing && costBasis === "excl_depreciation" && (
-                            <span className="block text-[10px] font-bold text-amber-700">
-                              Base S/ Depreciação
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2 px-2 sm:px-2.5 text-right font-bold text-xs sm:text-sm text-[#1D325E] font-mono tabular-nums whitespace-nowrap">
-                          {editing ? (
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={draftCpk2026}
-                              onChange={(e) => setDraftCpk2026(e.target.value)}
-                              placeholder={
-                                autoRateMetrics.costPerKg.v2026 !== null
-                                  ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2026)}`
-                                  : "Auto"
-                              }
-                              title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
-                              className="w-full text-right font-bold text-xs bg-white border border-slate-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                              aria-label="R$/kg 2026 (opcional)"
-                            />
-                          ) : (
-                            formatRate(metrics.costPerKg.v2026)
-                          )}
-                          <SavepointHint spec={cpkHints?.c2026} />
-                        </td>
-                        <td className="py-2 px-2 sm:px-2.5 text-right font-extrabold text-xs sm:text-sm text-[#081940] bg-sky-200/30 font-mono tabular-nums whitespace-nowrap">
-                          {editing ? (
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={draftCpk2027}
-                              onChange={(e) => setDraftCpk2027(e.target.value)}
-                              placeholder={
-                                autoRateMetrics.costPerKg.v2027 !== null
-                                  ? `Auto: ${formatRate(autoRateMetrics.costPerKg.v2027)}`
-                                  : "Auto"
-                              }
-                              title="Opcional: deixe em branco para cálculo automático (Orçamento ÷ Tonelada)"
-                              className="w-full text-right font-bold text-xs bg-white border border-sky-300 rounded-md px-1.5 py-1 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                              aria-label="R$/kg 2027 (opcional)"
-                            />
-                          ) : (
-                            formatRate(metrics.costPerKg.v2027)
-                          )}
-                          <SavepointHint spec={cpkHints?.c2027} />
-                        </td>
-                        <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-[#0B1B3F] font-mono tabular-nums whitespace-nowrap">
-                          {formatSignedRate(
-                            metrics.costPerKg.diff,
-                            metrics.costPerKg.v2027,
-                            metrics.costPerKg.v2026
-                          )}
-                          <SavepointHint spec={cpkHints?.diff} />
-                          <SavepointVarianceHint spec={cpkHints?.varianceDiff} />
-                        </td>
-                        <td className="py-2.5 px-2 text-center">
-                          <SentimentPill
-                            pct={metrics.costPerKg.pct}
-                            sentiment={metrics.costPerKg.sentiment}
-                            decimals={2}
-                          />
-                          <SavepointHint spec={cpkHints?.pct} align="center" />
-                          <SavepointVarianceHint spec={cpkHints?.variancePct} align="center" />
-                        </td>
-                      </tr>
+                      {!presentationMode && costPerKgRow}
 
                       {showCostPerKgExclDepRow && (
                         <tr className="bg-amber-50/35 hover:bg-amber-50/60 transition-colors">
@@ -1254,11 +1575,18 @@ export function ExecutiveManualCard({
                   {/* Linha 2B: CUSTO FUNCIONÁRIO (Áreas de apoio) */}
                   {activeMode === "funcionario" && (
                     <tr className="bg-violet-50/35 hover:bg-violet-50/60 transition-colors">
-                      <td className="py-2.5 px-2.5 sm:px-3 font-black text-slate-950 leading-tight">
+                      <td className={cn("font-black text-slate-950 leading-tight", sz.tdLabel)}>
                         CUSTO FUNCIONÁRIO
-                        <span className="block text-[10px] font-bold text-violet-700">R$ / func.</span>
+                        <span className={cn("block font-bold text-violet-700", sz.subtitleText)}>
+                          R$ / func.
+                        </span>
                       </td>
-                      <td className="py-2 px-2 sm:px-2.5 text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                      <td
+                        className={cn(
+                          "text-right font-semibold text-slate-700 tabular-nums whitespace-nowrap",
+                          sz.tdValue
+                        )}
+                      >
                         {editing ? (
                           <input
                             type="text"
@@ -1274,9 +1602,14 @@ export function ExecutiveManualCard({
                         ) : (
                           <span className="text-slate-400">-</span>
                         )}
-                        <SavepointHint spec={employeeHints?.c2026} />
+                        <SavepointHint spec={employeeHints?.c2026} displaySize={displaySize} />
                       </td>
-                      <td className="py-2 px-2 sm:px-2.5 text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap">
+                      <td
+                        className={cn(
+                          "text-right font-black text-slate-950 bg-sky-50/40 tabular-nums whitespace-nowrap",
+                          sz.tdValue
+                        )}
+                      >
                         {editing ? (
                           <input
                             type="text"
@@ -1292,22 +1625,39 @@ export function ExecutiveManualCard({
                         ) : (
                           <span className="text-slate-400 font-semibold">-</span>
                         )}
-                        <SavepointHint spec={employeeHints?.c2027} />
+                        <SavepointHint spec={employeeHints?.c2027} displaySize={displaySize} />
                       </td>
-                      <td className="py-2.5 px-2 sm:px-2.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                      <td
+                        className={cn(
+                          "text-right font-bold text-slate-900 tabular-nums whitespace-nowrap",
+                          sz.tdDiff
+                        )}
+                      >
                         {metrics.employeeCost.v2027 > 0 || metrics.employeeCost.v2026 > 0
                           ? formatSignedCurrency(metrics.employeeCost.diff)
                           : "-"}
-                        <SavepointHint spec={employeeHints?.diff} />
-                        <SavepointVarianceHint spec={employeeHints?.varianceDiff} />
+                        <SavepointHint spec={employeeHints?.diff} displaySize={displaySize} />
+                        <SavepointVarianceHint
+                          spec={employeeHints?.varianceDiff}
+                          displaySize={displaySize}
+                        />
                       </td>
-                      <td className="py-2.5 px-2 text-center">
+                      <td className={cn("text-center", sz.tdPct)}>
                         <SentimentPill
                           pct={metrics.employeeCost.pct}
                           sentiment={metrics.employeeCost.sentiment}
+                          displaySize={displaySize}
                         />
-                        <SavepointHint spec={employeeHints?.pct} align="center" />
-                        <SavepointVarianceHint spec={employeeHints?.variancePct} align="center" />
+                        <SavepointHint
+                          spec={employeeHints?.pct}
+                          align="center"
+                          displaySize={displaySize}
+                        />
+                        <SavepointVarianceHint
+                          spec={employeeHints?.variancePct}
+                          align="center"
+                          displaySize={displaySize}
+                        />
                       </td>
                     </tr>
                   )}

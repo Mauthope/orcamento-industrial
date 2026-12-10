@@ -12,6 +12,7 @@ import {
   Maximize2,
   Minimize2,
   Package,
+  Presentation,
   RefreshCw,
   Scale,
   Sprout,
@@ -173,6 +174,8 @@ export function ExecutiveResumoClient({
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [presentationMode, setPresentationMode] = useState<boolean>(false);
+  const [expandedCardKey, setExpandedCardKey] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const refreshLatestCards = async () => {
@@ -195,8 +198,14 @@ export function ExecutiveResumoClient({
       setIsFullscreen(Boolean(document.fullscreenElement));
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.fullscreenElement) {
-        setIsFullscreen(false);
+      if (e.key === "Escape") {
+        if (expandedCardKey !== null) {
+          setExpandedCardKey(null);
+          return;
+        }
+        if (!document.fullscreenElement) {
+          setIsFullscreen(false);
+        }
       }
     };
     document.addEventListener("fullscreenchange", handleFullscreenChange);
@@ -205,24 +214,48 @@ export function ExecutiveResumoClient({
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [expandedCardKey]);
+
+  const enterFullscreen = async () => {
+    setIsFullscreen(true);
+    const el = containerRef.current;
+    if (el?.requestFullscreen && !document.fullscreenElement) {
+      await el.requestFullscreen().catch(() => {
+        // Fallback: mesmo sem Fullscreen nativo, oculta header/footer
+      });
+    }
+  };
+
+  const exitFullscreen = async () => {
+    setIsFullscreen(false);
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+    }
+  };
 
   const toggleFullscreen = async () => {
     if (isFullscreen || document.fullscreenElement) {
-      setIsFullscreen(false);
-      if (document.fullscreenElement) {
-        await document.exitFullscreen().catch(() => {});
-      }
+      await exitFullscreen();
       return;
     }
+    await enterFullscreen();
+  };
 
-    setIsFullscreen(true);
-    const el = containerRef.current;
-    if (el?.requestFullscreen) {
-      await el.requestFullscreen().catch(() => {
-        // Fallback: mesmo sem Fullscreen nativo, mantém modo apresentação sem header/footer
-      });
+  const togglePresentationMode = async () => {
+    if (presentationMode) {
+      setPresentationMode(false);
+      setExpandedCardKey(null);
+      await exitFullscreen();
+      return;
     }
+    setPresentationMode(true);
+    setExpandedCardKey(null);
+    await enterFullscreen();
+  };
+
+  const toggleExpandCard = (cardKey: string) => {
+    if (!presentationMode) return;
+    setExpandedCardKey((prev) => (prev === cardKey ? null : cardKey));
   };
 
   const activeGroupMeta = useMemo(
@@ -253,6 +286,69 @@ export function ExecutiveResumoClient({
     globalAutoTotals,
     globalCard,
   } = liveView;
+
+  const expandedCardConfig = useMemo(() => {
+    if (!presentationMode || !expandedCardKey) return null;
+
+    if (expandedCardKey === "global") {
+      return {
+        card: globalCard,
+        baselineCard: baselineView?.globalCard ?? null,
+        showSavepointVariance: true,
+        isHero: true,
+        statusBadge: savedGlobalCard?.manual_override
+          ? { label: "Editado manualmente", active: true }
+          : undefined,
+      };
+    }
+
+    if (expandedCardKey === "group-consolidated" && activeGroupConsolidated) {
+      return {
+        card: activeGroupConsolidated,
+        baselineCard: baselineView?.activeGroupConsolidated ?? null,
+        showSavepointVariance: true,
+        isHero: true,
+        heroCardClassName: GROUP_VISUAL_THEMES[selectedGroup].consolidatedCard,
+        heroHeaderClassName: GROUP_VISUAL_THEMES[selectedGroup].consolidatedHeader,
+        heroIconClassName: GROUP_VISUAL_THEMES[selectedGroup].consolidatedIcon,
+        statusBadge: savedGroupConsolidated?.manual_override
+          ? { label: "Editado manualmente", active: true }
+          : undefined,
+      };
+    }
+
+    if (expandedCardKey.startsWith("unit:")) {
+      const targetSlug = expandedCardKey.slice(5);
+      const unitCard = activeGroupCards.find((c) => c.slug === targetSlug);
+      if (!unitCard) return null;
+      return {
+        card: unitCard,
+        baselineCard: baselineView
+          ? (baselineView.unitCardsBySlug.get(unitCard.slug) ?? makeZeroedBaselineCard(unitCard))
+          : null,
+        showSavepointVariance: !activeGroupConsolidated,
+        isHero: false,
+        statusBadge: isTrabalhistaCard(unitCard)
+          ? includeTrabalhista
+            ? { label: "c/ Trabalhista (nos totais)", active: true }
+            : { label: "Fora dos totais (ative c/ Trabalhista)", active: false }
+          : undefined,
+      };
+    }
+
+    return null;
+  }, [
+    presentationMode,
+    expandedCardKey,
+    globalCard,
+    baselineView,
+    savedGlobalCard,
+    activeGroupConsolidated,
+    selectedGroup,
+    savedGroupConsolidated,
+    activeGroupCards,
+    includeTrabalhista,
+  ]);
 
   const globalMetrics = useMemo(
     () => computeExecutiveCardMetrics(globalCard, costBasis),
@@ -476,7 +572,33 @@ export function ExecutiveResumoClient({
               <span className="hidden sm:inline">Atualizar</span>
             </button>
 
-            {/* Tela Cheia (Modo Apresentação) */}
+            {/* Modo Apresentação (otimizado + tela cheia) */}
+            <button
+              type="button"
+              onClick={() => {
+                void togglePresentationMode();
+              }}
+              className={cn(
+                "glossy-pill px-3.5 py-2 text-xs gap-1.5 cursor-pointer",
+                presentationMode ? "glossy-pill-blue" : "glossy-pill-white"
+              )}
+              title={
+                presentationMode
+                  ? "Desativar Modo Apresentação e voltar à visualização completa"
+                  : "Ativar Modo Apresentação (tela cheia, R$/kg em destaque, fontes maiores e clique para ampliar quadros)"
+              }
+              aria-pressed={presentationMode}
+            >
+              <Presentation
+                className={cn(
+                  "w-4 h-4",
+                  presentationMode ? "text-white" : "text-[#2563EB]"
+                )}
+              />
+              <span>{presentationMode ? "Sair Apresentação" : "Modo Apresentação"}</span>
+            </button>
+
+            {/* Tela Cheia (apenas expande tela mantendo layout atual) */}
             <button
               type="button"
               onClick={() => {
@@ -484,9 +606,9 @@ export function ExecutiveResumoClient({
               }}
               className={cn(
                 "glossy-pill px-3.5 py-2 text-xs gap-1.5 cursor-pointer",
-                isFullscreen ? "glossy-pill-navy" : "glossy-pill-white"
+                isFullscreen && !presentationMode ? "glossy-pill-navy" : "glossy-pill-white"
               )}
-              title={isFullscreen ? "Sair da tela cheia (Esc)" : "Expandir em tela cheia para apresentação"}
+              title={isFullscreen ? "Sair da tela cheia (Esc)" : "Expandir apenas em tela cheia"}
               aria-pressed={isFullscreen}
             >
               {isFullscreen ? (
@@ -504,8 +626,14 @@ export function ExecutiveResumoClient({
             </div>
           </div>
 
-          {((showComparativo && baselineSnapshot) || feedbackMsg) && (
+          {(presentationMode || (showComparativo && baselineSnapshot) || feedbackMsg) && (
             <div className="flex items-center gap-2 flex-wrap pt-0.5 border-t border-slate-200/70">
+              {presentationMode && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-50 text-[#1D4ED8] border border-blue-300">
+                  <Presentation className="w-3.5 h-3.5" />
+                  Modo Apresentação ativo • R$/kg em 1º • Clique em qualquer quadro para ampliar
+                </span>
+              )}
               {showComparativo && baselineSnapshot && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-50 text-[#C2410C] border border-orange-300">
                   <span className="h-2 w-2 rounded-full bg-[#EA580C]" />
@@ -525,9 +653,17 @@ export function ExecutiveResumoClient({
         {/* KPIs Executivos + Consolidado Geral (editável manualmente) */}
         {showGlobalConsolidated && (
           <section className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+            <div
+              className={cn(
+                "grid gap-4 sm:gap-5",
+                presentationMode
+                  ? "grid-cols-1 md:grid-cols-3"
+                  : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+              )}
+            >
               <MetricCard
                 title="Custo Médio (R$/kg)"
+                presentationMode={presentationMode}
                 value={
                   globalMetrics.costPerKg.v2027 !== null
                     ? formatUnitCurrency(globalMetrics.costPerKg.v2027, "kg")
@@ -555,6 +691,7 @@ export function ExecutiveResumoClient({
 
               <MetricCard
                 title="Gasto Consolidado"
+                presentationMode={presentationMode}
                 value={
                   globalMetrics.budget.v2027 > 0
                     ? formatCompactCurrency(globalMetrics.budget.v2027)
@@ -582,6 +719,7 @@ export function ExecutiveResumoClient({
 
               <MetricCard
                 title="Volume do Escopo"
+                presentationMode={presentationMode}
                 value={
                   globalMetrics.volumeKg.v2027 > 0
                     ? formatWeightKg(globalMetrics.volumeKg.v2027)
@@ -607,32 +745,34 @@ export function ExecutiveResumoClient({
                 }`}
               />
 
-              <MetricCard
-                title="Custo S/ Depreciação"
-                value={
-                  globalNoDepMetrics.costPerKg.v2027 !== null
-                    ? formatUnitCurrency(globalNoDepMetrics.costPerKg.v2027, "kg")
-                    : "-"
-                }
-                comparisonText={
-                  baselineGlobalNoDepMetrics
-                    ? baselineGlobalNoDepMetrics.costPerKg.v2027 !== null
-                      ? formatUnitCurrency(baselineGlobalNoDepMetrics.costPerKg.v2027, "kg")
+              {!presentationMode && (
+                <MetricCard
+                  title="Custo S/ Depreciação"
+                  value={
+                    globalNoDepMetrics.costPerKg.v2027 !== null
+                      ? formatUnitCurrency(globalNoDepMetrics.costPerKg.v2027, "kg")
                       : "-"
-                    : undefined
-                }
-                icon={Package}
-                accentColor="amber"
-                trend={{
-                  value: `${formatDeltaPct(globalNoDepMetrics.costPerKg.pct)} vs Ano 2026`,
-                  sentiment: globalNoDepMetrics.costPerKg.sentiment,
-                }}
-                subtitle={`Base Ano 2026: ${
-                  globalNoDepMetrics.costPerKg.v2026 !== null
-                    ? formatUnitCurrency(globalNoDepMetrics.costPerKg.v2026, "kg")
-                    : "-"
-                }`}
-              />
+                  }
+                  comparisonText={
+                    baselineGlobalNoDepMetrics
+                      ? baselineGlobalNoDepMetrics.costPerKg.v2027 !== null
+                        ? formatUnitCurrency(baselineGlobalNoDepMetrics.costPerKg.v2027, "kg")
+                        : "-"
+                      : undefined
+                  }
+                  icon={Package}
+                  accentColor="amber"
+                  trend={{
+                    value: `${formatDeltaPct(globalNoDepMetrics.costPerKg.pct)} vs Ano 2026`,
+                    sentiment: globalNoDepMetrics.costPerKg.sentiment,
+                  }}
+                  subtitle={`Base Ano 2026: ${
+                    globalNoDepMetrics.costPerKg.v2026 !== null
+                      ? formatUnitCurrency(globalNoDepMetrics.costPerKg.v2026, "kg")
+                      : "-"
+                  }`}
+                />
+              )}
             </div>
 
             <ExecutiveManualCard
@@ -640,6 +780,8 @@ export function ExecutiveResumoClient({
               card={globalCard}
               baselineCard={baselineView?.globalCard ?? null}
               showSavepointVariance
+              presentationMode={presentationMode}
+              onToggleExpand={presentationMode ? () => toggleExpandCard("global") : undefined}
               costBasis={costBasis}
               showTons={showTons}
               isHero
@@ -712,7 +854,10 @@ export function ExecutiveResumoClient({
               <button
                 key={group.key}
                 type="button"
-                onClick={() => setSelectedGroup(group.key)}
+                onClick={() => {
+                  setSelectedGroup(group.key);
+                  setExpandedCardKey(null);
+                }}
                 aria-pressed={isSelected}
                 className={cn(
                   "text-left rounded-[22px] p-4 border transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[126px] group",
@@ -749,25 +894,29 @@ export function ExecutiveResumoClient({
                 <div className="mt-3">
                   <p
                     className={cn(
-                      "font-heading font-black text-lg leading-tight",
+                      "font-heading font-black leading-tight",
+                      presentationMode ? "text-xl" : "text-lg",
                       isSelected ? "text-white" : "text-slate-950"
                     )}
                   >
                     {group.label}
                   </p>
-                  <p
-                    className={cn(
-                      "text-[11px] font-semibold mt-0.5 line-clamp-2",
-                      isSelected ? "text-white/80" : "text-slate-500"
-                    )}
-                  >
-                    {group.shortSubtitle}
-                  </p>
+                  {!presentationMode && (
+                    <p
+                      className={cn(
+                        "text-[11px] font-semibold mt-0.5 line-clamp-2",
+                        isSelected ? "text-white/80" : "text-slate-500"
+                      )}
+                    >
+                      {group.shortSubtitle}
+                    </p>
+                  )}
                 </div>
 
                 <div
                   className={cn(
-                    "mt-2.5 pt-2 border-t text-[11px] font-black tabular-nums flex items-start justify-between gap-2",
+                    "mt-2.5 pt-2 border-t font-black font-sans tabular-nums lining-nums flex items-start justify-between gap-2",
+                    presentationMode ? "text-sm" : "text-[11px]",
                     isSelected
                       ? "border-white/15 text-white/95"
                       : "border-slate-100 text-slate-700"
@@ -817,6 +966,10 @@ export function ExecutiveResumoClient({
               card={activeGroupConsolidated}
               baselineCard={baselineView?.activeGroupConsolidated ?? null}
               showSavepointVariance
+              presentationMode={presentationMode}
+              onToggleExpand={
+                presentationMode ? () => toggleExpandCard("group-consolidated") : undefined
+              }
               costBasis={costBasis}
               showTons={showTons}
               isHero
@@ -892,7 +1045,9 @@ export function ExecutiveResumoClient({
             className={cn(
               "grid gap-4",
               activeGroupCards.length === 1
-                ? "grid-cols-1 max-w-4xl"
+                ? presentationMode
+                  ? "grid-cols-1"
+                  : "grid-cols-1 max-w-4xl"
                 : "grid-cols-1 lg:grid-cols-2"
             )}
           >
@@ -906,6 +1061,10 @@ export function ExecutiveResumoClient({
                     : null
                 }
                 showSavepointVariance={!activeGroupConsolidated}
+                presentationMode={presentationMode}
+                onToggleExpand={
+                  presentationMode ? () => toggleExpandCard(`unit:${card.slug}`) : undefined
+                }
                 costBasis={costBasis}
                 showTons={showTons}
                 editable={RESUMO_EDITING_ENABLED}
@@ -938,6 +1097,42 @@ export function ExecutiveResumoClient({
       </main>
 
       {!isFullscreen && <AppFooter />}
+
+      {/* Overlay Spotlight para quadro expandido no Modo Apresentação */}
+      {presentationMode && expandedCardConfig && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Visualização ampliada: ${expandedCardConfig.card.name}`}
+          onClick={() => setExpandedCardKey(null)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-8 overflow-y-auto overscroll-contain animate-in fade-in duration-150"
+        >
+          <div
+            className="w-full max-w-5xl my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <ExecutiveManualCard
+              card={expandedCardConfig.card}
+              baselineCard={expandedCardConfig.baselineCard}
+              showSavepointVariance={expandedCardConfig.showSavepointVariance}
+              isHero={expandedCardConfig.isHero}
+              heroCardClassName={expandedCardConfig.heroCardClassName}
+              heroHeaderClassName={expandedCardConfig.heroHeaderClassName}
+              heroIconClassName={expandedCardConfig.heroIconClassName}
+              statusBadge={expandedCardConfig.statusBadge}
+              presentationMode
+              isExpanded
+              onToggleExpand={() => setExpandedCardKey(null)}
+              costBasis={costBasis}
+              showTons={showTons}
+              editable={false}
+            />
+          </div>
+          <p className="mt-3 text-center text-xs sm:text-sm font-bold text-white/85 select-none">
+            Clique novamente no quadro, fora dele ou pressione Esc para voltar ao lugar
+          </p>
+        </div>
+      )}
     </div>
   );
 }

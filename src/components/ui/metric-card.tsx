@@ -14,6 +14,7 @@ interface MetricCardProps {
     sentiment?: "positive" | "negative" | "neutral";
   };
   accentColor?: "cyan" | "violet" | "emerald" | "amber" | "rose";
+  presentationMode?: boolean;
   className?: string;
   children?: React.ReactNode;
 }
@@ -50,6 +51,7 @@ export function MetricCard({
   icon: Icon,
   trend,
   accentColor = "cyan",
+  presentationMode = false,
   className,
   children,
 }: MetricCardProps) {
@@ -72,7 +74,8 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        "glass-panel glass-panel-hover p-4 sm:p-5 relative overflow-hidden h-full flex flex-col justify-between min-w-0",
+        "glass-panel glass-panel-hover relative overflow-hidden h-full flex flex-col justify-between min-w-0",
+        presentationMode ? "p-5 sm:p-6" : "p-4 sm:p-5",
         className
       )}
     >
@@ -90,19 +93,36 @@ export function MetricCard({
 
       <div className="relative z-10">
         <div className="flex items-center justify-between gap-2.5 mb-3">
-          <span className="text-[11px] uppercase tracking-[0.11em] font-extrabold text-[#4B5D82] truncate">
+          <span
+            className={cn(
+              "uppercase font-extrabold text-[#4B5D82] truncate",
+              presentationMode
+                ? "text-xs sm:text-[13px] tracking-[0.12em]"
+                : "text-[11px] tracking-[0.11em]"
+            )}
+          >
             {title}
           </span>
           <div
             style={{ background: theme.iconGrad }}
-            className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 text-white shadow-[0_10px_22px_-6px_rgba(15,43,123,0.45)] ring-2 ring-white/80"
+            className={cn(
+              "rounded-2xl flex items-center justify-center shrink-0 text-white shadow-[0_10px_22px_-6px_rgba(15,43,123,0.45)] ring-2 ring-white/80",
+              presentationMode ? "w-11 h-11" : "w-10 h-10"
+            )}
           >
-            <Icon className="w-4 h-4 stroke-[2.3]" />
+            <Icon className={cn("stroke-[2.3]", presentationMode ? "w-5 h-5" : "w-4 h-4")} />
           </div>
         </div>
 
         {typeof value === "string" || typeof value === "number" ? (
-          <div className="text-xl sm:text-2xl lg:text-[1.85rem] font-extrabold font-heading text-[#081940] mb-1.5 tracking-tight tabular-nums break-words">
+          <div
+            className={cn(
+              "font-extrabold text-[#081940] mb-1.5 tracking-tight tabular-nums lining-nums break-words",
+              presentationMode
+                ? "text-2xl sm:text-3xl lg:text-[2.25rem] font-sans leading-tight"
+                : "text-xl sm:text-2xl lg:text-[1.85rem] font-heading"
+            )}
+          >
             {value}
           </div>
         ) : (
@@ -111,7 +131,10 @@ export function MetricCard({
 
         {comparisonText && (
           <div
-            className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-orange-50/95 border border-orange-200/90 px-2.5 py-0.5 text-[11px] font-bold text-[#C2410C] font-sans tabular-nums lining-nums shadow-2xs"
+            className={cn(
+              "mb-2 inline-flex items-center gap-1.5 rounded-full bg-orange-50/95 border border-orange-200/90 font-bold text-[#C2410C] font-sans tabular-nums lining-nums shadow-2xs",
+              presentationMode ? "px-3 py-1 text-xs sm:text-sm" : "px-2.5 py-0.5 text-[11px]"
+            )}
             title={comparisonTitle ?? "Valor salvo no Savepoint"}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-[#EA580C] shrink-0" />
@@ -124,7 +147,8 @@ export function MetricCard({
             {trend && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 font-bold px-2.5 py-0.5 rounded-full text-[11px] border backdrop-blur-md",
+                  "inline-flex items-center gap-1.5 font-bold rounded-full border backdrop-blur-md",
+                  presentationMode ? "px-3 py-1 text-xs sm:text-sm" : "px-2.5 py-0.5 text-[11px]",
                   sentimentClass
                 )}
               >
@@ -133,7 +157,12 @@ export function MetricCard({
               </span>
             )}
             {subtitle && (
-              <span className="text-xs text-[#52658B] font-semibold leading-snug">
+              <span
+                className={cn(
+                  "text-[#52658B] font-semibold leading-snug",
+                  presentationMode ? "text-xs sm:text-sm" : "text-xs"
+                )}
+              >
                 {subtitle}
               </span>
             )}
