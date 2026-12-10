@@ -1105,10 +1105,10 @@ export function ExecutiveResumoClient({
           aria-modal="true"
           aria-label={`Visualização ampliada: ${expandedCardConfig.card.name}`}
           onClick={() => setExpandedCardKey(null)}
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-8 overflow-y-auto overscroll-contain animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-[#DDE9F8]/80 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-6 overflow-y-auto overscroll-contain animate-in fade-in duration-150"
         >
           <div
-            className="w-full max-w-5xl my-auto"
+            className="w-[95vw] max-w-[1380px] my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <ExecutiveManualCard
@@ -1128,7 +1128,7 @@ export function ExecutiveResumoClient({
               editable={false}
             />
           </div>
-          <p className="mt-3 text-center text-xs sm:text-sm font-bold text-white/85 select-none">
+          <p className="mt-4 text-center text-xs sm:text-sm font-extrabold text-[#0F2B7B] bg-white/90 px-4 py-1.5 rounded-full border border-sky-200/90 shadow-xs select-none">
             Clique novamente no quadro, fora dele ou pressione Esc para voltar ao lugar
           </p>
         </div>

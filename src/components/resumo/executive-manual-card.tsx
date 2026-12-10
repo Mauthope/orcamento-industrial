@@ -122,25 +122,25 @@ const CARD_SIZE_STYLES: Record<
     subtitleText: "text-[11px]",
   },
   expanded: {
-    tableText: "text-base sm:text-lg font-sans",
-    thRow: "text-xs sm:text-sm",
-    thPad: "py-3.5 px-3.5 sm:px-5",
-    thBadge: "px-3 py-1 text-sm sm:text-base",
-    tdLabel: "py-4 sm:py-5 px-4 sm:px-6 text-sm sm:text-lg",
-    tdValue: "py-4 sm:py-5 px-3.5 sm:px-5 text-base sm:text-xl font-sans lining-nums",
+    tableText: "text-lg sm:text-xl font-sans",
+    thRow: "text-sm sm:text-base",
+    thPad: "py-4 px-4 sm:px-6",
+    thBadge: "px-3.5 py-1 text-base sm:text-lg",
+    tdLabel: "py-5 sm:py-6 px-5 sm:px-7 text-base sm:text-xl",
+    tdValue: "py-5 sm:py-6 px-4 sm:px-6 text-lg sm:text-2xl font-sans lining-nums",
     tdValue2026Font: "font-sans lining-nums",
-    tdDiff: "py-4 sm:py-5 px-3.5 sm:px-5 text-base sm:text-xl font-sans lining-nums",
-    tdCpkLabel: "py-5 sm:py-6 px-4 sm:px-6 text-base sm:text-xl font-black",
-    tdCpkValue: "py-5 sm:py-6 px-3.5 sm:px-5 text-xl sm:text-3xl font-sans lining-nums",
-    tdCpkDiff: "py-5 sm:py-6 px-3.5 sm:px-5 text-lg sm:text-2xl font-sans lining-nums",
-    tdPct: "py-4 sm:py-5 px-3 sm:px-4",
-    headerPad: "px-5 sm:px-7 py-4 sm:py-5",
-    headerIconBox: "w-11 h-11",
-    headerIcon: "w-5 h-5",
-    hintText: "text-sm sm:text-base",
-    varianceText: "text-xs sm:text-sm px-2.5 py-0.5",
-    pillText: "px-3 py-1 text-sm sm:text-base",
-    subtitleText: "text-xs",
+    tdDiff: "py-5 sm:py-6 px-4 sm:px-6 text-lg sm:text-2xl font-sans lining-nums",
+    tdCpkLabel: "py-6 sm:py-7 px-5 sm:px-7 text-lg sm:text-2xl font-black",
+    tdCpkValue: "py-6 sm:py-7 px-4 sm:px-6 text-2xl sm:text-4xl font-sans lining-nums",
+    tdCpkDiff: "py-6 sm:py-7 px-4 sm:px-6 text-xl sm:text-3xl font-sans lining-nums",
+    tdPct: "py-5 sm:py-6 px-3.5 sm:px-5",
+    headerPad: "px-6 sm:px-8 py-5 sm:py-6",
+    headerIconBox: "w-12 h-12",
+    headerIcon: "w-6 h-6",
+    hintText: "text-base sm:text-lg",
+    varianceText: "text-sm sm:text-base px-3 py-1",
+    pillText: "px-3.5 py-1.5 text-base sm:text-lg",
+    subtitleText: "text-xs sm:text-sm",
   },
 };
 
@@ -895,11 +895,14 @@ export function ExecutiveManualCard({
   return (
     <div
       className={cn(
-        "glass-panel glass-panel-hover overflow-hidden min-w-0 flex flex-col transition-all relative",
-        isHero && (heroCardClassName || "ring-1 ring-[#38BDF8]/40"),
+        "overflow-hidden min-w-0 flex flex-col transition-all relative",
+        isExpanded
+          ? "bg-white rounded-[28px] border border-sky-200/90 shadow-[0_32px_90px_-18px_rgba(10,29,78,0.28)]"
+          : "glass-panel glass-panel-hover",
+        isHero && !isExpanded && (heroCardClassName || "ring-1 ring-[#38BDF8]/40"),
         editing && "ring-2 ring-[#2563EB]/60 shadow-lg",
         canToggleExpand && !isExpanded && "cursor-pointer hover:ring-2 hover:ring-sky-400/75 hover:shadow-xl",
-        canToggleExpand && isExpanded && "cursor-pointer ring-2 ring-sky-400/80 shadow-2xl"
+        canToggleExpand && isExpanded && "cursor-pointer ring-2 ring-sky-300/80"
       )}
       onClick={canToggleExpand ? handleCardClick : undefined}
       title={
@@ -932,7 +935,9 @@ export function ExecutiveManualCard({
             ? heroHeaderClassName || "glass-navy border-[#7DD3FC]/25 text-white"
             : editing
               ? "bg-blue-50/60 border-blue-200/70"
-              : "bg-white/35 border-[#0B1B3F]/[0.07]"
+              : isExpanded
+                ? "bg-gradient-to-r from-[#F4F8FF] via-white to-[#EEF6FF] border-slate-200/80"
+                : "bg-white/35 border-[#0B1B3F]/[0.07]"
         )}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -980,8 +985,8 @@ export function ExecutiveManualCard({
                 "font-heading font-extrabold leading-tight tracking-tight",
                 isExpanded
                   ? isHero
-                    ? "text-xl sm:text-2xl text-white"
-                    : "text-xl sm:text-2xl text-[#081940]"
+                    ? "text-2xl sm:text-3xl text-white"
+                    : "text-2xl sm:text-3xl text-[#081940]"
                   : presentationMode
                     ? isHero
                       ? "text-lg sm:text-xl text-white"
