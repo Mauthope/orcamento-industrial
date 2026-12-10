@@ -24,7 +24,7 @@ import {
   ComparativeCardUpsertInput,
 } from "@/types/comparative-cards";
 import { computeJustificationCardTotal } from "@/lib/budget/comparative-cards";
-import { JUSTIFICATIVA_EDITING_ENABLED } from "@/lib/budget/editing-flags";
+import { canEditJustificativaGroup } from "@/lib/budget/editing-flags";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { AppHeader } from "@/components/navigation/app-header";
@@ -170,7 +170,7 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
               Justificativa
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              {JUSTIFICATIVA_EDITING_ENABLED ? (
+              {canEditJustificativaGroup(selectedGroup) ? (
                 <>
                   Adicione indicadores com <strong>+ Linha</strong> em cada unidade, informe o valor (R$ ou Qtd) e descreva a justificativa.
                 </>
@@ -305,7 +305,7 @@ export function ComparativeClient({ user, initialCards }: ComparativeClientProps
               <ComparativeCard
                 key={card.id}
                 card={card}
-                editable={JUSTIFICATIVA_EDITING_ENABLED}
+                editable={canEditJustificativaGroup(card.group_key)}
                 onSaveCard={async (payload) => persistCards([payload])}
               />
             ))}

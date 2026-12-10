@@ -9,7 +9,11 @@ import {
   dbWriteAuditLog,
 } from "@/lib/supabase/server";
 import { slugifyCardName } from "@/lib/budget/executive-cards";
-import { JUSTIFICATIVA_EDITING_ENABLED } from "@/lib/budget/editing-flags";
+import {
+  canEditJustificativaGroup,
+  JUSTIFICATIVA_EDITING_ENABLED,
+  JUSTIFICATIVA_ENABLED_GROUPS,
+} from "@/lib/budget/editing-flags";
 import { ExecutiveGroupKey } from "@/types/executive-cards";
 import { ComparativeJustifications, JustificationRowItem } from "@/types/comparative-cards";
 
@@ -121,7 +125,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
 
-    if (!JUSTIFICATIVA_EDITING_ENABLED) {
+    if (!JUSTIFICATIVA_EDITING_ENABLED && JUSTIFICATIVA_ENABLED_GROUPS.length === 0) {
       return NextResponse.json(
         { error: "A edição dos quadros de justificativa está temporariamente desabilitada." },
         { status: 403 }
@@ -164,6 +168,31 @@ export async function PUT(request: NextRequest) {
       sort_order: c.sort_order ?? (idx + 1) * 10,
       is_active: c.is_active ?? true,
     }));
+
+    if (!JUSTIFICATIVA_EDITING_ENABLED) {
+      const blockedPayload = normalized.find((c) => !canEditJustificativaGroup(c.group_key));
+      if (blockedPayload) {
+        return NextResponse.json(
+          { error: "A edição está liberada apenas para Implamerica na aba Justificativa." },
+          { status: 403 }
+        );
+      }
+
+      const existingCards = await dbListComparativeCards(true);
+      const existingById = new Map(existingCards.map((card) => [card.id, card]));
+      const existingBySlug = new Map(existingCards.map((card) => [card.slug, card]));
+
+      const spoofedCard = normalized.find((c) => {
+        const existing = (c.id ? existingById.get(c.id) : undefined) ?? existingBySlug.get(c.slug);
+        return existing ? !canEditJustificativaGroup(existing.group_key) : false;
+      });
+      if (spoofedCard) {
+        return NextResponse.json(
+          { error: "A edição está liberada apenas para Implamerica na aba Justificativa." },
+          { status: 403 }
+        );
+      }
+    }
 
     const cards = await dbUpsertComparativeCards(session.userId, normalized);
 

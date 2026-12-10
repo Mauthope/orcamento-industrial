@@ -4,6 +4,10 @@ import {
   computeComparativeCard,
   computeJustificationCardTotal,
 } from "../src/lib/budget/comparative-cards";
+import {
+  canEditJustificativaGroup,
+  RESUMO_EDITING_ENABLED,
+} from "../src/lib/budget/editing-flags";
 import { ComparativeCardRecord, JustificationRowItem } from "../src/types/comparative-cards";
 
 function makeCard(
@@ -105,5 +109,14 @@ describe("justificativa / comparative-cards calculations", () => {
     const computed = computeComparativeCard(agg);
     expect(computed.total2026).toBe(3000);
     expect(computed.total2027).toBe(3600);
+  });
+
+  it("libera edição na aba Justificativa apenas para Implamerica mantendo /resumo bloqueado", () => {
+    expect(RESUMO_EDITING_ENABLED).toBe(false);
+    expect(canEditJustificativaGroup("implamerica")).toBe(true);
+    expect(canEditJustificativaGroup("big_bag")).toBe(false);
+    expect(canEditJustificativaGroup("curitiba")).toBe(false);
+    expect(canEditJustificativaGroup("xaxim")).toBe(false);
+    expect(canEditJustificativaGroup("areas_apoio")).toBe(false);
   });
 });
