@@ -111,12 +111,12 @@ describe("justificativa / comparative-cards calculations", () => {
     expect(computed.total2027).toBe(3600);
   });
 
-  it("libera edição na aba Justificativa apenas para Implamerica mantendo /resumo bloqueado", () => {
+  it("libera edição na aba Justificativa para todos os grupos mantendo /resumo bloqueado", () => {
     expect(RESUMO_EDITING_ENABLED).toBe(false);
     expect(canEditJustificativaGroup("implamerica")).toBe(true);
-    expect(canEditJustificativaGroup("big_bag")).toBe(false);
-    expect(canEditJustificativaGroup("curitiba")).toBe(false);
-    expect(canEditJustificativaGroup("xaxim")).toBe(false);
-    expect(canEditJustificativaGroup("areas_apoio")).toBe(false);
+    expect(canEditJustificativaGroup("big_bag")).toBe(true);
+    expect(canEditJustificativaGroup("curitiba")).toBe(true);
+    expect(canEditJustificativaGroup("xaxim")).toBe(true);
+    expect(canEditJustificativaGroup("areas_apoio")).toBe(true);
   });
 });
