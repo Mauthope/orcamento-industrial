@@ -7,8 +7,12 @@ import {
   dbUpsertExecutiveManualCards,
   dbWriteAuditLog,
 } from "@/lib/supabase/server";
-import { slugifyCardName } from "@/lib/budget/executive-cards";
-import { RESUMO_EDITING_ENABLED } from "@/lib/budget/editing-flags";
+import { isUnitExecutiveCard, slugifyCardName } from "@/lib/budget/executive-cards";
+import {
+  canEditResumoUnitGroup,
+  RESUMO_EDITING_ENABLED,
+  RESUMO_ENABLED_GROUPS,
+} from "@/lib/budget/editing-flags";
 import { assertSameOrigin, getClientIpHash, safeErrorLog } from "@/lib/security/http";
 
 const nonNegativeAmount = z.coerce.number().finite().min(0).max(999_999_999_999);
@@ -84,7 +88,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Origem da requisição inválida." }, { status: 403 });
     }
 
-    if (!RESUMO_EDITING_ENABLED) {
+    if (!RESUMO_EDITING_ENABLED && RESUMO_ENABLED_GROUPS.length === 0) {
       return NextResponse.json(
         { error: "A edição dos quadros executivos está temporariamente desabilitada." },
         { status: 403 }
@@ -118,6 +122,39 @@ export async function PUT(request: NextRequest) {
       ...c,
       slug: c.id ? c.slug : c.slug || slugifyCardName(c.name, c.group_key),
     }));
+
+    if (!RESUMO_EDITING_ENABLED) {
+      const blockedResponse = NextResponse.json(
+        { error: "A edição está liberada apenas para os quadros de Curitiba no Resumo Diretoria." },
+        { status: 403 }
+      );
+
+      // Só atualiza quadros de unidade já existentes dos grupos liberados (sem criar, mover ou consolidar).
+      const blockedPayload = normalized.find(
+        (c) =>
+          !c.id ||
+          !canEditResumoUnitGroup(c.group_key) ||
+          (c.card_scope !== undefined && c.card_scope !== "unit")
+      );
+      if (blockedPayload) {
+        return blockedResponse;
+      }
+
+      const existingCards = await dbListExecutiveManualCards(true);
+      const existingById = new Map(existingCards.map((card) => [card.id, card]));
+      const spoofedCard = normalized.find((c) => {
+        const existing = c.id ? existingById.get(c.id) : undefined;
+        return (
+          !existing ||
+          existing.group_key !== c.group_key ||
+          !canEditResumoUnitGroup(existing.group_key) ||
+          !isUnitExecutiveCard(existing)
+        );
+      });
+      if (spoofedCard) {
+        return blockedResponse;
+      }
+    }
 
     const cards = await dbUpsertExecutiveManualCards(session.userId, normalized);
 

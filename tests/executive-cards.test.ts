@@ -13,6 +13,10 @@ import {
   resolveGroupConsolidatedCard,
 } from "../src/lib/budget/executive-cards";
 import {
+  canEditResumoUnitGroup,
+  RESUMO_EDITING_ENABLED,
+} from "../src/lib/budget/editing-flags";
+import {
   ExecutiveManualCardRecord,
   TRABALHISTA_CARD_SLUG,
 } from "../src/types/executive-cards";
@@ -443,5 +447,14 @@ describe("Painel Simplificado Diretoria (/resumo — executive_manual_cards)", (
       pct: null,
       sentiment: "neutral",
     });
+  });
+
+  it("libera edição no Resumo apenas para os quadros de unidade de Curitiba", () => {
+    expect(RESUMO_EDITING_ENABLED).toBe(false);
+    expect(canEditResumoUnitGroup("curitiba")).toBe(true);
+    expect(canEditResumoUnitGroup("big_bag")).toBe(false);
+    expect(canEditResumoUnitGroup("implamerica")).toBe(false);
+    expect(canEditResumoUnitGroup("xaxim")).toBe(false);
+    expect(canEditResumoUnitGroup("areas_apoio")).toBe(false);
   });
 });

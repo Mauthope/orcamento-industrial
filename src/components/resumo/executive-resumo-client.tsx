@@ -34,7 +34,7 @@ import {
   resolveGlobalConsolidatedCard,
   resolveGroupConsolidatedCard,
 } from "@/lib/budget/executive-cards";
-import { RESUMO_EDITING_ENABLED } from "@/lib/budget/editing-flags";
+import { canEditResumoUnitGroup, RESUMO_EDITING_ENABLED } from "@/lib/budget/editing-flags";
 import {
   formatCompactCurrency,
   formatCurrency,
@@ -1068,7 +1068,7 @@ export function ExecutiveResumoClient({
                 }
                 costBasis={costBasis}
                 showTons={showTons}
-                editable={RESUMO_EDITING_ENABLED}
+                editable={canEditResumoUnitGroup(card.group_key)}
                 statusBadge={
                   isTrabalhistaCard(card)
                     ? includeTrabalhista
